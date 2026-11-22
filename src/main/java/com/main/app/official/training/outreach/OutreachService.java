@@ -1,5 +1,6 @@
 package com.main.app.official.training.outreach;
 
+import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.official.training.outreach.dto.OutreachDto;
 import com.main.app.official.training.outreach.dto.OutreachRequest;
 import lombok.RequiredArgsConstructor;
@@ -12,10 +13,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OutreachService {
     private final OutreachMapper outreachMapper;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public List<OutreachDto> getInfo() {
-        return outreachMapper.getInfo();
+        return outreachMapper.getInfo(tenantDomains.requireCurrentScope());
     }
 
     @Transactional

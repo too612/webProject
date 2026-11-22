@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.main.app.common.auth.UserMapper">
-    
     <resultMap id="userResultMap" type="com.main.app.common.auth.dto.UserDto">
         <id property="userSeq" column="user_seq"/>
         <result property="userId" column="user_id"/>
@@ -15,329 +14,166 @@
         <result property="birthDate" column="birth_date"/>
         <result property="gender" column="gender"/>
         <result property="status" column="status"/>
+        <result property="useYn" column="use_yn"/>
+        <result property="erpYn" column="erp_yn"/>
+        <result property="communityYn" column="community_yn"/>
+        <result property="mypageYn" column="mypage_yn"/>
+        <result property="systemYn" column="system_yn"/>
         <result property="agreeTerms" column="agree_terms"/>
         <result property="agreePrivacy" column="agree_privacy"/>
         <result property="agreeMarketing" column="agree_marketing"/>
-        <result property="insDt" column="ins_dt"/>
-        <result property="uptDt" column="upt_dt"/>
-        <result property="lastLoginDt" column="last_login_dt"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="lastLoginAt" column="last_login_dt"/>
         <result property="loginFailCnt" column="login_fail_cnt"/>
         <result property="lockExpireDt" column="lock_expire_dt"/>
     </resultMap>
-
-      <resultMap id="termsPolicyResultMap" type="com.main.app.common.auth.dto.TermsPolicyDto">
+    <resultMap id="termsPolicyResultMap" type="com.main.app.common.auth.dto.TermsPolicyDto">
         <result property="termsType" column="terms_type"/>
         <result property="termsVersion" column="terms_version"/>
         <result property="title" column="title"/>
         <result property="content" column="content"/>
         <result property="isRequired" column="is_required"/>
-      </resultMap>
-    
-    <!-- 사용자 ID로 사용자 정보 조회 -->
-    <select id="selectUserByUserId" parameterType="String" resultMap="userResultMap">
-        SELECT user_seq
-             , user_id
-             , password
-             , user_name
-             , email
-             , phone
-             , postal_code
-             , address_line1
-             , address_line2
-             , birth_date
-             , gender
-             , status
-             , agree_terms
-             , agree_privacy
-             , agree_marketing
-             , ins_dt
-             , upt_dt
-             , last_login_dt
-             , login_fail_cnt
-             , lock_expire_dt
-          FROM users
-         WHERE user_id = #{userId}
-           AND status != 'D'
-    </select>
-    
-    <!-- 사용자 시퀀스로 사용자 정보 조회 -->
-    <select id="selectUserBySeq" parameterType="Long" resultMap="userResultMap">
-        SELECT user_seq
-             , user_id
-             , password
-             , user_name
-             , email
-             , phone
-             , postal_code
-             , address_line1
-             , address_line2
-             , birth_date
-             , gender
-             , status
-             , agree_terms
-             , agree_privacy
-             , agree_marketing
-             , ins_dt
-             , upt_dt
-             , last_login_dt
-             , login_fail_cnt
-             , lock_expire_dt
-          FROM users
-         WHERE user_seq = #{userSeq}
-           AND status != 'D'
-    </select>
-    
-    <!-- 이메일로 사용자 정보 조회 -->
-    <select id="selectUserByEmail" parameterType="String" resultMap="userResultMap">
-        SELECT user_seq
-             , user_id
-             , password
-             , user_name
-             , email
-             , phone
-             , postal_code
-             , address_line1
-             , address_line2
-             , birth_date
-             , gender
-             , status
-             , agree_terms
-             , agree_privacy
-             , agree_marketing
-             , ins_dt
-             , upt_dt
-             , last_login_dt
-             , login_fail_cnt
-             , lock_expire_dt
-          FROM users
-         WHERE email = #{email}
-           AND status != 'D'
-    </select>
+    </resultMap>
+    <resultMap id="currentUserResultMap" type="com.main.app.common.auth.dto.UserDto$CurrentUser">
+        <constructor>
+            <idArg name="userSeq" column="user_seq" javaType="java.lang.Long"/>
+            <arg name="userId" column="user_id" javaType="java.lang.String"/>
+            <arg name="userName" column="user_name" javaType="java.lang.String"/>
+            <arg name="email" column="email" javaType="java.lang.String"/>
+            <arg name="phone" column="phone" javaType="java.lang.String"/>
+            <arg name="status" column="status" javaType="java.lang.String"/>
+            <arg name="employeeNo" column="employee_no" javaType="java.lang.String"/>
+            <arg name="gradeCode" column="grade_code" javaType="java.lang.String"/>
+            <arg name="gradeName" column="grade_name" javaType="java.lang.String"/>
+            <arg name="positionCode" column="position_code" javaType="java.lang.String"/>
+            <arg name="positionName" column="position_name" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
 
-            <!-- 이름 + 이메일로 사용자 정보 조회 -->
-            <select id="selectUserByNameAndEmail" resultMap="userResultMap">
-           SELECT user_seq
-                , user_id
-                , password
-                , user_name
-                , email
-                , phone
-                , postal_code
-                , address_line1
-                , address_line2
-                , birth_date
-                , gender
-                , status
-                , agree_terms
-                , agree_privacy
-                , agree_marketing
-                , ins_dt
-                , upt_dt
-                , last_login_dt
-                , login_fail_cnt
-                , lock_expire_dt
-             FROM users
-            WHERE user_name = #{userName}
-              AND email = #{email}
-              AND status != 'D'
-            </select>
-
-            <!-- 사용자 ID + 이메일로 사용자 정보 조회 -->
-            <select id="selectUserByUserIdAndEmail" resultMap="userResultMap">
-           SELECT user_seq
-                , user_id
-                , password
-                , user_name
-                , email
-                , phone
-                , postal_code
-                , address_line1
-                , address_line2
-                , birth_date
-                , gender
-                , status
-                , agree_terms
-                , agree_privacy
-                , agree_marketing
-                , ins_dt
-                , upt_dt
-                , last_login_dt
-                , login_fail_cnt
-                , lock_expire_dt
-             FROM users
-            WHERE user_id = #{userId}
-              AND email = #{email}
-              AND status != 'D'
-            </select>
-    
-    <!-- 사용자 ID 중복 체크 -->
-    <select id="checkUserIdExists" parameterType="String" resultType="int">
-        SELECT COUNT(*)
-          FROM users
-         WHERE user_id = #{userId}
-           AND status != 'D'
+    <sql id="userColumns">
+        user_seq, user_id, password_hash AS password, user_name, email, phone,
+        postal_code, address_line1, address_line2, birth_date, gender, status,
+        use_yn, erp_yn, community_yn, mypage_yn, system_yn,
+        agree_terms, agree_privacy, agree_marketing, created_at, updated_at,
+        last_login_at AS last_login_dt, login_fail_count AS login_fail_cnt,
+        lock_expires_at AS lock_expire_dt
+    </sql>
+    <sql id="activeUser">
+        tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId} AND NOT is_deleted
+    </sql>
+    <select id="selectUserByUserId" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </select>
-    
-    <!-- 이메일 중복 체크 -->
-    <select id="checkEmailExists" parameterType="String" resultType="int">
-        SELECT COUNT(*)
-          FROM users
-         WHERE email = #{email}
-           AND status != 'D'
+    <select id="selectCurrentUser" resultMap="currentUserResultMap">
+        SELECT u.user_seq, u.user_id, u.user_name, u.email, u.phone,
+               CASE WHEN u.use_yn = 'Y' THEN 'A' ELSE 'I' END AS status, u.employee_no,
+               hp.grade_code, grade.code_name AS grade_name,
+               hp.position_code, position.code_name AS position_name
+        FROM sys_user u
+        LEFT JOIN hrm_person hp
+          ON hp.tenant_id = u.tenant_id AND hp.branch_id = u.branch_id
+         AND hp.employee_no = u.employee_no AND NOT hp.is_deleted
+        LEFT JOIN com_code grade
+          ON grade.tenant_id = hp.tenant_id AND grade.branch_id = hp.branch_id
+         AND grade.code = hp.grade_code AND grade.parent_code = '102'
+         AND grade.use_yn = 'Y' AND NOT grade.is_deleted
+        LEFT JOIN com_code position
+          ON position.tenant_id = hp.tenant_id AND position.branch_id = hp.branch_id
+         AND position.code = hp.position_code AND position.parent_code = '103'
+         AND position.use_yn = 'Y' AND NOT position.is_deleted
+        WHERE u.tenant_id = #{scope.tenantId} AND u.branch_id = #{scope.branchId}
+          AND u.user_id = #{userId} AND u.use_yn = 'Y' AND NOT u.is_deleted
+          AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
     </select>
-
-    <!-- 활성 약관 버전 조회 -->
-    <select id="selectActiveTermsVersion" parameterType="String" resultType="String">
-        SELECT terms_version
-          FROM terms_policy
-         WHERE terms_type = #{termsType}
-           AND is_active = TRUE
-           AND (effective_to IS NULL OR effective_to > NOW())
-         ORDER BY effective_from DESC, terms_id DESC
-         LIMIT 1
+    <select id="selectUserBySeq" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE <include refid="activeUser"/> AND user_seq = #{userSeq}
     </select>
-
-          <!-- 활성 약관 목록 조회 -->
-          <select id="selectActiveTermsPolicies" resultMap="termsPolicyResultMap">
-           SELECT DISTINCT ON (terms_type)
-            terms_type,
-            terms_version,
-            title,
-            content,
-            is_required
-          FROM terms_policy
-            WHERE is_active = TRUE
-           AND (effective_to IS NULL OR effective_to > NOW())
-            ORDER BY terms_type, effective_from DESC, terms_id DESC
-          </select>
-    
-    <!-- 사용자 등록 -->
-    <insert id="insertUser" parameterType="com.main.app.common.auth.dto.UserDto" useGeneratedKeys="true" keyProperty="userSeq">
-        INSERT INTO users (
-            user_id
-          , password
-          , user_name
-          , email
-          , phone
-          , postal_code
-          , address_line1
-          , address_line2
-          , birth_date
-          , gender
-          , status
-          , agree_terms
-          , agree_privacy
-          , agree_marketing
-          , ins_dt
-          , upt_dt
-          , login_fail_cnt
-        ) VALUES (
-            #{userId}
-          , #{password}
-          , #{userName}
-          , #{email}
-          , #{phone}
-          , #{postalCode}
-          , #{addressLine1}
-          , #{addressLine2}
-          , #{birthDate}
-          , #{gender}
-          , 'A'
-          , CAST(#{agreeTerms} AS BOOLEAN)
-          , CAST(#{agreePrivacy} AS BOOLEAN)
-          , CAST(#{agreeMarketing} AS BOOLEAN)
-          , NOW()
-          , NOW()
-          , 0
-        )
+    <select id="selectUserByEmail" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE <include refid="activeUser"/> AND email = #{email}
+    </select>
+    <select id="selectUserByNameAndEmail" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE <include refid="activeUser"/> AND user_name = #{userName} AND email = #{email}
+    </select>
+    <select id="selectUserByUserIdAndEmail" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE <include refid="activeUser"/> AND user_id = #{userId} AND email = #{email}
+    </select>
+    <select id="checkUserIdExists" resultType="int">
+        SELECT COUNT(*) FROM sys_user
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId} AND user_id = #{userId}
+    </select>
+    <select id="checkEmailExists" resultType="int">
+        SELECT COUNT(*) FROM sys_user
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId} AND email = #{email}
+    </select>
+    <select id="selectActiveTermsVersion" resultType="string">
+        SELECT terms_version FROM sys_terms_policy
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND terms_type = #{termsType} AND is_active AND NOT is_deleted
+          AND (effective_to IS NULL OR effective_to > NOW())
+        ORDER BY effective_from DESC, terms_id DESC LIMIT 1
+    </select>
+    <select id="selectActiveTermsPolicies" resultMap="termsPolicyResultMap">
+        SELECT DISTINCT ON (terms_type) terms_type, terms_version, title, content, is_required
+        FROM sys_terms_policy
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND is_active AND NOT is_deleted AND (effective_to IS NULL OR effective_to > NOW())
+        ORDER BY terms_type, effective_from DESC, terms_id DESC
+    </select>
+    <insert id="insertUser" useGeneratedKeys="true" keyProperty="user.userSeq" keyColumn="user_seq">
+        INSERT INTO sys_user (tenant_id, branch_id, user_id, password_hash, user_name, email, phone,
+            postal_code, address_line1, address_line2, birth_date, gender, status, use_yn,
+            agree_terms, agree_privacy, agree_marketing, created_by)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{user.userId}, #{user.password}, #{user.userName},
+            #{user.email}, #{user.phone}, #{user.postalCode}, #{user.addressLine1}, #{user.addressLine2},
+            #{user.birthDate}, #{user.gender}, 'A', 'Y', #{user.agreeTerms}, #{user.agreePrivacy},
+            #{user.agreeMarketing}, #{user.userId})
     </insert>
-    
-    <!-- 사용자 정보 수정 -->
-    <update id="updateUser" parameterType="com.main.app.common.auth.dto.UserDto">
-        UPDATE users
-           SET user_name = #{userName}
-             , email = #{email}
-             , phone = #{phone}
-             , postal_code = #{postalCode}
-             , address_line1 = #{addressLine1}
-             , address_line2 = #{addressLine2}
-             , birth_date = #{birthDate}
-             , gender = #{gender}
-             , upt_dt = NOW()
-         WHERE user_id = #{userId}
+    <update id="updateUser">
+        UPDATE sys_user SET user_name = #{user.userName}, email = #{user.email}, phone = #{user.phone},
+            postal_code = #{user.postalCode}, address_line1 = #{user.addressLine1},
+            address_line2 = #{user.addressLine2}, birth_date = #{user.birthDate}, gender = #{user.gender},
+            updated_at = NOW(), updated_by = #{user.userId}
+        WHERE <include refid="activeUser"/> AND user_id = #{user.userId}
     </update>
-    
-    <!-- 마지막 로그인 일시 업데이트 -->
-    <update id="updateLastLoginDt" parameterType="String">
-        UPDATE users
-           SET last_login_dt = NOW()
-         WHERE user_id = #{userId}
+    <update id="updateLastLoginDt">
+        UPDATE sys_user SET last_login_at = NOW()
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </update>
-    
-    <!-- 로그인 실패 횟수 증가 -->
-    <update id="increaseLoginFailCnt" parameterType="String">
-        UPDATE users
-           SET login_fail_cnt = COALESCE(login_fail_cnt, 0) + 1
-         WHERE user_id = #{userId}
+    <update id="increaseLoginFailCnt">
+        UPDATE sys_user SET login_fail_count = COALESCE(login_fail_count, 0) + 1
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </update>
-    
-    <!-- 로그인 실패 횟수 초기화 -->
-    <update id="resetLoginFailCnt" parameterType="String">
-        UPDATE users
-           SET login_fail_cnt = 0
-             , lock_expire_dt = NULL
-         WHERE user_id = #{userId}
+    <update id="resetLoginFailCnt">
+        UPDATE sys_user SET login_fail_count = 0, lock_expires_at = NULL
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </update>
-    
-    <!-- 계정 잠금 설정 -->
     <update id="lockAccount">
-        UPDATE users
-           SET status = 'I'
-             , lock_expire_dt = #{lockExpireDt}::timestamp
-         WHERE user_id = #{userId}
+        UPDATE sys_user SET lock_expires_at = #{lockExpireDt}
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </update>
-    
-    <!-- 계정 상태 변경 -->
     <update id="updateStatus">
-        UPDATE users
-           SET status = #{status}
-             , upt_dt = NOW()
-         WHERE user_id = #{userId}
+        UPDATE sys_user SET status = #{status}, use_yn = CASE WHEN #{status} = 'A' THEN 'Y' ELSE 'N' END,
+            updated_at = NOW(), updated_by = #{userId},
+            is_deleted = CASE WHEN #{status} = 'D' THEN TRUE ELSE is_deleted END,
+            deleted_at = CASE WHEN #{status} = 'D' THEN NOW() ELSE deleted_at END,
+            deleted_by = CASE WHEN #{status} = 'D' THEN #{userId} ELSE deleted_by END
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </update>
-    
-    <!-- 비밀번호 변경 -->
     <update id="updatePassword">
-        UPDATE users
-           SET password = #{password}
-             , upt_dt = NOW()
-         WHERE user_id = #{userId}
+        UPDATE sys_user SET password_hash = #{password}, updated_at = NOW(), updated_by = #{userId}
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </update>
-
-    <!-- 사용자 약관 동의 이력 저장 -->
-    <insert id="insertUserTermsConsent" parameterType="com.main.app.common.auth.dto.UserTermsConsentDto">
-        INSERT INTO user_terms_consent (
-            user_seq
-          , terms_type
-          , terms_version
-          , is_required
-          , is_agreed
-          , agreed_at
-          , consent_source
-          , consent_ip
-          , user_agent
-          , created_at
-        ) VALUES (
-            #{userSeq}
-          , #{termsType}
-          , #{termsVersion}
-          , CAST(#{isRequired} AS BOOLEAN)
-          , CAST(#{isAgreed} AS BOOLEAN)
-          , NOW()
-          , #{consentSource}
-          , #{consentIp}
-          , #{userAgent}
-          , NOW()
-        )
+    <insert id="insertUserTermsConsent">
+        INSERT INTO sys_user_terms_consent (tenant_id, branch_id, user_seq, terms_type, terms_version,
+            is_required, is_agreed, agreed_at, consent_source, consent_ip, user_agent, created_by)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{consent.userSeq}, #{consent.termsType},
+            #{consent.termsVersion}, #{consent.isRequired}, #{consent.isAgreed}, NOW(),
+            #{consent.consentSource}, #{consent.consentIp}, #{consent.userAgent}, #{userId})
     </insert>
-    
 </mapper>

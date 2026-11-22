@@ -1,8 +1,9 @@
 package com.main.app.common.popup.department;
 
-import java.nio.file.Files;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import java.nio.file.Path;
-import java.util.Properties;
+import org.junit.jupiter.api.Assumptions;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,22 +15,25 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class DepartmentPopupDatabaseTest {
     private DepartmentPopupService service;
     private JdbcTemplate jdbc;
     private TransactionTemplate transaction;
     private SqlSessionTemplate sessions;
+    private TenantScope scope;
 
     @BeforeEach
     void setUp() throws Exception {
-        var properties = new Properties();
-        try (var input = Files.newInputStream(Path.of("src", "main", "resources", "application-dev.properties"))) {
-            properties.load(input);
-        }
-        var dataSource = new DriverManagerDataSource(resolve(properties.getProperty("spring.datasource.url")),
-                resolve(properties.getProperty("spring.datasource.username")),
-                resolve(properties.getProperty("spring.datasource.password")));
+        String url = System.getenv("TENANT_TEST_JDBC_URL");
+        String tenant = System.getenv("TENANT_TEST_SCOPE_TENANT_ID");
+        String branch = System.getenv("TENANT_TEST_SCOPE_BRANCH_ID");
+        Assumptions.assumeTrue(url != null && !url.isBlank() && tenant != null && branch != null,
+                "Requires a disposable seeded database and an explicit test scope");
+        scope = new TenantScope(Long.parseLong(tenant), Long.parseLong(branch));
+        var dataSource = new DriverManagerDataSource(url, System.getenv("TENANT_TEST_DB_USER"),
+                System.getenv("TENANT_TEST_DB_PASSWORD"));
         jdbc = new JdbcTemplate(dataSource);
         transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         transaction.setReadOnly(true);
@@ -41,20 +45,24 @@ class DepartmentPopupDatabaseTest {
                 "common", "popup", "department", "DepartmentPopupMapper.xml")));
         sessions = new SqlSessionTemplate(factory.getObject());
         var mapper = sessions.getMapper(DepartmentPopupMapper.class);
-        service = new DepartmentPopupService(mapper);
+        var domains = mock(TenantDomainService.class);
+        when(domains.requireCurrentScope()).thenReturn(scope);
+        service = new DepartmentPopupService(mapper, domains);
     }
 
     @Test
     void allDatesAndEverySnapshotMatchRealDataWithoutWrites() {
         transaction.executeWithoutResult(status -> {
             var dates = service.getReorganizations();
-            assertThat(dates).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM hrm_org_reorg", Integer.class));
+            assertThat(dates).hasSize(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM hrm_org_reorg WHERE tenant_id = ? AND branch_id = ? AND NOT is_deleted",
+                    Integer.class, scope.tenantId(), scope.branchId()));
             assertThat(dates).extracting(item -> item.getReorgDt()).isSortedAccordingTo(java.util.Comparator.reverseOrder());
             for (var date : dates) {
                 var result = service.getInfo(date.getReorgKey(), "", "", false);
                 assertThat(result.matchCount()).isEqualTo(jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM hrm_org_dept WHERE reorg_key = ? AND use_yn = 'Y'",
-                        Long.class, date.getReorgKey()));
+                        "SELECT COUNT(*) FROM hrm_org_dept WHERE tenant_id = ? AND branch_id = ? AND reorg_key = ? AND use_yn = 'Y' AND NOT is_deleted",
+                        Long.class, scope.tenantId(), scope.branchId(), date.getReorgKey()));
                 assertThat(result.departments()).allMatch(item -> item.isMatched());
                 for (var item : result.departments()) {
                     var found = service.getInfo(date.getReorgKey(), item.getDeptCd(), "", true);
@@ -76,16 +84,4 @@ class DepartmentPopupDatabaseTest {
         });
     }
 
-    private static String resolve(String value) {
-        if (value != null && value.startsWith("${") && value.endsWith("}")) {
-            String expression = value.substring(2, value.length() - 1);
-            int separator = expression.indexOf(':');
-            String key = separator < 0 ? expression : expression.substring(0, separator);
-            String environment = System.getenv(key);
-            if (environment != null) return environment;
-            if (separator >= 0) return expression.substring(separator + 1);
-            throw new IllegalStateException("Missing environment variable: " + key);
-        }
-        return value;
-    }
 }

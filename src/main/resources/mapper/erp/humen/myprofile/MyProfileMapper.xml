@@ -6,7 +6,7 @@
 
     <select id="selectProfileByUserId" resultType="com.main.app.erp.humen.myprofile.dto.MyProfileDto$Profile">
         SELECT
-            to_jsonb(u) ->> 'employee_no' AS employee_no,
+            u.employee_no AS employee_no,
             hp.person_key IS NOT NULL AS employee_linked,
             COALESCE(hp.name_ko, u.user_name) AS name_ko,
             hp.name_en AS name_en,
@@ -26,27 +26,27 @@
             u.postal_code AS postal_code,
             u.address_line1 AS address_line1,
             u.address_line2 AS address_line2
-        FROM users u
-        LEFT JOIN hrm_person hp ON hp.employee_no = (to_jsonb(u) ->> 'employee_no')
-        LEFT JOIN hrm_org_dept d ON hp.dept_cd = d.dept_cd AND d.use_yn = 'Y'
+        FROM sys_user u
+        LEFT JOIN hrm_person hp ON hp.tenant_id=u.tenant_id AND hp.branch_id=u.branch_id AND NOT hp.is_deleted AND hp.employee_no = u.employee_no
+        LEFT JOIN hrm_org_dept d ON d.tenant_id=hp.tenant_id AND d.branch_id=hp.branch_id AND NOT d.is_deleted AND hp.dept_cd = d.dept_cd AND d.use_yn = 'Y'
             AND d.reorg_key = (
                 SELECT reorg_key FROM hrm_org_reorg
-                WHERE reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
+                WHERE tenant_id=#{tenant.tenantId} AND branch_id=#{tenant.branchId} AND NOT is_deleted AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
                 ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
             )
-        LEFT JOIN com_code grade ON hp.grade_code = grade.code AND grade.parent_code = '102' AND grade.use_yn = 'Y'
-        LEFT JOIN com_code position ON hp.position_code = position.code AND position.parent_code = '103' AND position.use_yn = 'Y'
-        LEFT JOIN com_code employment ON hp.employment_type_code = employment.code AND employment.parent_code = '104' AND employment.use_yn = 'Y'
-        LEFT JOIN com_code status ON hp.service_status_code = status.code AND status.parent_code = '101' AND status.use_yn = 'Y'
-        WHERE u.user_id = #{userId}
+        LEFT JOIN com_code grade ON grade.tenant_id=hp.tenant_id AND grade.branch_id=hp.branch_id AND NOT grade.is_deleted AND hp.grade_code = grade.code AND grade.parent_code = '102' AND grade.use_yn = 'Y'
+        LEFT JOIN com_code position ON position.tenant_id=hp.tenant_id AND position.branch_id=hp.branch_id AND NOT position.is_deleted AND hp.position_code = position.code AND position.parent_code = '103' AND position.use_yn = 'Y'
+        LEFT JOIN com_code employment ON employment.tenant_id=hp.tenant_id AND employment.branch_id=hp.branch_id AND NOT employment.is_deleted AND hp.employment_type_code = employment.code AND employment.parent_code = '104' AND employment.use_yn = 'Y'
+        LEFT JOIN com_code status ON status.tenant_id=hp.tenant_id AND status.branch_id=hp.branch_id AND NOT status.is_deleted AND hp.service_status_code = status.code AND status.parent_code = '101' AND status.use_yn = 'Y'
+        WHERE u.tenant_id=#{tenant.tenantId} AND u.branch_id=#{tenant.branchId} AND NOT u.is_deleted AND u.user_id = #{userId}
           AND u.status != 'D'
     </select>
 
     <select id="selectPersonKeyByUserId" resultType="string">
         SELECT hp.person_key
-        FROM users u
-        JOIN hrm_person hp ON hp.employee_no = (to_jsonb(u) ->> 'employee_no')
-        WHERE u.user_id = #{userId}
+        FROM sys_user u
+        JOIN hrm_person hp ON hp.tenant_id=u.tenant_id AND hp.branch_id=u.branch_id AND NOT hp.is_deleted AND hp.employee_no = u.employee_no
+        WHERE u.tenant_id=#{tenant.tenantId} AND u.branch_id=#{tenant.branchId} AND NOT u.is_deleted AND u.user_id = #{userId}
           AND u.status != 'D'
     </select>
 
@@ -62,41 +62,36 @@
             position.code_name AS position_name,
             job_title.code_name AS job_title_name,
             a.assignment_content AS assignment_content,
-            a.concurrent_assignment_yn AS concurrent_assignment_yn,
+            CASE WHEN a.concurrent_key IS NULL THEN 'N' ELSE 'Y' END AS concurrent_assignment_yn,
             a.remark AS remark
-        FROM hrm_assignment a
-        LEFT JOIN com_code assignment_type ON a.assignment_type_code = assignment_type.code
+        FROM hrm_person_assignment a
+        LEFT JOIN com_code assignment_type ON assignment_type.tenant_id=a.tenant_id AND assignment_type.branch_id=a.branch_id AND NOT assignment_type.is_deleted AND a.assignment_type_code = assignment_type.code
             AND assignment_type.parent_code = '105' AND assignment_type.use_yn = 'Y'
-        LEFT JOIN hrm_org_dept d ON a.dept_cd = d.dept_cd AND d.use_yn = 'Y'
-            AND d.reorg_key = (
-                SELECT reorg_key FROM hrm_org_reorg
-                WHERE reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
-                ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
-            )
-        LEFT JOIN com_code grade ON a.grade_code = grade.code AND grade.parent_code = '102' AND grade.use_yn = 'Y'
-        LEFT JOIN com_code position ON a.position_code = position.code AND position.parent_code = '103' AND position.use_yn = 'Y'
-        LEFT JOIN com_code job_title ON a.job_title_code = job_title.code AND job_title.parent_code = '106' AND job_title.use_yn = 'Y'
-        WHERE a.person_key = #{personKey}
-          AND a.del_yn = 'N'
-          AND a.concurrent_assignment_yn = 'N'
+        LEFT JOIN hrm_org_dept d ON d.dept_key=a.department_key AND d.tenant_id=a.tenant_id AND d.branch_id=a.branch_id
+        LEFT JOIN com_code grade ON grade.tenant_id=a.tenant_id AND grade.branch_id=a.branch_id AND NOT grade.is_deleted AND a.grade_code = grade.code AND grade.parent_code = '102' AND grade.use_yn = 'Y'
+        LEFT JOIN com_code position ON position.tenant_id=a.tenant_id AND position.branch_id=a.branch_id AND NOT position.is_deleted AND a.position_code = position.code AND position.parent_code = '103' AND position.use_yn = 'Y'
+        LEFT JOIN com_code job_title ON job_title.tenant_id=a.tenant_id AND job_title.branch_id=a.branch_id AND NOT job_title.is_deleted AND a.job_title_code = job_title.code AND job_title.parent_code = '106' AND job_title.use_yn = 'Y'
+        WHERE a.tenant_id=#{tenant.tenantId} AND a.branch_id=#{tenant.branchId} AND a.person_key = #{personKey}
+          AND NOT a.is_deleted
+          AND a.concurrent_key IS NULL
         ORDER BY a.assignment_date DESC, a.assignment_order DESC, a.assignment_key
     </select>
 
     <select id="selectCareers" resultType="com.main.app.erp.humen.myprofile.dto.MyProfileDto$Career">
         SELECT
             c.career_key AS career_key,
-            c.company_name AS company_name,
+            c.organization_name AS company_name,
             c.job_title AS job_title,
             c.job_responsibility AS job_responsibility,
             c.hire_date AS hire_date,
             c.retire_date AS retire_date,
             employment.code_name AS employment_type_name,
             c.remark AS remark
-        FROM hrm_career c
-        LEFT JOIN com_code employment ON c.employment_type_code = employment.code
+        FROM hrm_person_career c
+        LEFT JOIN com_code employment ON employment.tenant_id=c.tenant_id AND employment.branch_id=c.branch_id AND NOT employment.is_deleted AND c.employment_type_code = employment.code
             AND employment.parent_code = '104' AND employment.use_yn = 'Y'
-        WHERE c.person_key = #{personKey}
-          AND c.del_yn = 'N'
+        WHERE c.tenant_id=#{tenant.tenantId} AND c.branch_id=#{tenant.branchId} AND c.person_key = #{personKey}
+          AND NOT c.is_deleted
         ORDER BY c.hire_date DESC, c.career_key
     </select>
 
@@ -114,29 +109,30 @@
             e.minor AS minor,
             e.is_final_education AS final_education,
             e.remark AS remark
-        FROM hrm_education e
-        LEFT JOIN com_code school_type ON e.school_type_code = school_type.code
+        FROM hrm_person_education e
+        LEFT JOIN com_code school_type ON school_type.tenant_id=e.tenant_id AND school_type.branch_id=e.branch_id AND NOT school_type.is_deleted AND e.school_type_code = school_type.code
             AND school_type.parent_code = '110' AND school_type.use_yn = 'Y'
-        LEFT JOIN com_code graduation_status ON e.graduation_status_code = graduation_status.code
+        LEFT JOIN com_code graduation_status ON graduation_status.tenant_id=e.tenant_id AND graduation_status.branch_id=e.branch_id AND NOT graduation_status.is_deleted AND e.graduation_status_code = graduation_status.code
             AND graduation_status.parent_code = '120' AND graduation_status.use_yn = 'Y'
-        LEFT JOIN com_code degree ON e.degree_code = degree.code
+        LEFT JOIN com_code degree ON degree.tenant_id=e.tenant_id AND degree.branch_id=e.branch_id AND NOT degree.is_deleted AND e.degree_code = degree.code
             AND degree.parent_code = '130' AND degree.use_yn = 'Y'
-        LEFT JOIN com_code field ON e.field_code = field.code
+        LEFT JOIN com_code field ON field.tenant_id=e.tenant_id AND field.branch_id=e.branch_id AND NOT field.is_deleted AND e.field_code = field.code
             AND field.parent_code = '140' AND field.use_yn = 'Y'
-        WHERE e.person_key = #{personKey}
-          AND e.del_yn = 'N'
+        WHERE e.tenant_id=#{tenant.tenantId} AND e.branch_id=#{tenant.branchId} AND e.person_key = #{personKey}
+          AND NOT e.is_deleted
         ORDER BY e.is_final_education DESC, e.graduation_date DESC NULLS LAST, e.education_key
     </select>
 
     <update id="updateOwnContactInfo">
-        UPDATE users
+        UPDATE sys_user
         SET email = #{contact.email},
             phone = #{contact.phone},
             postal_code = #{contact.postalCode},
             address_line1 = #{contact.addressLine1},
             address_line2 = #{contact.addressLine2},
-            upt_dt = NOW()
-        WHERE user_id = #{userId}
+            updated_by = #{userId},
+            updated_at = NOW()
+        WHERE tenant_id=#{tenant.tenantId} AND branch_id=#{tenant.branchId} AND NOT is_deleted AND user_id = #{userId}
           AND status != 'D'
     </update>
 

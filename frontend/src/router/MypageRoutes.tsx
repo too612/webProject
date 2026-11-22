@@ -18,7 +18,7 @@ export const mypageRoutes: RouteObject[] = [
   {
     path: "/mypage",
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute service="mypage">
         <WorkspaceLayout
           basePath="/mypage"
           name="마이페이지"

@@ -1,5 +1,6 @@
 package com.main.app.erp.humen.manager;
 
+import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.common.util.PaginationUtil;
 import com.main.app.erp.humen.manager.dto.ManagerDto;
 import com.main.app.erp.humen.manager.dto.ManagerRequest;
@@ -26,6 +27,7 @@ public class ManagerService {
 
     private final ManagerMapper managerMapper;
     private final ManagerProfilePhotoStorage profilePhotoStorage;
+    private final TenantDomainService tenantDomains;
     private static final Set<String> GENDER_CODES = Set.of("M", "F", "O", "U");
     private static final Set<String> SORT_FIELDS = Set.of(
             "employeeNo", "nameKo", "gradeName", "positionName", "deptName",
@@ -52,30 +54,30 @@ public class ManagerService {
         condition.setOffset(pageable.getOffset());
         condition.setLimit(pageable.getPageSize());
 
-        List<ManagerDto.Person> people = managerMapper.selectPersonList(condition);
-        long total = managerMapper.countPersonList(condition);
+        List<ManagerDto.Person> people = managerMapper.selectPersonList(tenantDomains.requireCurrentScope(), condition);
+        long total = managerMapper.countPersonList(tenantDomains.requireCurrentScope(), condition);
         return PaginationUtil.toPage(people, pageable, total);
     }
 
     @Transactional(readOnly = true)
     public ManagerDto.FilterOptions getFilterOptions() {
         ManagerDto.FilterOptions options = new ManagerDto.FilterOptions();
-        options.setDepartments(managerMapper.selectDepartmentOptions());
-        options.setGrades(managerMapper.selectCodeOptions("102"));
-        options.setPositions(managerMapper.selectCodeOptions("103"));
-        options.setEmploymentTypes(managerMapper.selectCodeOptions("104"));
-        options.setServiceStatuses(managerMapper.selectCodeOptions("101"));
+        options.setDepartments(managerMapper.selectDepartmentOptions(tenantDomains.requireCurrentScope()));
+        options.setGrades(managerMapper.selectCodeOptions(tenantDomains.requireCurrentScope(), "102"));
+        options.setPositions(managerMapper.selectCodeOptions(tenantDomains.requireCurrentScope(), "103"));
+        options.setEmploymentTypes(managerMapper.selectCodeOptions(tenantDomains.requireCurrentScope(), "104"));
+        options.setServiceStatuses(managerMapper.selectCodeOptions(tenantDomains.requireCurrentScope(), "101"));
         return options;
     }
 
     @Transactional(readOnly = true)
     public ManagerDto.PersonDetail getPersonDetail(String employeeNo) {
-        ManagerDto.PersonDetail person = managerMapper.selectPersonDetail(employeeNo);
+        ManagerDto.PersonDetail person = managerMapper.selectPersonDetail(tenantDomains.requireCurrentScope(), employeeNo);
         if (person == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "인사정보를 찾을 수 없습니다.");
         }
-        person.setCareers(managerMapper.selectCareerList(person.getPersonKey()));
-        person.setAssignments(managerMapper.selectAssignmentList(person.getPersonKey()));
+        person.setCareers(managerMapper.selectCareerList(tenantDomains.requireCurrentScope(), person.getPersonKey()));
+        person.setAssignments(managerMapper.selectAssignmentList(tenantDomains.requireCurrentScope(), person.getPersonKey()));
         return person;
     }
 
@@ -103,7 +105,7 @@ public class ManagerService {
         if (request.getGenderCode() != null && !Set.of("M", "F", "O", "U").contains(request.getGenderCode())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "성별 코드가 올바르지 않습니다.");
         }
-        if (managerMapper.countByEmployeeNo(employeeNo) > 0) {
+        if (managerMapper.countByEmployeeNo(tenantDomains.requireCurrentScope(), employeeNo) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 사번입니다.");
         }
         request.setEmployeeNo(employeeNo);
@@ -112,7 +114,7 @@ public class ManagerService {
         if (request.getServiceStatusCode() == null || request.getServiceStatusCode().isBlank()) {
             request.setServiceStatusCode("101-010");
         }
-        managerMapper.insertPerson(request, "SYSTEM");
+        managerMapper.insertPerson(tenantDomains.requireCurrentScope(), request, "SYSTEM");
     }
 
     /** 기본 인적정보만 수정한다. 발령 연동 항목과 식별자는 변경하지 않는다. */
@@ -144,7 +146,7 @@ public class ManagerService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "성별 코드가 올바르지 않습니다.");
         }
         String employeeNo = lockPerson(personKey);
-        if (managerMapper.updateBasicInfo(personKey, request, audit) != 1) {
+        if (managerMapper.updateBasicInfo(tenantDomains.requireCurrentScope(), personKey, request, audit) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "인사정보가 변경되지 않았습니다. 다시 시도하세요.");
         }
         return getPersonDetail(employeeNo);
@@ -167,7 +169,7 @@ public class ManagerService {
             });
         }
         try {
-            if (managerMapper.updateProfilePhoto(personKey, url, audit) != 1) {
+            if (managerMapper.updateProfilePhoto(tenantDomains.requireCurrentScope(), personKey, url, audit) != 1) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "프로필 사진이 변경되지 않았습니다. 다시 시도하세요.");
             }
         } catch (RuntimeException exception) {
@@ -183,7 +185,7 @@ public class ManagerService {
     @Transactional
     public ManagerDto.ProfilePhoto delRemoveProfilePhoto(String personKey, ManagerDto.Audit audit) {
         lockPerson(personKey);
-        if (managerMapper.updateProfilePhoto(personKey, null, audit) != 1) {
+        if (managerMapper.updateProfilePhoto(tenantDomains.requireCurrentScope(), personKey, null, audit) != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "프로필 사진이 변경되지 않았습니다. 다시 시도하세요.");
         }
         return new ManagerDto.ProfilePhoto();
@@ -191,7 +193,7 @@ public class ManagerService {
 
     private String lockPerson(String personKey) {
         String employeeNo = personKey == null || personKey.isBlank()
-                ? null : managerMapper.selectEmployeeNoForUpdate(personKey);
+                ? null : managerMapper.selectEmployeeNoForUpdate(tenantDomains.requireCurrentScope(), personKey);
         if (employeeNo == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "인사정보를 찾을 수 없습니다.");
         }

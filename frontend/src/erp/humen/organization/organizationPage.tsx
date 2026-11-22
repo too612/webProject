@@ -19,6 +19,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -213,6 +214,7 @@ export default function OrganizationPage() {
     setBusy(true);
     try {
       await organizationApi.removeDepartment(detail.reorgKey, key);
+      setTreeSelectedKey((current) => (current === key ? "" : current));
       toast.success("부서를 비활성화했습니다.");
       await reload();
     } catch (e) {
@@ -931,6 +933,11 @@ export default function OrganizationPage() {
                           : 카드 중앙은 하위, 좌우는 같은 레벨 앞·뒤, 상단
                           영역은 최상위 이동
                         </span>
+                        <span>
+                          <strong className="text-slate-700">비활성화</strong>{" "}
+                          : 카드 우측 <strong className="text-slate-700">···</strong>{" "}
+                          메뉴
+                        </span>
                       </>
                     ) : (
                       <span>
@@ -1001,6 +1008,18 @@ export default function OrganizationPage() {
                       }}
                     >
                       부서 수정
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-red-600 hover:text-red-700"
+                      disabled={!editable || !selectedTreeDepartment || busy}
+                      onClick={() => {
+                        if (selectedTreeDepartment)
+                          void removeDepartment(selectedTreeDepartment.deptKey);
+                      }}
+                    >
+                      <Trash2 className="mr-1 size-3.5" /> 비활성화
                     </Button>
                     <Button
                       variant="outline"

@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.main.app.common.attachment.dto.AttachmentDto;
+import com.main.app.common.tenant.TenantScope;
 
 @Mapper
 public interface AttachmentMapper {
@@ -18,7 +19,7 @@ public interface AttachmentMapper {
     /**
      * 파일 단건 조회
      */
-    AttachmentDto selectFile(@Param("fileId") Long fileId);
+    AttachmentDto selectFile(@Param("scope") TenantScope scope, @Param("fileId") Long fileId);
 
     /**
      * 게시글(post) 첨부의 공개 여부 판별용 비밀글 플래그 조회
@@ -27,7 +28,7 @@ public interface AttachmentMapper {
      *
      * @param refId com_file.ref_id (게시글 번호)
      */
-    Boolean selectPostSecretFlag(@Param("refId") String refId);
+    Boolean selectPostSecretFlag(@Param("scope") TenantScope scope, @Param("refId") String refId);
 
     /**
      * 설교(sermon) 첨부의 공개 여부 판별용 비밀글 플래그 조회
@@ -36,27 +37,30 @@ public interface AttachmentMapper {
      *
      * @param refId com_file.ref_id (설교 번호)
      */
-    Boolean selectSermonSecretFlag(@Param("refId") String refId);
+    Boolean selectSermonSecretFlag(@Param("scope") TenantScope scope, @Param("refId") String refId);
 
     /**
      * pgmId + refId 기준 파일 목록 조회 (file_usage='attachment'만 기본 조회)
      */
-    List<AttachmentDto> selectFileList(@Param("pgmId") String pgmId, @Param("refId") String refId);
+    List<AttachmentDto> selectFileList(@Param("scope") TenantScope scope, @Param("pgmId") String pgmId,
+            @Param("refId") String refId);
 
     /**
      * pgmId + refId + fileUsage 기준 파일 목록 조회 (선택적 필터)
      */
-    List<AttachmentDto> selectFileListByUsage(@Param("pgmId") String pgmId,
+    List<AttachmentDto> selectFileListByUsage(@Param("scope") TenantScope scope, @Param("pgmId") String pgmId,
             @Param("refId") String refId,
             @Param("fileUsage") String fileUsage);
 
     /**
      * 파일 단건 소프트 삭제
      */
-    int softDeleteFile(@Param("fileId") Long fileId);
+    int softDeleteFile(@Param("scope") TenantScope scope, @Param("fileId") Long fileId,
+            @Param("actor") String actor, @Param("ip") String ip);
 
     /**
      * pgmId + refId 기준 전체 소프트 삭제
      */
-    int softDeleteFilesByRef(@Param("pgmId") String pgmId, @Param("refId") String refId);
+    int softDeleteFilesByRef(@Param("scope") TenantScope scope, @Param("pgmId") String pgmId,
+            @Param("refId") String refId, @Param("actor") String actor, @Param("ip") String ip);
 }

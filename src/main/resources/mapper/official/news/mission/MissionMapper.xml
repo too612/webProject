@@ -6,11 +6,11 @@
             SELECT a.*,
                    ROW_NUMBER() OVER (
                        PARTITION BY a.person_key
-                       ORDER BY a.assignment_date DESC, a.assignment_order DESC, a.reg_dtm DESC, a.assignment_key DESC
+                       ORDER BY a.assignment_date DESC, a.assignment_order DESC, a.created_at DESC, a.assignment_key DESC
                    ) AS dispatch_rank
-            FROM hrm_assignment a
-            WHERE a.del_yn = 'N'
-              AND a.concurrent_assignment_yn = 'N'
+            FROM hrm_person_assignment a
+            WHERE a.tenant_id=#{tenant.tenantId} AND a.branch_id=#{tenant.branchId} AND NOT a.is_deleted
+              AND a.concurrent_key IS NULL
               AND a.assignment_type_code = '105-030'
               AND a.grade_code = '102-060'
               AND a.dispatch_country_code IS NOT NULL
@@ -24,12 +24,12 @@
                a.assignment_date AS dispatched_date, a.assignment_date AS dispatch_date,
                a.assignment_content, a.dispatch_country_code AS group_key
         FROM ranked_dispatch a
-        JOIN hrm_person p ON p.person_key = a.person_key
-        JOIN sys_country_code c ON c.country_code = a.dispatch_country_code
+        JOIN hrm_person p ON p.person_key = a.person_key AND p.tenant_id=a.tenant_id AND p.branch_id=a.branch_id AND NOT p.is_deleted
+        JOIN sys_country c ON c.country_code = a.dispatch_country_code AND c.tenant_id=a.tenant_id AND c.branch_id=a.branch_id AND NOT c.is_deleted
         WHERE a.dispatch_rank = 1
           AND p.service_status_code = '101-010'
           AND (p.retire_date IS NULL OR p.retire_date > CURRENT_DATE)
-          AND c.use_yn = 'Y'
+          AND c.is_active
         ORDER BY a.assignment_date ASC, p.employee_no ASC
     </select>
     <insert id="insertMission" parameterType="com.main.app.official.news.mission.dto.MissionRequest">SELECT 1</insert>

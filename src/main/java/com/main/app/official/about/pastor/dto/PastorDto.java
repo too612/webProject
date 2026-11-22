@@ -8,7 +8,8 @@ import java.util.List;
 
 @Data
 public class PastorDto {
-    private Long corpId;
+    private Long tenantId;
+    private Long branchId;
     private String corpName;
     private String businessRegistrationNumber;
     private String chiefName;

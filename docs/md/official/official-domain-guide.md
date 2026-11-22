@@ -21,21 +21,20 @@
 - `official/news/mission` → `/api/official/news/mission/getInfo` → `MissionController` → `MissionService` → `MissionMapper.getInfo` → `mapper/official/news/mission/MissionMapper.xml`
 - 두 조회 응답은 각각 `ApiResponse<OutreachDto[]>`, `ApiResponse<MissionDto[]>`이며 프론트에서 화면 모델로 변환한다.
 - 기존 `/api/official/missionaries` API와 `official/missionary` 백엔드는 제거했다.
-- 두 XML은 동일한 인사(`hrm_person`)·발령(`hrm_assignment`)·국가(`sys_country_code`) JOIN을 각각 독립 관리한다. 응답의 `city`, `region`은 실제 파견 지역을 관리하지 않으므로 NULL이다.
-- 삭제되지 않은 선교사 파견(`105-030`, 발령 직급 `102-060`) 중 시작일이 오늘 이하, 종료일이 없거나 오늘 이상인 발령을 대상으로 한다. 인물별 발령일 → 등록일시 → 발령키 내림차순으로 최신 한 건을 선택한다. 인사 재직코드 `101-010`이고 퇴직일이 없거나 오늘 이후인 인물, 사용 중인 국가(`use_yn = 'Y'`)만 표시한다.
+- 두 XML은 도메인에서 결정한 같은 기관·사업장의 인사(`hrm_person`)·발령(`hrm_person_assignment`)·국가(`sys_country`) JOIN을 각각 독립 관리한다. 응답의 `city`, `region`은 실제 파견 지역을 관리하지 않으므로 NULL이다.
+- 삭제되지 않은 본직 선교사 파견(`105-030`, 발령 직급 `102-060`) 중 시작일이 오늘 이하, 종료일이 없거나 오늘 이상인 발령을 대상으로 한다. 인물별 발령일 → 처리순서 → 등록시각(`created_at`) → 발령키 내림차순으로 최신 한 건을 선택한다. 인사 재직코드 `101-010`이고 퇴직일이 없거나 오늘 이후인 인물, 삭제되지 않은 활성 국가(`is_active`)만 표시한다.
 - 이는 **현재 유효한 파견 중 최신 한 건**이며 전체 최신 발령(면직·휴직 등)을 해석하는 조회가 아니다. 종료 발령과 복수 국가 동시 파견 이력은 표시하지 않는다. 파견 종료 시 종료일 및 인사 재직 상태를 올바르게 관리해야 한다.
 - 국가의 `map_latitude`, `map_longitude`는 WGS84 십진수 지도 대표 좌표이며 수도나 실제 사역지를 뜻하지 않는다. 같은 국가의 선교사는 하나의 좌표 그룹에 묶인다. 좌표가 없는 인물도 목록에는 유지하고 지도에서 제외되었음을 안내한다. 비활성 국가는 조회에서 제외하며 이전 국가로 되돌아가 표시하지 않는다.
 - 회귀 검증: 루트에서 `.\gradlew.bat test --tests "com.main.app.official.MissionDomainFlowTest"`, 프론트 폴더에서 `node --test tests\official-mission-api.test.mjs`를 실행한다.
 
 ### 국가 대표 좌표와 DB 재생성
 
-- [국가 DDL](../../table/sys_country_code.sql)에 선택적 대표 좌표와 위도(-90~90), 경도(-180~180), 두 좌표의 쌍 입력 제약을 둔다. 국가 선택 API의 기존 코드/이름 계약과 발령 테이블 구조는 바꾸지 않는다.
-- [국가 seed](../../table/sys_country_code_seed.sql)는 기존 국가/영토 **200개 고유 코드**를 유지한다. 기존 INSERT 202행의 중복 AR/BQ는 `ON CONFLICT DO NOTHING`으로 처리하며 좌표는 코드별 1건만 갱신한다.
+- 신규 선교 조회의 [국가 DDL](../../table/sys_country.sql)에 선택적 대표 좌표와 위도(-90~90), 경도(-180~180), 두 좌표의 쌍 입력 제약을 둔다. 현재 소스에는 기존 `sys_country_code`를 조회하는 국가 관리·선택 API가 확인되지 않는다.
+- [기존 국가 seed](../../table_seed/sys_country_code_seed.sql)는 국가/영토 **200개 고유 코드**와 좌표를 유지한다. 신규 조회 배포 전에는 필요한 코드·이름·활성 값·좌표를 검증한 기관·사업장의 `sys_country`에 준비해야 한다. 이 seed를 신규 테이블용 이관 SQL로 해석하지 않는다.
 - 대표 좌표 출처는 [Google Public Data countries.csv](https://developers.google.com/public-data/docs/canonical/countries_csv)이다. 누락된 AX, BQ, SS는 GeoNames 국가/영토 레코드 [661882](https://www.geonames.org/661882/), [7626844](https://www.geonames.org/7626844/), [7909807](https://www.geonames.org/7909807/)를 사용한다. 2026-10-05 확인 자료이며 CC BY 4.0 출처를 seed와 공개 지도에 표시한다. 수학적 중심 또는 최신 국경/영토의 정확성을 보장하지 않는 현황 표시용 지점이다.
 - 좌표를 지도 조회 때마다 외부 API로 검색하지 않는다. 새 국가를 등록할 때만 출처와 좌표를 검증하고 두 값을 함께 저장한다.
-- 기존 DB를 재생성할 때는 백업 및 추가 국가/참조 데이터 확인 후 **국가 DDL → 국가 seed → [국가 FK 복구](../../table/sys_country_code_restore_fks.sql)** 순서로 실행한다. 실제 DB 변경은 운영자가 수행한다.
-- `DROP ... CASCADE`는 기존 발령·학력 테이블 자체를 삭제하지 않지만 국가 FK를 제거한다. 복구 SQL은 기존 두 테이블이 있으면 누락 FK를 재등록하고 참조값도 검증한다. seed에 없는 사용자 추가 국가가 참조되어 있으면 복구는 오류로 중단되므로 해당 국가를 먼저 복원한다. 다른 환경의 추가 FK·뷰 등 종속 객체는 DROP 전에 확인하고 별도로 복구해야 한다. 인사/발령/학력 테이블을 다시 DROP할 필요는 없다.
-- 프론트 폴더에서 `node --test tests\mission-country-sql.test.mjs`로 전체 seed 좌표 매핑과 두 SQL의 동일성을 검증한다. 실제 PostgreSQL 검증은 **별도 폐기 가능한 DB**에 연결하도록 `MISSION_SQL_TEST_PSQL`(psql 실행파일 절대경로)과 `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`를 설정한 후 같은 명령을 실행한다. 지정하지 않으면 DB 실행 테스트는 명시적으로 skip된다. 테스트는 트랜잭션 내 전용 스키마에서 실제 DDL/seed, 기본 5명, 최신/동일일 발령, 종료일 경계, 퇴직, 비활성 국가, 좌표 누락 및 재생성/FK 복구를 검증하고 롤백한다.
+- 기존 국가 테이블의 재생성/DROP은 이번 전환에 포함하지 않는다. 신규 인사·국가의 데이터 준비와 구 테이블 보존은 [인사 업무 배포 전 준비](../core/tenant-data-policy.md#인사-업무-배포-전-준비)를 따른다. 폐기된 국가 FK 복구 스크립트를 배포 절차로 사용하지 않는다.
+- 프론트 폴더에서 `node --test tests\mission-country-sql.test.mjs`로 전체 기준 좌표와 두 SQL의 동일성을 검증한다. 실제 PostgreSQL 검증은 **별도 폐기 가능한 DB**에 연결하도록 `MISSION_SQL_TEST_PSQL`(psql 실행파일 절대경로)과 `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`를 설정한 후 같은 명령을 실행한다. 지정하지 않으면 DB 실행 테스트는 명시적으로 skip된다. 테스트는 트랜잭션 내 전용 스키마에서 실제 신규 DDL, 기준 좌표를 이용한 5명 fixture, 최신/동일일 발령 순서, 종료일 경계, 퇴직, 비활성 국가, 좌표 누락과 학력의 국가 참조를 검증하고 롤백한다.
 - 전체 인사 seed와 별개로 최소 인사 fixture를 사용한다. 기존 `hrm_person_seed.sql`의 날짜 리터럴 이상은 이번 작업 범위에서 수정하지 않는다.
 
 ## 예배시간 조회/편집 화면

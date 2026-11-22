@@ -1,6 +1,8 @@
 package com.main.app.common.popup.employee;
 
 import com.main.app.common.popup.employee.dto.EmployeePopupDto;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,12 +17,14 @@ public class EmployeePopupService {
     private static final Set<String> SORT_FIELDS = Set.of(
             "employeeNo", "nameKo", "deptName", "gradeName", "positionName", "serviceStatusName");
     private final EmployeePopupMapper mapper;
+    private final TenantDomainService tenantDomains;
 
     public EmployeePopupDto.Context getContext() {
-        var reorganization = getReorganization("");
+        var scope = tenantDomains.requireCurrentScope();
+        var reorganization = getReorganization(scope, "");
         return new EmployeePopupDto.Context(reorganization,
-                mapper.selectDepartments(reorganization.getReorgKey()),
-                mapper.selectCodes("102"), mapper.selectCodes("103"), mapper.selectCodes("101"));
+                mapper.selectDepartments(scope, reorganization.getReorgKey()),
+                mapper.selectCodes(scope, "102"), mapper.selectCodes(scope, "103"), mapper.selectCodes(scope, "101"));
     }
 
     public EmployeePopupDto.Result getInfo(EmployeePopupDto.Query query) {
@@ -40,13 +44,14 @@ public class EmployeePopupService {
                 || (!query.getSortDirection().isEmpty() && !Set.of("asc", "desc").contains(query.getSortDirection()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "직원 조회 범위 또는 정렬조건이 올바르지 않습니다.");
         }
-        query.setReorgKey(getReorganization(query.getReorgKey()).getReorgKey());
-        long count = mapper.countEmployees(query);
-        return new EmployeePopupDto.Result(mapper.selectEmployees(query), count, query.getPage(), query.getSize());
+        var scope = tenantDomains.requireCurrentScope();
+        query.setReorgKey(getReorganization(scope, query.getReorgKey()).getReorgKey());
+        long count = mapper.countEmployees(scope, query);
+        return new EmployeePopupDto.Result(mapper.selectEmployees(scope, query), count, query.getPage(), query.getSize());
     }
 
-    private EmployeePopupDto.Reorganization getReorganization(String key) {
-        var reorganization = mapper.selectReorganization(key);
+    private EmployeePopupDto.Reorganization getReorganization(TenantScope scope, String key) {
+        var reorganization = mapper.selectReorganization(scope, key);
         if (reorganization == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "현재 적용된 확정·사용 조직개편이 없습니다. 조직개편 정보를 확인하세요.");

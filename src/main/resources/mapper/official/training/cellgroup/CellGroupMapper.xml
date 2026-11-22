@@ -8,7 +8,7 @@
         <result property="headline" column="headline"/>
         <result property="summary" column="summary"/>
         <collection property="groups"
-                    column="parent_dept_cd"
+                    column="{tenantId=tenant_id,branchId=branch_id,parentDeptCd=parent_dept_cd}"
                     javaType="java.util.List"
                     ofType="com.main.app.official.training.cellgroup.dto.CellGroupGroupDto"
                     select="selectCellGroups"/>
@@ -24,7 +24,7 @@
         <result property="meetingInfo" column="meeting_info"/>
         <result property="imageUrl" column="image_url"/>
         <collection property="members"
-                    column="dept_code"
+                    column="{tenantId=tenant_id,branchId=branch_id,deptCode=dept_code}"
                     javaType="java.util.List"
                     ofType="com.main.app.official.training.cellgroup.dto.CellGroupMemberDto"
                     select="selectCellMembers"/>
@@ -35,15 +35,19 @@
         <result property="role" column="role"/>
     </resultMap>
 
+    <!-- 공동체조직(D000001) 하위 중 남성공동체(D000004)/여성공동체(D000007)/청년공동체(D000021)만 대상으로 한다. -->
     <select id="selectCellGroup" resultMap="cellGroupContentResultMap">
         SELECT
+            #{scope.tenantId} AS tenant_id, #{scope.branchId} AS branch_id,
             '셀가족 공동체' AS headline,
             '셀가족 공동체가 말씀과 교제로 연결되어 함께 성장합니다.' AS summary,
-            'D000002' AS parent_dept_cd
+            'D000004,D000007,D000021' AS parent_dept_cd
     </select>
 
-    <select id="selectCellGroups" parameterType="string" resultMap="cellGroupGroupResultMap">
+    <!-- 전달받은 공동체(남성/여성/청년)의 바로 하위 레벨 부서(셀)를 조회한다. -->
+    <select id="selectCellGroups" parameterType="map" resultMap="cellGroupGroupResultMap">
         SELECT
+            child.tenant_id, child.branch_id,
             child.dept_cd AS dept_code,
             child.dept_nm AS title,
             child.dept_cd AS subtitle,
@@ -57,31 +61,32 @@
                 ELSE NULL
             END AS elder_name,
             CASE
-                WHEN child.dept_cd LIKE 'D00001%' THEN '주중 오전/오후 셀 모임'
-                WHEN child.dept_cd LIKE 'D000019' OR child.dept_cd LIKE 'D000020' THEN '주말 청년 셀 모임'
-                ELSE '정기 셀 모임'
+                WHEN parent.dept_cd = 'D000021' THEN '주말 청년 셀 모임'
+                ELSE '주중 오전/오후 셀 모임'
             END AS meeting_info,
             NULL AS image_url
         FROM hrm_org_dept child
+        JOIN hrm_org_dept parent
+          ON child.tenant_id = parent.tenant_id AND child.branch_id = parent.branch_id
+         AND child.reorg_key = parent.reorg_key AND child.parent_dept_key = parent.dept_key
+         AND parent.dept_cd = ANY (STRING_TO_ARRAY(#{parentDeptCd}, ','))
+         AND parent.use_yn = 'Y' AND NOT parent.is_deleted
         LEFT JOIN hrm_person leader
-               ON child.chef_emp_no = leader.employee_no
-        WHERE child.parent_dept_key = (
-            SELECT dept_key
-            FROM hrm_org_dept
-            WHERE dept_cd = #{parentDeptCd}
-              AND use_yn = 'Y'
-              AND reorg_key = (
-                  SELECT reorg_key FROM hrm_org_reorg
-                  WHERE reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
-                  ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
-              )
-            LIMIT 1
-        )
-          AND child.use_yn = 'Y'
-        ORDER BY child.sort_order, child.dept_cd
+               ON child.tenant_id = leader.tenant_id AND child.branch_id = leader.branch_id
+              AND child.chef_emp_no = leader.employee_no AND NOT leader.is_deleted
+        WHERE child.tenant_id = #{tenantId} AND child.branch_id = #{branchId}
+          AND child.use_yn = 'Y' AND NOT child.is_deleted
+          AND child.dept_level = parent.dept_level + 1
+          AND child.reorg_key = (
+              SELECT reorg_key FROM hrm_org_reorg
+              WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
+              ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
+          )
+        ORDER BY parent.sort_order, parent.dept_cd, child.sort_order, child.dept_cd
     </select>
 
-    <select id="selectCellMembers" parameterType="string" resultMap="cellGroupMemberResultMap">
+    <select id="selectCellMembers" parameterType="map" resultMap="cellGroupMemberResultMap">
         SELECT
             person.name_ko AS name,
             CASE
@@ -90,20 +95,25 @@
             END AS role
         FROM hrm_person person
         JOIN hrm_org_dept dept
-          ON person.dept_cd = dept.dept_cd
+          ON person.tenant_id = dept.tenant_id AND person.branch_id = dept.branch_id
+         AND person.dept_cd = dept.dept_cd AND dept.use_yn = 'Y' AND NOT dept.is_deleted
         LEFT JOIN com_code grade_code
-               ON person.grade_code = grade_code.code
+               ON person.tenant_id = grade_code.tenant_id AND person.branch_id = grade_code.branch_id
+              AND person.grade_code = grade_code.code AND NOT grade_code.is_deleted
               AND grade_code.parent_code = '102'
               AND grade_code.use_yn = 'Y'
         LEFT JOIN com_code position_code
-               ON person.position_code = position_code.code
+               ON person.tenant_id = position_code.tenant_id AND person.branch_id = position_code.branch_id
+              AND person.position_code = position_code.code AND NOT position_code.is_deleted
               AND position_code.parent_code = '103'
               AND position_code.use_yn = 'Y'
-        WHERE person.dept_cd = #{deptCode}
+        WHERE person.tenant_id = #{tenantId} AND person.branch_id = #{branchId}
+          AND person.dept_cd = #{deptCode} AND NOT person.is_deleted
           AND person.service_status_code = '101-010'
           AND dept.reorg_key = (
               SELECT reorg_key FROM hrm_org_reorg
-              WHERE reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
+              WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
               ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
           )
         ORDER BY

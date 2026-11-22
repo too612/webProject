@@ -1,10 +1,27 @@
 import client from "../../common/api/api.client";
 import type { ApiResponse } from "../../common/api/api.types";
-import type { UserType } from "./authModel";
+import type { ServiceAccess, UserType } from "./authModel";
 import { getApiErrorMessage } from "../api/apiError";
 
 type GetCurrentUserApiResponse = UserType;
-type CheckSessionApiResponse = { authenticated: boolean };
+type CheckSessionApiResponse = {
+  authenticated: boolean;
+  erpAllowed?: boolean;
+  communityAllowed?: boolean;
+  mypageAllowed?: boolean;
+  systemAllowed?: boolean;
+};
+
+export function getServiceAccess(session: CheckSessionApiResponse): ServiceAccess {
+  const { erpAllowed, communityAllowed, mypageAllowed, systemAllowed } = session;
+  if ([erpAllowed, communityAllowed, mypageAllowed, systemAllowed].some((value) => typeof value !== "boolean")) {
+    throw new Error("서비스 접근 권한을 확인하지 못했습니다.");
+  }
+  return {
+    erp: erpAllowed === true, community: communityAllowed === true,
+    mypage: mypageAllowed === true, system: systemAllowed === true,
+  };
+}
 
 export const authApi = {
   logout: async (): Promise<boolean> => {
@@ -30,20 +47,20 @@ export const authApi = {
     }
   },
 
-  checkSession: async (): Promise<boolean> => {
+  checkSession: async (): Promise<CheckSessionApiResponse> => {
     try {
       const response =
         await client.get<ApiResponse<CheckSessionApiResponse>>("/auth/check");
-      if (response.data.statusCode === 401) return false;
+      if (response.data.statusCode === 401) return { authenticated: false };
       if (!response.data.success || typeof response.data.data?.authenticated !== "boolean") {
         throw new Error("로그인 상태 확인 응답이 올바르지 않습니다.");
       }
-      return response.data.data.authenticated;
+      return response.data.data;
     } catch (error) {
       if (typeof error === "object" && error !== null && "response" in error) {
         const response = error.response;
         if (typeof response === "object" && response !== null
-          && "status" in response && response.status === 401) return false;
+          && "status" in response && response.status === 401) return { authenticated: false };
       }
       throw new Error(getApiErrorMessage(error, "로그인 상태를 확인하지 못했습니다. 다시 시도해 주세요."));
     }

@@ -3,7 +3,8 @@
 <mapper namespace="com.main.app.common.popup.employee.EmployeePopupMapper">
     <select id="selectReorganization" resultType="com.main.app.common.popup.employee.dto.EmployeePopupDto$Reorganization">
         SELECT reorg_key, reorg_dt FROM hrm_org_reorg
-        WHERE conf_yn = 'Y' AND use_yn = 'Y' AND reorg_dt &lt;= CURRENT_DATE
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId} AND NOT is_deleted
+          AND conf_yn = 'Y' AND use_yn = 'Y' AND reorg_dt &lt;= CURRENT_DATE
         <if test="reorgKey != ''">AND reorg_key = #{reorgKey}</if>
         ORDER BY reorg_dt DESC, reg_dtm DESC, reorg_key
         LIMIT 1
@@ -12,24 +13,30 @@
     <select id="selectDepartments" resultType="com.main.app.common.popup.employee.dto.EmployeePopupDto$Department">
         SELECT dept_key, parent_dept_key, dept_cd, dept_nm
         FROM hrm_org_dept
-        WHERE reorg_key = #{reorgKey} AND use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND use_yn = 'Y' AND NOT is_deleted
         ORDER BY dept_level, sort_order, dept_cd, dept_key
     </select>
 
     <select id="selectCodes" resultType="com.main.app.common.popup.employee.dto.EmployeePopupDto$CodeOption">
         SELECT code, code_name AS name FROM com_code
-        WHERE parent_code = #{parentCode} AND use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND parent_code = #{parentCode} AND use_yn = 'Y' AND NOT is_deleted
         ORDER BY sort_order, code
     </select>
 
     <sql id="employeeFrom">
         FROM hrm_person p
-        LEFT JOIN hrm_org_dept d ON d.dept_cd = p.dept_cd
-            AND d.reorg_key = #{query.reorgKey} AND d.use_yn = 'Y'
-        LEFT JOIN com_code grade ON grade.code = p.grade_code AND grade.parent_code = '102' AND grade.use_yn = 'Y'
-        LEFT JOIN com_code position ON position.code = p.position_code AND position.parent_code = '103' AND position.use_yn = 'Y'
-        LEFT JOIN com_code status ON status.code = p.service_status_code AND status.parent_code = '101' AND status.use_yn = 'Y'
+        LEFT JOIN hrm_org_dept d ON d.tenant_id = p.tenant_id AND d.branch_id = p.branch_id AND d.dept_cd = p.dept_cd
+            AND d.reorg_key = #{query.reorgKey} AND d.use_yn = 'Y' AND NOT d.is_deleted
+        LEFT JOIN com_code grade ON grade.tenant_id = p.tenant_id AND grade.branch_id = p.branch_id
+            AND grade.code = p.grade_code AND grade.parent_code = '102' AND grade.use_yn = 'Y' AND NOT grade.is_deleted
+        LEFT JOIN com_code position ON position.tenant_id = p.tenant_id AND position.branch_id = p.branch_id
+            AND position.code = p.position_code AND position.parent_code = '103' AND position.use_yn = 'Y' AND NOT position.is_deleted
+        LEFT JOIN com_code status ON status.tenant_id = p.tenant_id AND status.branch_id = p.branch_id
+            AND status.code = p.service_status_code AND status.parent_code = '101' AND status.use_yn = 'Y' AND NOT status.is_deleted
         <where>
+            p.tenant_id = #{scope.tenantId} AND p.branch_id = #{scope.branchId} AND NOT p.is_deleted
             <if test="query.personKey != ''">AND p.person_key = #{query.personKey}</if>
             <if test="query.nameKo != ''">AND STRPOS(LOWER(p.name_ko), LOWER(#{query.nameKo})) > 0</if>
             <if test="query.employeeNo != ''">AND STRPOS(LOWER(p.employee_no), LOWER(#{query.employeeNo})) > 0</if>

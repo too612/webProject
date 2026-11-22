@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.main.app.common.auth.dto.UserDto;
 import com.main.app.common.auth.dto.TermsPolicyDto;
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.tenant.TenantRequestFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -63,19 +64,19 @@ public class AuthController {
             HttpServletRequest httpServletRequest) {
         UserDto user = userService.login(request.getUsername(), request.getPassword());
         if (user == null) {
+            AuthSessionDiagnostics.record("login-rejected", httpServletRequest);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.fail(HttpStatus.UNAUTHORIZED.value(), "아이디 또는 비밀번호가 올바르지 않습니다."));
         }
 
-        if ("I".equals(user.getStatus())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.fail(HttpStatus.FORBIDDEN.value(), "잠긴 계정입니다."));
-        }
-
+        var roles = permissionService.getUserRoleIds(user.getUserId());
+        var permissions = permissionService.getEffectivePermissions(user.getUserId()).get("permissions");
         HttpSession session = httpServletRequest.getSession(true);
         // 세션 고정 공격 방지: 로그인 성공 시 세션 ID 를 새로 발급한다.
         httpServletRequest.changeSessionId();
 
+        session.setAttribute(TenantRequestFilter.SESSION_SCOPE, userService.currentScope());
+        user.setPassword(null);
         session.setAttribute("loginUser", user);
         session.setAttribute(SESSION_USER_ID_KEY, user.getUserId());
         session.setAttribute(SESSION_USER_NAME_KEY, user.getUserName());
@@ -91,9 +92,11 @@ public class AuthController {
         payload.put(PAYLOAD_USER_ID_KEY, user.getUserId());
         payload.put(PAYLOAD_USERNAME_KEY, user.getUserName() == null ? user.getUserId() : user.getUserName());
         payload.put("token", null);
-        payload.put("roles", permissionService.getUserRoleIds(user.getUserId()));
-        payload.put("permissions", permissionService.getEffectivePermissions(user.getUserId()).get("permissions"));
+        payload.put("roles", roles);
+        payload.put("permissions", permissions);
+        payload.put("serviceAccess", user.serviceAccess());
 
+        AuthSessionDiagnostics.record("login-success", httpServletRequest);
         return ResponseEntity.ok(ApiResponse.ok(payload, "로그인되었습니다."));
     }
 
@@ -216,6 +219,7 @@ public class AuthController {
         LocalDateTime expireAt = LocalDateTime.now(SYSTEM_CLOCK).plusMinutes(RECOVERY_CODE_EXPIRE_MINUTES);
 
         UserDto user = userService.getUserByNameAndEmail(normalizedName, normalizedEmail);
+        session.setAttribute(TenantRequestFilter.SESSION_SCOPE, userService.currentScope());
         if (user != null) {
             session.setAttribute(FIND_ID_RESULT_KEY, user.getUserId());
         } else {
@@ -267,6 +271,7 @@ public class AuthController {
         LocalDateTime expireAt = LocalDateTime.now(SYSTEM_CLOCK).plusMinutes(RECOVERY_CODE_EXPIRE_MINUTES);
 
         UserDto user = userService.getUserByUserIdAndEmail(normalizedUserId, normalizedEmail);
+        session.setAttribute(TenantRequestFilter.SESSION_SCOPE, userService.currentScope());
         if (user != null) {
             session.setAttribute(FIND_PASSWORD_USER_KEY, user.getUserId());
         } else {
@@ -347,6 +352,7 @@ public class AuthController {
         HttpSession session = request.getSession(false);
         Object sessionUserId = session == null ? null : session.getAttribute(SESSION_USER_ID_KEY);
         if (sessionUserId == null) {
+            AuthSessionDiagnostics.record("current-user-unauthorized", request);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.fail(HttpStatus.UNAUTHORIZED.value(), "로그인이 필요합니다."));
         }
@@ -361,9 +367,10 @@ public class AuthController {
         payload.put(PAYLOAD_USER_ID_KEY, user.getUserId());
         payload.put(PAYLOAD_USERNAME_KEY, user.getUserName());
         payload.put("email", user.getEmail());
-        payload.put("status", user.getStatus());
+        payload.put("status", "Y".equals(user.getUseYn()) ? "A" : "I");
         payload.put("roles", permissionService.getUserRoleIds(user.getUserId()));
         payload.put("permissions", permissionService.getEffectivePermissions(user.getUserId()).get("permissions"));
+        payload.put("serviceAccess", user.serviceAccess());
         return ResponseEntity.ok(ApiResponse.ok(payload));
     }
 
@@ -372,6 +379,11 @@ public class AuthController {
         HttpSession session = request.getSession(false);
         Map<String, Boolean> payload = new HashMap<>();
         payload.put("authenticated", session != null && session.getAttribute(SESSION_USER_ID_KEY) != null);
+        Object currentUser = request.getAttribute(com.main.app.common.config.SessionAuthenticationFilter.REQUEST_USER);
+        if (currentUser instanceof UserDto user) {
+            user.serviceAccess().forEach((service, allowed) -> payload.put(service + "Allowed", allowed));
+        }
+        AuthSessionDiagnostics.record("session-check", request);
         return ApiResponse.ok(payload);
     }
 
@@ -409,6 +421,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest request) {
+        AuthSessionDiagnostics.record("logout", request);
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.invalidate();

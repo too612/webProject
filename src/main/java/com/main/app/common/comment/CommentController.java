@@ -3,7 +3,6 @@ package com.main.app.common.comment;
 import com.main.app.common.comment.dto.CommentDto;
 import com.main.app.common.attachment.PublicContentAccessGuard;
 import com.main.app.common.dto.ApiResponse;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -32,9 +31,7 @@ public class CommentController {
     }
 
     @PostMapping("/save")
-    public ApiResponse<Void> save(@RequestBody CommentDto comment, HttpServletRequest request) {
-        comment.setInsId(comment.getWriter()); // 실무에서는 세션 사용자 ID 사용 권장
-        comment.setInsIp(request.getRemoteAddr());
+    public ApiResponse<Void> save(@RequestBody CommentDto comment) {
         commentService.saveComment(comment);
         return ApiResponse.ok(null, "댓글이 등록되었습니다.");
     }
@@ -72,9 +69,8 @@ public class CommentController {
     }
 
     @PostMapping("/delete/{id}")
-    public ApiResponse<Void> delete(@PathVariable("id") Long id, @RequestParam("updId") String updId,
-            HttpServletRequest request) {
-        commentService.deleteComment(id, updId, request.getRemoteAddr());
+    public ApiResponse<Void> delete(@PathVariable("id") Long id) {
+        commentService.deleteComment(id);
         return ApiResponse.ok(null, "댓글이 삭제되었습니다.");
     }
 

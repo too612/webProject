@@ -4,20 +4,23 @@
     <select id="selectReorganizations" resultType="com.main.app.common.popup.department.dto.DepartmentPopupDto$Reorganization">
         SELECT reorg_key, reorg_dt, reorg_title, conf_yn, use_yn
         FROM hrm_org_reorg
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId} AND NOT is_deleted
         ORDER BY reorg_dt DESC, reg_dtm DESC, reorg_key
     </select>
 
     <select id="selectReorganization" resultType="com.main.app.common.popup.department.dto.DepartmentPopupDto$Reorganization">
         SELECT reorg_key, reorg_dt, reorg_title, conf_yn, use_yn
         FROM hrm_org_reorg
-        WHERE reorg_key = #{reorgKey}
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND NOT is_deleted
     </select>
 
     <select id="selectDepartments" resultType="com.main.app.common.popup.department.dto.DepartmentPopupDto$Department">
         WITH RECURSIVE snapshot AS (
             SELECT dept_key, parent_dept_key, dept_cd, dept_nm, dept_level, sort_order
             FROM hrm_org_dept
-            WHERE reorg_key = #{reorgKey} AND use_yn = 'Y'
+            WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+              AND reorg_key = #{reorgKey} AND use_yn = 'Y' AND NOT is_deleted
         ), matches AS (
             SELECT * FROM snapshot
             <where>

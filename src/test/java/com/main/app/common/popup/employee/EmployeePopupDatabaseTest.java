@@ -1,9 +1,10 @@
 package com.main.app.common.popup.employee;
 
 import com.main.app.common.popup.employee.dto.EmployeePopupDto;
-import java.nio.file.Files;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import java.nio.file.Path;
-import java.util.Properties;
+import org.junit.jupiter.api.Assumptions;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,22 +16,25 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class EmployeePopupDatabaseTest {
     private EmployeePopupService service;
     private EmployeePopupMapper mapper;
     private JdbcTemplate jdbc;
     private TransactionTemplate transaction;
+    private TenantScope scope;
 
     @BeforeEach
     void setUp() throws Exception {
-        var properties = new Properties();
-        try (var input = Files.newInputStream(Path.of("src", "main", "resources", "application-dev.properties"))) {
-            properties.load(input);
-        }
-        var dataSource = new DriverManagerDataSource(resolve(properties.getProperty("spring.datasource.url")),
-                resolve(properties.getProperty("spring.datasource.username")),
-                resolve(properties.getProperty("spring.datasource.password")));
+        String url = System.getenv("TENANT_TEST_JDBC_URL");
+        String tenant = System.getenv("TENANT_TEST_SCOPE_TENANT_ID");
+        String branch = System.getenv("TENANT_TEST_SCOPE_BRANCH_ID");
+        Assumptions.assumeTrue(url != null && !url.isBlank() && tenant != null && branch != null,
+                "Requires a disposable seeded database and an explicit test scope");
+        scope = new TenantScope(Long.parseLong(tenant), Long.parseLong(branch));
+        var dataSource = new DriverManagerDataSource(url, System.getenv("TENANT_TEST_DB_USER"),
+                System.getenv("TENANT_TEST_DB_PASSWORD"));
         jdbc = new JdbcTemplate(dataSource);
         transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         transaction.setReadOnly(true);
@@ -41,7 +45,9 @@ class EmployeePopupDatabaseTest {
         factory.setMapperLocations(new FileSystemResource(Path.of("src", "main", "resources", "mapper",
                 "common", "popup", "employee", "EmployeePopupMapper.xml")));
         mapper = new SqlSessionTemplate(factory.getObject()).getMapper(EmployeePopupMapper.class);
-        service = new EmployeePopupService(mapper);
+        var domains = mock(TenantDomainService.class);
+        when(domains.requireCurrentScope()).thenReturn(scope);
+        service = new EmployeePopupService(mapper, domains);
     }
 
     @Test
@@ -49,26 +55,28 @@ class EmployeePopupDatabaseTest {
         transaction.executeWithoutResult(status -> {
             var expected = jdbc.queryForList("""
                     SELECT reorg_key FROM hrm_org_reorg
-                    WHERE conf_yn = 'Y' AND use_yn = 'Y' AND reorg_dt <= CURRENT_DATE
+                    WHERE tenant_id = ? AND branch_id = ? AND NOT is_deleted
+                      AND conf_yn = 'Y' AND use_yn = 'Y' AND reorg_dt <= CURRENT_DATE
                     ORDER BY reorg_dt DESC, reg_dtm DESC, reorg_key LIMIT 1
-                    """, String.class);
+                    """, String.class, scope.tenantId(), scope.branchId());
             assertThat(expected).isNotEmpty();
             var context = service.getContext();
             assertThat(context.reorganization().getReorgKey()).isEqualTo(expected.getFirst());
             assertThat(context.departments()).hasSize(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM hrm_org_dept WHERE reorg_key = ? AND use_yn = 'Y'",
-                    Integer.class, expected.getFirst()));
+                    "SELECT COUNT(*) FROM hrm_org_dept WHERE tenant_id = ? AND branch_id = ? AND reorg_key = ? AND use_yn = 'Y' AND NOT is_deleted",
+                    Integer.class, scope.tenantId(), scope.branchId(), expected.getFirst()));
             assertThat(context.grades()).hasSize(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM com_code WHERE parent_code = '102' AND use_yn = 'Y'", Integer.class));
+                    "SELECT COUNT(*) FROM com_code WHERE tenant_id = ? AND branch_id = ? AND parent_code = '102' AND use_yn = 'Y' AND NOT is_deleted", Integer.class, scope.tenantId(), scope.branchId()));
             assertThat(context.positions()).hasSize(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM com_code WHERE parent_code = '103' AND use_yn = 'Y'", Integer.class));
+                    "SELECT COUNT(*) FROM com_code WHERE tenant_id = ? AND branch_id = ? AND parent_code = '103' AND use_yn = 'Y' AND NOT is_deleted", Integer.class, scope.tenantId(), scope.branchId()));
             assertThat(context.serviceStatuses()).hasSize(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM com_code WHERE parent_code = '101' AND use_yn = 'Y'", Integer.class));
+                    "SELECT COUNT(*) FROM com_code WHERE tenant_id = ? AND branch_id = ? AND parent_code = '101' AND use_yn = 'Y' AND NOT is_deleted", Integer.class, scope.tenantId(), scope.branchId()));
             var unavailable = jdbc.queryForList("""
                     SELECT reorg_key FROM hrm_org_reorg
-                    WHERE conf_yn != 'Y' OR use_yn != 'Y' OR reorg_dt > CURRENT_DATE
-                    """, String.class);
-            unavailable.forEach(key -> assertThat(mapper.selectReorganization(key)).isNull());
+                    WHERE tenant_id = ? AND branch_id = ?
+                      AND (is_deleted OR conf_yn != 'Y' OR use_yn != 'Y' OR reorg_dt > CURRENT_DATE)
+                    """, String.class, scope.tenantId(), scope.branchId());
+            unavailable.forEach(key -> assertThat(mapper.selectReorganization(scope, key)).isNull());
         });
     }
 
@@ -76,7 +84,9 @@ class EmployeePopupDatabaseTest {
     void pagingFiltersAndAllowedSortsUseFullDatabaseCountsWithoutWrites() {
         transaction.executeWithoutResult(status -> {
             var first = service.getInfo(new EmployeePopupDto.Query());
-            assertThat(first.totalElements()).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM hrm_person", Long.class));
+            assertThat(first.totalElements()).isEqualTo(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM hrm_person WHERE tenant_id = ? AND branch_id = ? AND NOT is_deleted",
+                    Long.class, scope.tenantId(), scope.branchId()));
             assertThat(first.content()).extracting(EmployeePopupDto.Employee::getEmployeeNo).isSorted();
             var secondQuery = new EmployeePopupDto.Query(); secondQuery.setPage(1);
             var second = service.getInfo(secondQuery);
@@ -89,12 +99,14 @@ class EmployeePopupDatabaseTest {
             }
             var active = new EmployeePopupDto.Query(); active.setServiceStatusCode("101-010"); active.setSize(2);
             assertThat(service.getInfo(active).totalElements()).isEqualTo(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM hrm_person WHERE service_status_code = '101-010'", Long.class));
+                    "SELECT COUNT(*) FROM hrm_person WHERE tenant_id = ? AND branch_id = ? AND NOT is_deleted AND service_status_code = '101-010'",
+                    Long.class, scope.tenantId(), scope.branchId()));
             for (var department : service.getContext().departments()) {
                 var query = new EmployeePopupDto.Query(); query.setDeptCd(department.getDeptCd());
                 var result = service.getInfo(query);
                 assertThat(result.totalElements()).isEqualTo(jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM hrm_person WHERE dept_cd = ?", Long.class, department.getDeptCd()));
+                        "SELECT COUNT(*) FROM hrm_person WHERE tenant_id = ? AND branch_id = ? AND NOT is_deleted AND dept_cd = ?",
+                        Long.class, scope.tenantId(), scope.branchId(), department.getDeptCd()));
                 assertThat(result.content()).allMatch(item -> department.getDeptCd().equals(item.getDeptCd()));
             }
             if (!first.content().isEmpty()) {
@@ -108,20 +120,9 @@ class EmployeePopupDatabaseTest {
             }
             var literal = new EmployeePopupDto.Query(); literal.setNameKo("%_");
             assertThat(service.getInfo(literal).totalElements()).isEqualTo(jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM hrm_person WHERE STRPOS(name_ko, '%_') > 0", Long.class));
+                    "SELECT COUNT(*) FROM hrm_person WHERE tenant_id = ? AND branch_id = ? AND NOT is_deleted AND STRPOS(name_ko, '%_') > 0",
+                    Long.class, scope.tenantId(), scope.branchId()));
         });
     }
 
-    private static String resolve(String value) {
-        if (value != null && value.startsWith("${") && value.endsWith("}")) {
-            String expression = value.substring(2, value.length() - 1);
-            int separator = expression.indexOf(':');
-            String key = separator < 0 ? expression : expression.substring(0, separator);
-            String environment = System.getenv(key);
-            if (environment != null) return environment;
-            if (separator >= 0) return expression.substring(separator + 1);
-            throw new IllegalStateException("Missing environment variable: " + key);
-        }
-        return value;
-    }
 }

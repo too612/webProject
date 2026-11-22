@@ -8,14 +8,16 @@
         SELECT r.reorg_key, r.reorg_dt, r.conf_yn, r.use_yn, r.reorg_title, r.remark,
                COUNT(d.dept_key)::int AS department_count
         FROM hrm_org_reorg r
-        LEFT JOIN hrm_org_dept d ON d.reorg_key = r.reorg_key AND d.use_yn = 'Y'
+        LEFT JOIN hrm_org_dept d ON d.tenant_id = r.tenant_id AND d.branch_id = r.branch_id
+            AND d.reorg_key = r.reorg_key AND d.use_yn = 'Y' AND NOT d.is_deleted
         <where>
+            r.tenant_id = #{scope.tenantId} AND r.branch_id = #{scope.branchId} AND NOT r.is_deleted
             <if test="keyword != null and keyword != ''">
                 AND (r.reorg_title ILIKE '%' || #{keyword} || '%'
                      OR r.remark ILIKE '%' || #{keyword} || '%')
             </if>
         </where>
-        GROUP BY r.reorg_key
+        GROUP BY r.tenant_id, r.branch_id, r.reorg_key
         ORDER BY r.reorg_dt DESC, r.reg_dtm DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
@@ -24,6 +26,7 @@
         SELECT COUNT(*)
         FROM hrm_org_reorg r
         <where>
+            r.tenant_id = #{scope.tenantId} AND r.branch_id = #{scope.branchId} AND NOT r.is_deleted
             <if test="keyword != null and keyword != ''">
                 AND (r.reorg_title ILIKE '%' || #{keyword} || '%'
                      OR r.remark ILIKE '%' || #{keyword} || '%')
@@ -32,28 +35,42 @@
     </select>
 
     <select id="countReorgByDate" resultType="int">
-        SELECT COUNT(*) FROM hrm_org_reorg WHERE reorg_dt = CAST(#{reorgDt} AS DATE)
+        SELECT COUNT(*) FROM hrm_org_reorg
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_dt = CAST(#{reorgDt} AS DATE)
     </select>
 
     <select id="selectReorg" resultType="com.main.app.erp.humen.organization.dto.OrganizationDto$ReorgDetail">
         SELECT r.reorg_key, r.reorg_dt, r.conf_yn, r.use_yn, r.reorg_title, r.remark,
-               (SELECT COUNT(*) FROM hrm_org_dept d WHERE d.reorg_key = r.reorg_key AND d.use_yn = 'Y')::int
+               (SELECT COUNT(*) FROM hrm_org_dept d
+                WHERE d.tenant_id = r.tenant_id AND d.branch_id = r.branch_id
+                  AND d.reorg_key = r.reorg_key AND d.use_yn = 'Y' AND NOT d.is_deleted)::int
                AS department_count
         FROM hrm_org_reorg r
-        WHERE r.reorg_key = #{reorgKey}
+        WHERE r.tenant_id = #{scope.tenantId} AND r.branch_id = #{scope.branchId}
+          AND r.reorg_key = #{reorgKey} AND NOT r.is_deleted
     </select>
 
     <select id="lockReorg" resultType="string">
         SELECT reorg_key
         FROM hrm_org_reorg
-        WHERE reorg_key = #{reorgKey}
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND NOT is_deleted
+        FOR UPDATE
+    </select>
+
+    <select id="lockScope" resultType="long">
+        SELECT branch_id FROM com_corp
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND is_active AND NOT is_deleted
         FOR UPDATE
     </select>
 
     <select id="selectActiveReorgKey" resultType="string">
         SELECT reorg_key
         FROM hrm_org_reorg
-        WHERE reorg_dt &lt;= CAST(#{baseDate} AS DATE)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId} AND NOT is_deleted
+          AND reorg_dt &lt;= CAST(#{baseDate} AS DATE)
           AND conf_yn = 'Y'
           AND use_yn = 'Y'
         ORDER BY reorg_dt DESC, reg_dtm DESC
@@ -64,10 +81,14 @@
         SELECT d.dept_key, d.reorg_key, d.dept_cd, d.dept_nm, d.eng_dept_nm, d.parent_dept_key,
                d.dept_level, d.sort_order, d.change_type_cd, d.chef_emp_no, p.name_ko AS chef_name,
                d.dept_sys_cd, d.use_yn,
-               (SELECT COUNT(*) FROM hrm_person member WHERE member.dept_cd = d.dept_cd) AS member_count
+               (SELECT COUNT(*) FROM hrm_person member
+                WHERE member.tenant_id = d.tenant_id AND member.branch_id = d.branch_id
+                  AND member.dept_cd = d.dept_cd AND NOT member.is_deleted) AS member_count
         FROM hrm_org_dept d
-        LEFT JOIN hrm_person p ON p.employee_no = d.chef_emp_no
-        WHERE d.reorg_key = #{reorgKey} AND d.use_yn = 'Y'
+        LEFT JOIN hrm_person p ON p.tenant_id = d.tenant_id AND p.branch_id = d.branch_id
+            AND p.employee_no = d.chef_emp_no AND NOT p.is_deleted
+        WHERE d.tenant_id = #{scope.tenantId} AND d.branch_id = #{scope.branchId}
+          AND d.reorg_key = #{reorgKey} AND d.use_yn = 'Y' AND NOT d.is_deleted
         ORDER BY d.dept_level, d.sort_order, d.dept_cd, d.dept_key
     </select>
 
@@ -75,27 +96,33 @@
         SELECT dept_hist_key, reorg_key, org_dept_key, chg_dept_key, org_dept_cd, org_dept_level,
                chg_dept_cd, chg_dept_level, change_type_cd, change_note, reg_dtm
         FROM hrm_org_dept_hist
-        WHERE reorg_key = #{reorgKey}
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND NOT is_deleted
         ORDER BY reg_dtm DESC
     </select>
 
-    <select id="insertReorg" resultType="string">
-        INSERT INTO hrm_org_reorg (reorg_dt, reorg_title, remark, reg_user)
-        VALUES (CAST(#{request.reorgDt} AS DATE), #{request.reorgTitle}, #{request.remark}, #{regUser})
+    <select id="insertReorg" resultType="string" affectData="true" flushCache="true" useCache="false">
+        INSERT INTO hrm_org_reorg (tenant_id, branch_id, reorg_dt, reorg_title, remark,
+                                   reg_user, reg_ip, created_by, created_ip)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, CAST(#{request.reorgDt} AS DATE),
+                #{request.reorgTitle}, #{request.remark}, #{regUser}, CAST(#{ip} AS inet),
+                #{regUser}, CAST(#{ip} AS inet))
         RETURNING reorg_key
     </select>
 
     <select id="nextDepartmentCode" resultType="string">
         SELECT 'D' || LPAD((COALESCE(MAX(NULLIF(SUBSTRING(dept_cd FROM 2), '')::bigint), 0) + 1)::text, 6, '0')
         FROM hrm_org_dept
-        WHERE dept_cd ~ '^D[0-9]+$'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND dept_cd ~ '^D[0-9]+$'
     </select>
 
     <select id="nextSiblingSortOrder" resultType="int">
         SELECT COALESCE(MAX(sort_order), 0) + 1
         FROM hrm_org_dept
-        WHERE reorg_key = #{reorgKey}
-          AND use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey}
+          AND use_yn = 'Y' AND NOT is_deleted
           AND
           <choose>
               <when test="parentDeptKey != null and parentDeptKey != ''">
@@ -111,29 +138,31 @@
         WITH source AS MATERIALIZED (
             SELECT d.*, encode(gen_random_bytes(40), 'hex') AS new_dept_key
             FROM hrm_org_dept d
-            WHERE d.reorg_key = #{sourceReorgKey} AND d.use_yn = 'Y'
+            WHERE d.tenant_id = #{scope.tenantId} AND d.branch_id = #{scope.branchId}
+              AND d.reorg_key = #{sourceReorgKey} AND d.use_yn = 'Y' AND NOT d.is_deleted
         )
         INSERT INTO hrm_org_dept
-        (dept_key, reorg_key, dept_cd, dept_nm, eng_dept_nm, parent_dept_key, dept_level, sort_order,
-         change_type_cd, chef_emp_no, dept_sys_cd, use_yn, remark, reg_user,
+        (tenant_id, branch_id, dept_key, reorg_key, dept_cd, dept_nm, eng_dept_nm, parent_dept_key, dept_level, sort_order,
+         change_type_cd, chef_emp_no, dept_sys_cd, use_yn, remark, reg_user, reg_ip, created_by, created_ip,
          ai_profile, extra_attributes)
-        SELECT source.new_dept_key, #{targetReorgKey}, source.dept_cd, source.dept_nm,
+        SELECT #{scope.tenantId}, #{scope.branchId}, source.new_dept_key, #{targetReorgKey}, source.dept_cd, source.dept_nm,
                source.eng_dept_nm, parent.new_dept_key, source.dept_level, source.sort_order,
                source.change_type_cd, source.chef_emp_no, source.dept_sys_cd, 'Y',
-               source.remark, #{regUser}, source.ai_profile, source.extra_attributes
+               source.remark, #{regUser}, CAST(#{ip} AS inet), #{regUser}, CAST(#{ip} AS inet),
+               source.ai_profile, source.extra_attributes
         FROM source
         LEFT JOIN source parent ON parent.dept_key = source.parent_dept_key
     </insert>
 
     <insert id="insertDepartment">
         INSERT INTO hrm_org_dept
-        (reorg_key, dept_cd, dept_nm, eng_dept_nm, parent_dept_key, dept_level, sort_order,
-         change_type_cd, chef_emp_no, dept_sys_cd, remark, reg_user)
+        (tenant_id, branch_id, reorg_key, dept_cd, dept_nm, eng_dept_nm, parent_dept_key, dept_level, sort_order,
+         change_type_cd, chef_emp_no, dept_sys_cd, remark, reg_user, reg_ip, created_by, created_ip)
         VALUES
-        (#{reorgKey}, #{deptCd}, #{request.deptNm}, #{request.engDeptNm}, #{request.parentDeptKey},
+        (#{scope.tenantId}, #{scope.branchId}, #{reorgKey}, #{deptCd}, #{request.deptNm}, #{request.engDeptNm}, #{request.parentDeptKey},
          #{deptLevel}, #{sortOrder}, COALESCE(NULLIF(#{request.changeTypeCd}, ''), 'NEW'),
          #{request.chefEmpNo}, COALESCE(NULLIF(#{request.deptSysCd}, ''), #{deptCd}),
-         #{request.remark}, #{regUser})
+         #{request.remark}, #{regUser}, CAST(#{ip} AS inet), #{regUser}, CAST(#{ip} AS inet))
     </insert>
 
     <update id="updateDepartment">
@@ -144,16 +173,19 @@
             dept_sys_cd = COALESCE(NULLIF(#{request.deptSysCd}, ''), dept_sys_cd),
             remark = #{request.remark},
             change_type_cd = 'UPDATE',
-            upd_user = #{updUser},
-            upd_dtm = NOW()
-        WHERE reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y'
+            upd_user = #{updUser}, upd_dtm = NOW(), upd_ip = CAST(#{ip} AS inet),
+            updated_by = #{updUser}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
     <update id="updateDepartmentParent">
         UPDATE hrm_org_dept
         SET parent_dept_key = #{parentDeptKey}, dept_level = #{deptLevel},
-            change_type_cd = 'MOVE', upd_user = #{updUser}, upd_dtm = NOW()
-        WHERE reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y'
+            change_type_cd = 'MOVE', upd_user = #{updUser}, upd_dtm = NOW(), upd_ip = CAST(#{ip} AS inet),
+            updated_by = #{updUser}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
     <update id="updateDepartmentPlacement">
@@ -162,57 +194,75 @@
             dept_level = #{deptLevel},
             sort_order = #{sortOrder},
             change_type_cd = 'MOVE',
-            upd_user = #{updUser},
-            upd_dtm = NOW()
-        WHERE reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y'
+            upd_user = #{updUser}, upd_dtm = NOW(), upd_ip = CAST(#{ip} AS inet),
+            updated_by = #{updUser}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
     <update id="updateDepartmentSortOrder">
         UPDATE hrm_org_dept
-        SET sort_order = #{sortOrder}, upd_user = #{updUser}, upd_dtm = NOW()
-        WHERE reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y'
+        SET sort_order = #{sortOrder}, upd_user = #{updUser}, upd_dtm = NOW(), upd_ip = CAST(#{ip} AS inet),
+            updated_by = #{updUser}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
     <update id="updateDescendantLevels">
         WITH RECURSIVE descendants AS (
             SELECT dept_key
             FROM hrm_org_dept
-            WHERE reorg_key = #{reorgKey} AND parent_dept_key = #{deptKey} AND use_yn = 'Y'
+            WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+              AND reorg_key = #{reorgKey} AND parent_dept_key = #{deptKey}
+              AND use_yn = 'Y' AND NOT is_deleted
             UNION ALL
             SELECT child.dept_key
             FROM hrm_org_dept child
             JOIN descendants parent ON parent.dept_key = child.parent_dept_key
-            WHERE child.reorg_key = #{reorgKey} AND child.use_yn = 'Y'
+            WHERE child.tenant_id = #{scope.tenantId} AND child.branch_id = #{scope.branchId}
+              AND child.reorg_key = #{reorgKey} AND child.use_yn = 'Y' AND NOT child.is_deleted
         )
         UPDATE hrm_org_dept
-        SET dept_level = dept_level + #{levelDelta}, upd_user = #{updUser}, upd_dtm = NOW()
-        WHERE dept_key IN (SELECT dept_key FROM descendants)
+        SET dept_level = dept_level + #{levelDelta}, upd_user = #{updUser}, upd_dtm = NOW(),
+            upd_ip = CAST(#{ip} AS inet), updated_by = #{updUser}, updated_at = NOW(),
+            updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND NOT is_deleted
+          AND dept_key IN (SELECT dept_key FROM descendants)
     </update>
 
     <select id="countActiveChildren" resultType="int">
         SELECT COUNT(*)
         FROM hrm_org_dept
-        WHERE reorg_key = #{reorgKey} AND parent_dept_key = #{deptKey} AND use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND parent_dept_key = #{deptKey} AND use_yn = 'Y' AND NOT is_deleted
     </select>
 
     <update id="deactivateDepartment">
         UPDATE hrm_org_dept
-        SET use_yn = 'N', change_type_cd = 'CLOSE', upd_user = #{updUser}, upd_dtm = NOW()
-        WHERE reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y'
+        SET use_yn = 'N', change_type_cd = 'CLOSE', upd_user = #{updUser}, upd_dtm = NOW(),
+            upd_ip = CAST(#{ip} AS inet), updated_by = #{updUser}, updated_at = NOW(),
+            updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND dept_key = #{deptKey} AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
     <insert id="insertDepartmentHistory">
         INSERT INTO hrm_org_dept_hist
-        (reorg_key, org_dept_key, chg_dept_key, org_dept_cd, org_dept_level,
-         chg_dept_cd, chg_dept_level, change_type_cd, change_note, reg_user)
+        (tenant_id, branch_id, reorg_key, org_dept_key, chg_dept_key, org_dept_cd, org_dept_level,
+         chg_dept_cd, chg_dept_level, change_type_cd, change_note, reg_user, reg_ip, created_by, created_ip)
         VALUES
-        (#{reorgKey}, #{orgDeptKey}, #{chgDeptKey}, #{orgDeptCd}, #{orgDeptLevel},
-         #{chgDeptCd}, #{chgDeptLevel}, #{changeTypeCd}, #{changeNote}, #{regUser})
+        (#{scope.tenantId}, #{scope.branchId}, #{reorgKey}, #{orgDeptKey}, #{chgDeptKey}, #{orgDeptCd}, #{orgDeptLevel},
+         #{chgDeptCd}, #{chgDeptLevel}, #{changeTypeCd}, #{changeNote}, #{regUser}, CAST(#{ip} AS inet),
+         #{regUser}, CAST(#{ip} AS inet))
     </insert>
 
     <update id="confirmReorg">
         UPDATE hrm_org_reorg
-        SET conf_yn = 'Y', use_yn = 'Y', upd_user = #{updUser}, upd_dtm = NOW()
-        WHERE reorg_key = #{reorgKey} AND conf_yn = 'N' AND use_yn = 'Y'
+        SET conf_yn = 'Y', use_yn = 'Y', upd_user = #{updUser}, upd_dtm = NOW(),
+            upd_ip = CAST(#{ip} AS inet), updated_by = #{updUser}, updated_at = NOW(),
+            updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND reorg_key = #{reorgKey} AND conf_yn = 'N' AND use_yn = 'Y' AND NOT is_deleted
     </update>
 </mapper>

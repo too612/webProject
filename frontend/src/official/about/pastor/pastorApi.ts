@@ -36,13 +36,13 @@ export const pastorApi = {
     }
   },
 
-  async setUpdate(corpId: number, request: PastorRequest, files: File[]): Promise<void> {
+  async setUpdate(request: PastorRequest, files: File[]): Promise<void> {
     try {
       const formData = new FormData();
       formData.append('request', new Blob([JSON.stringify(request)], { type: 'application/json' }));
       files.forEach((file) => formData.append('files', file));
 
-      await client.put<ApiResponse<void>>(`/official/about/pastor/setUpdate/${corpId}`, formData, {
+      await client.put<ApiResponse<void>>('/official/about/pastor/setUpdate', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
     } catch (error) {
@@ -50,9 +50,9 @@ export const pastorApi = {
     }
   },
 
-  async delRemove(corpId: number, updatedBy = 'system'): Promise<void> {
+  async delRemove(updatedBy = 'system'): Promise<void> {
     try {
-      await client.delete<ApiResponse<void>>(`/official/about/pastor/delRemove/${corpId}`, {
+      await client.delete<ApiResponse<void>>('/official/about/pastor/delRemove', {
         params: { updatedBy },
       });
     } catch (error) {

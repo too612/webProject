@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.main.app.common.menu.MenuMapper">
-    <select id="getMenuList" resultType="com.main.app.common.menu.dto.MenuDto" parameterType="map">
+    <sql id="menuColumns">
         SELECT menu_id
               ,menu_nm AS menuName
               ,menu_summary AS menuSummary
@@ -12,6 +12,9 @@
               ,param
               ,CAST(order_no AS INTEGER) AS order_no
           FROM sys_menu
+    </sql>
+    <select id="getMenuList" resultType="com.main.app.common.menu.dto.MenuDto" parameterType="map">
+        <include refid="menuColumns"/>
          WHERE 1=1
            <if test="systemType != null and systemType != ''">
            <choose>
@@ -33,6 +36,13 @@
            </choose>
            </if>
             ORDER BY CAST(level AS INTEGER), CAST(order_no AS INTEGER), menu_id
+    </select>
+
+    <select id="getOfficialMenuList" resultType="com.main.app.common.menu.dto.MenuDto">
+        <include refid="menuColumns"/>
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND NOT is_deleted AND menu_id LIKE 'M_MAIN%'
+         ORDER BY CAST(level AS INTEGER), CAST(order_no AS INTEGER), menu_id
     </select>
 
     <select id="getMenuListByLevel" resultType="com.main.app.common.menu.dto.MenuDto" parameterType="map">

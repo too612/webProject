@@ -10,6 +10,11 @@
 
 ## 기능 문서
 
+- [core/table-naming-standard.md](core/table-naming-standard.md): 재사용 가능한 업무코드와 테이블 명명·관계·데이터 사전 기준
+- [core/column-standard.md](core/column-standard.md): 표준 컬럼, 기관·사업장 범위와 감사 컬럼 기준
+- [core/tenant-data-policy.md](core/tenant-data-policy.md): 기관·사업장 권한, FK 적용 범위, 데이터 분리, 변경 이력과 격리 검증 기준
+- [core/tenant-ddl-inventory.md](core/tenant-ddl-inventory.md): 기관·사업장 전환을 위한 현재 DDL 전수 조사와 미완료 범위
+- [core/operating-table-status.md](core/operating-table-status.md): 운영 테이블 목록 기준 유지·명명 변경 후보·추가 DDL 현황
 - [core/workspace-layout.md](core/workspace-layout.md): ERP·마이페이지·커뮤니티·시스템 작업공간의 적용 경계, 탭 상태, 브라우저 저장 정책과 재사용 방법
 - [core/grid-excel.md](core/grid-excel.md): 공통 그리드 엑셀 함수, 다중 시트, 서버 검증과 운영 제한
 - [core/personnel-assignment.md](core/personnel-assignment.md): 본무·겸임 발령 반영 규칙과 DB 스케줄 운영

@@ -139,7 +139,7 @@ export const erpRoutes: RouteObject[] = [
   {
     path: "/erp",
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute service="erp">
         <WorkspaceLayout
           basePath="/erp"
           name="ERP"

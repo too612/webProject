@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import type { RouteObject } from "react-router-dom";
 import WorkspaceLayout from "../layouts/workspace/WorkspaceLayout";
+import ProtectedRoute from "./ProtectedRoute";
 import { Users, CalendarDays, HandHeart, Globe } from "lucide-react";
 import type { WorkspaceMenuPresentation } from "../common/workspace/workspace.types";
 
@@ -48,11 +49,13 @@ export const communityRoutes: RouteObject[] = [
   {
     path: "/community",
     element: (
-      <WorkspaceLayout
-        basePath="/community"
-        name="공동체"
-        menuPresentation={communityMenuPresentation}
-      />
+      <ProtectedRoute service="community">
+        <WorkspaceLayout
+          basePath="/community"
+          name="공동체"
+          menuPresentation={communityMenuPresentation}
+        />
+      </ProtectedRoute>
     ),
     children: [
       {

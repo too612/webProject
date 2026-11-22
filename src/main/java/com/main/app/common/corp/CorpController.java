@@ -2,6 +2,8 @@ package com.main.app.common.corp;
 
 import com.main.app.common.corp.dto.CorpDto;
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import com.main.app.common.util.ClientIpUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -15,10 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class CorpController {
 
     private final CorpService corpService;
+    private final TenantDomainService tenantDomainService;
 
     @GetMapping("/getInfo")
     public ApiResponse<CorpDto> getInfo(HttpServletRequest request) {
         String sessIp = ClientIpUtil.resolveClientIp(request);
-        return ApiResponse.ok(corpService.getInfo(sessIp));
+        TenantScope scope = tenantDomainService.requireRequestScope(request);
+        return ApiResponse.ok(corpService.getInfo(scope, sessIp));
     }
 }

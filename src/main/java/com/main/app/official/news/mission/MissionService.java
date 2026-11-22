@@ -1,5 +1,6 @@
 package com.main.app.official.news.mission;
 
+import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.official.news.mission.dto.MissionDto;
 import com.main.app.official.news.mission.dto.MissionRequest;
 import lombok.RequiredArgsConstructor;
@@ -12,10 +13,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MissionService {
     private final MissionMapper missionMapper;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public List<MissionDto> getInfo() {
-        return missionMapper.getInfo();
+        return missionMapper.getInfo(tenantDomains.requireCurrentScope());
     }
 
     @Transactional

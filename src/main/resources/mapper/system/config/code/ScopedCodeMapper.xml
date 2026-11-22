@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.system.config.code.ScopedCodeMapper">
+    <sql id="columns">
+        code, code_name, parent_code, category_code,
+        extra1, extra2, extra3, extra4, extra5, extra6, extra7, extra8, extra9, extra10,
+        remark, (use_yn = 'Y') AS active, sort_order
+    </sql>
+    <select id="getInfo" resultType="com.main.app.system.config.code.dto.CodeDefinitionDto">
+        SELECT <include refid="columns"/> FROM com_code
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+            AND code = #{code} AND NOT is_deleted
+    </select>
+    <select id="selectChildren" resultType="com.main.app.system.config.code.dto.CodeDefinitionDto">
+        SELECT <include refid="columns"/> FROM com_code
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+            AND parent_code = #{parentCode} AND code != parent_code AND use_yn = 'Y' AND NOT is_deleted
+        ORDER BY sort_order, code
+    </select>
+    <insert id="setCreate">
+        INSERT INTO com_code (
+            tenant_id, branch_id, code, code_name, parent_code, category_code,
+            extra1, extra2, extra3, extra4, extra5, extra6, extra7, extra8, extra9, extra10,
+            remark, use_yn, sort_order, created_by, created_ip
+        )
+        VALUES (
+            #{scope.tenantId}, #{scope.branchId}, #{row.code}, #{row.codeName}, #{row.parentCode}, #{row.categoryCode},
+            #{row.extra1}, #{row.extra2}, #{row.extra3}, #{row.extra4}, #{row.extra5},
+            #{row.extra6}, #{row.extra7}, #{row.extra8}, #{row.extra9}, #{row.extra10},
+            #{row.remark}, CASE WHEN #{row.active} THEN 'Y' ELSE 'N' END, #{row.sortOrder}, #{actor}, CAST(#{ip} AS inet)
+        )
+    </insert>
+    <update id="setUpdate">
+        UPDATE com_code SET code_name = #{row.codeName}, parent_code = #{row.parentCode},
+            category_code = #{row.categoryCode}, extra1 = #{row.extra1}, extra2 = #{row.extra2},
+            extra3 = #{row.extra3}, extra4 = #{row.extra4}, extra5 = #{row.extra5}, extra6 = #{row.extra6},
+            extra7 = #{row.extra7}, extra8 = #{row.extra8}, extra9 = #{row.extra9}, extra10 = #{row.extra10},
+            remark = #{row.remark}, use_yn = CASE WHEN #{row.active} THEN 'Y' ELSE 'N' END, sort_order = #{row.sortOrder},
+            updated_by = #{actor}, updated_at = now(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+            AND code = #{row.code} AND NOT is_deleted
+    </update>
+    <update id="delRemove">
+        UPDATE com_code c SET is_deleted = true, use_yn = 'N',
+            deleted_at = now(), deleted_by = #{actor},
+            updated_at = now(), updated_by = #{actor}, updated_ip = CAST(#{ip} AS inet)
+        WHERE c.tenant_id = #{scope.tenantId} AND c.branch_id = #{scope.branchId}
+            AND c.code = #{code} AND c.code != '000' AND NOT c.is_deleted
+            AND NOT EXISTS (
+                SELECT 1 FROM com_code child
+                WHERE child.tenant_id = c.tenant_id AND child.branch_id = c.branch_id
+                    AND child.parent_code = c.code AND NOT child.is_deleted
+            )
+    </update>
+</mapper>

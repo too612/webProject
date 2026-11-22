@@ -12,7 +12,8 @@ import type { AttachmentFile } from "../../../common/attachment/attachmentModel"
 export type PastorDisplayMode = "single-image" | "split-editor-image";
 
 export type Pastor = {
-  corpId: number;
+  tenantId: number;
+  branchId: number;
   corpName: string;
   businessRegistrationNumber: string;
   chiefName: string;

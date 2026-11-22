@@ -13,17 +13,37 @@
             location,
             order_no AS orderNo
         FROM hrm_worship_time
-        WHERE use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND use_yn = 'Y' AND NOT is_deleted
         ORDER BY order_no ASC, sort_order ASC
     </select>
 
-    <delete id="deleteAllItems">
-        DELETE FROM hrm_worship_time
-    </delete>
+    <select id="lockScope" resultType="long">
+        SELECT branch_id FROM com_corp
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND is_active AND NOT is_deleted
+        FOR UPDATE
+    </select>
 
-    <insert id="insertItem" parameterType="com.main.app.official.worship.time.dto.TimeDto">
-        INSERT INTO hrm_worship_time (category, title, time, note, location, order_no, use_yn)
-        VALUES (#{category}, #{title}, #{time}, #{note}, #{location}, #{orderNo}, 'Y')
+    <update id="deleteAllItems">
+        UPDATE hrm_worship_time
+        SET is_deleted = true, use_yn = 'N', deleted_at = now(), deleted_by = #{actor},
+            updated_at = now(), updated_by = #{actor}, updated_ip = CAST(#{ip} AS inet),
+            upd_dtm = now(), upd_user = #{actor}, upd_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND NOT is_deleted
+    </update>
+
+    <insert id="insertItem">
+        INSERT INTO hrm_worship_time (
+            tenant_id, branch_id, category, title, time, note, location, order_no, use_yn,
+            created_by, created_ip, reg_user, reg_ip
+        )
+        VALUES (
+            #{scope.tenantId}, #{scope.branchId}, #{item.category}, #{item.title}, #{item.time},
+            #{item.note}, #{item.location}, #{item.orderNo}, 'Y',
+            #{actor}, CAST(#{ip} AS inet), #{actor}, CAST(#{ip} AS inet)
+        )
     </insert>
 
 </mapper>

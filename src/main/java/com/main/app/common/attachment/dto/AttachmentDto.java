@@ -4,6 +4,8 @@ import lombok.Data;
 
 @Data
 public class AttachmentDto {
+    private Long tenantId;
+    private Long branchId;
     private Long fileId;
     private String pgmId;
     private String refId;

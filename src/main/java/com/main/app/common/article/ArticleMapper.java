@@ -2,6 +2,7 @@ package com.main.app.common.article;
 
 import com.main.app.common.article.dto.ArticleDto;
 import com.main.app.common.article.dto.ArticleRequest;
+import com.main.app.common.tenant.TenantScope;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -16,24 +17,27 @@ public interface ArticleMapper {
     // ============================================================
     List<ArticleDto> selectList(Map<String, Object> params);
     long countList(Map<String, Object> params);
-    ArticleDto selectById(@Param("articleId") Long articleId);
-    void updateViewCount(@Param("articleId") Long articleId);
-    void insert(ArticleRequest request);
-    void update(ArticleRequest request);
+    ArticleDto selectById(@Param("scope") TenantScope scope, @Param("articleId") Long articleId);
+    void updateViewCount(@Param("scope") TenantScope scope, @Param("articleId") Long articleId);
+    void insert(@Param("scope") TenantScope scope, @Param("request") ArticleRequest request,
+                @Param("actor") String actor, @Param("ip") String ip);
+    void update(@Param("scope") TenantScope scope, @Param("request") ArticleRequest request,
+                @Param("actor") String actor, @Param("ip") String ip);
     void updateReplyOrder(Map<String, Object> params);
-    void updateGroupId(@Param("articleId") Long articleId);
-    void softDelete(@Param("articleId") Long articleId);
+    void updateGroupId(@Param("scope") TenantScope scope, @Param("articleId") Long articleId);
+    void softDelete(@Param("scope") TenantScope scope, @Param("articleId") Long articleId,
+                    @Param("actor") String actor, @Param("ip") String ip);
 
     // ============================================================
     // 이전/다음글
     // ============================================================
-    Long selectPrevId(@Param("articleId") Long articleId,
+    Long selectPrevId(@Param("scope") TenantScope scope, @Param("articleId") Long articleId,
                       @Param("menuKey") String menuKey,
                       @Param("templateCode") String templateCode,
                       @Param("sortField") String sortField,
                       @Param("sortOrder") String sortOrder);
 
-    Long selectNextId(@Param("articleId") Long articleId,
+    Long selectNextId(@Param("scope") TenantScope scope, @Param("articleId") Long articleId,
                       @Param("menuKey") String menuKey,
                       @Param("templateCode") String templateCode,
                       @Param("sortField") String sortField,
@@ -43,8 +47,10 @@ public interface ArticleMapper {
     // 배너/슬라이드
     // ============================================================
     List<ArticleDto> selectBanners(Map<String, Object> params);
-    void updateOrderNo(@Param("articleId") Long articleId, @Param("orderNo") int orderNo);
+    void updateOrderNo(@Param("scope") TenantScope scope, @Param("articleId") Long articleId,
+                       @Param("orderNo") int orderNo, @Param("actor") String actor, @Param("ip") String ip);
 
     // ★ 썸네일 업데이트 (추가)
-    void updateThumbnail(@Param("articleId") Long articleId, @Param("fileId") Long fileId);
+    void updateThumbnail(@Param("scope") TenantScope scope, @Param("articleId") Long articleId,
+                         @Param("fileId") Long fileId, @Param("actor") String actor, @Param("ip") String ip);
 }

@@ -17,12 +17,13 @@
         <result property="dislikes" column="dislikes"/>
         <result property="isDeleted" column="is_deleted"/>
         <result property="insDt" column="ins_dt"/>
-        <collection property="replies" column="comment_id" javaType="java.util.List" ofType="com.main.app.common.comment.dto.CommentDto" select="selectReplies"/>
+        <collection property="replies" column="{tenantId=tenant_id,branchId=branch_id,parentCommentId=comment_id}" javaType="java.util.List" ofType="com.main.app.common.comment.dto.CommentDto" select="selectReplies"/>
     </resultMap>
 
     <select id="selectCommentList" resultMap="commentResultMap">
         SELECT * FROM com_comment
-         WHERE pgm_id = #{pgmId}
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND pgm_id = #{pgmId}
            AND ref_id = #{refId}
            AND parent_comment_id IS NULL
            AND is_deleted = FALSE
@@ -31,7 +32,8 @@
 
     <select id="selectReplies" resultMap="commentResultMap">
         SELECT * FROM com_comment
-         WHERE parent_comment_id = #{parentCommentId}
+         WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+           AND parent_comment_id = #{parentCommentId}
            AND is_deleted = FALSE
          ORDER BY ins_dt ASC
     </select>
@@ -40,23 +42,27 @@
     <select id="countComments" resultType="int">
         SELECT COUNT(*)
         FROM com_comment
-        WHERE pgm_id = #{pgmId}
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND pgm_id = #{pgmId}
           AND ref_id = #{refId}
           AND is_deleted = FALSE
     </select>
 
-    <insert id="insertComment" parameterType="com.main.app.common.comment.dto.CommentDto">
+    <insert id="insertComment">
         INSERT INTO com_comment (
-            pgm_id, ref_id, parent_comment_id, writer, content, 
-            secret, password, spoiler, ins_dt, ins_id, is_deleted
+            tenant_id, branch_id, pgm_id, ref_id, parent_comment_id, writer, content,
+            secret, password, spoiler, ins_dt, ins_id, is_deleted, created_by, created_ip
         ) VALUES (
-            #{pgmId}, #{refId}, #{parentCommentId}, #{writer}, #{content}, 
-            COALESCE(#{secret}, 'N'), #{password}, COALESCE(#{spoiler}, 'N'), NOW(), #{insId}, FALSE
+            #{scope.tenantId}, #{scope.branchId}, #{comment.pgmId}, #{comment.refId},
+            #{comment.parentCommentId}, #{comment.writer}, #{comment.content},
+            COALESCE(#{comment.secret}, 'N'), #{comment.password}, COALESCE(#{comment.spoiler}, 'N'),
+            NOW(), #{actor}, FALSE, #{actor}, CAST(#{ip} AS inet)
         )
     </insert>
 
     <select id="selectCommentById" resultMap="commentResultMap">
-        SELECT * FROM com_comment WHERE comment_id = #{commentId}
+        SELECT * FROM com_comment WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND comment_id = #{commentId} AND NOT is_deleted
     </select>
 
     <update id="updateVote">
@@ -65,8 +71,10 @@
            <choose>
                <when test="action == 'like'">likes = likes + #{count}</when>
                <otherwise>dislikes = dislikes + #{count}</otherwise>
-           </choose>
-         WHERE comment_id = #{commentId}
+           </choose>,
+           updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND comment_id = #{commentId} AND NOT is_deleted
     </update>
 
     <update id="softDeleteComment">
@@ -74,15 +82,20 @@
            SET is_deleted = TRUE,
                del_dt = NOW(),
                upd_dt = NOW(),
-               upd_id = #{updId}
-         WHERE comment_id = #{commentId}
+               upd_id = #{actor}, deleted_at = NOW(), deleted_by = #{actor},
+               updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND comment_id = #{commentId} AND NOT is_deleted
     </update>
 
     <update id="softDeleteCommentsByRef">
         UPDATE com_comment
            SET is_deleted = TRUE,
-               del_dt = NOW()
-         WHERE pgm_id = #{pgmId}
+               del_dt = NOW(), deleted_at = NOW(), deleted_by = #{actor},
+               upd_dt = NOW(), upd_id = #{actor}, updated_by = #{actor},
+               updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND pgm_id = #{pgmId}
            AND ref_id = #{refId}
            AND is_deleted = FALSE
     </update>

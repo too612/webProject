@@ -7,7 +7,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -37,39 +36,15 @@ class MypageIndexDatabaseTest {
     }
 
     @Test
-    void allLiveStatementsBindTheUserAndDemoStatementsDoNotReferenceTables() {
+    void liveStatementsAreRemovedAndDemoStatementsDoNotReferenceTables() {
         var configuration = sqlSessionFactory.getConfiguration();
         for (String suffix : new String[] {"Stats", "MonthlyActivities", "Categories", "RecentActivities"}) {
-            var liveSql = configuration.getMappedStatement(MypageIndexMapper.class.getName() + ".select" + suffix)
-                    .getBoundSql(Map.of("userId", "dashboard-readonly-no-records"));
-            assertThat(liveSql.getSql()).contains("WHERE rqst_id = ?");
-            assertThat(liveSql.getParameterMappings()).extracting(mapping -> mapping.getProperty())
-                    .containsExactly("userId");
+            assertThat(configuration.hasStatement(MypageIndexMapper.class.getName() + ".select" + suffix)).isFalse();
             var demoSql = configuration.getMappedStatement(MypageIndexMapper.class.getName() + ".selectDemo" + suffix)
                     .getBoundSql(null);
             assertThat(demoSql.getSql()).contains("generate_series(1, 24)").doesNotContain("FROM board");
             assertThat(demoSql.getParameterMappings()).isEmpty();
         }
-    }
-
-    @Test
-    void liveQueriesAreScopedToTheSuppliedAuthenticatedIdentity() {
-        assertThat(jdbc.queryForObject("SELECT to_regclass('board') IS NOT NULL", Boolean.class)).isTrue();
-        String identity = "dashboard-readonly-no-records";
-        var data = service.getIndexData(identity, MypageIndexDto.Source.LIVE);
-        assertThat(data.getSource()).isEqualTo(MypageIndexDto.Source.LIVE);
-        assertThat(data.getStats().getTotalActivities()).isEqualTo(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM board WHERE rqst_id = ?", Long.class, identity));
-        assertThat(data.getStats().getInquiryCount()).isEqualTo(jdbc.queryForObject(
-                "SELECT COUNT(*) FROM board WHERE rqst_id = ? AND board_type = 'QNA'", Long.class, identity));
-        assertPeriodsAndTotals(data);
-        for (var month : data.getMonthlyActivities()) {
-            assertThat(month.getCount()).isEqualTo(jdbc.queryForObject("""
-                    SELECT COUNT(*) FROM board
-                    WHERE rqst_id = ? AND TO_CHAR(ins_dt, 'YYYY-MM') = ?
-                    """, Long.class, identity, month.getMonth()));
-        }
-        assertThat(data.getRecentActivities()).hasSizeLessThanOrEqualTo(5);
     }
 
     @Test

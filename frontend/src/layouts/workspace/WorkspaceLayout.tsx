@@ -16,7 +16,7 @@ import {
   useOutlet,
 } from "react-router-dom";
 import { useStore, type StoreApi } from "zustand";
-import { Home, Loader2, LogIn, LogOut, Menu } from "lucide-react";
+import { Home, Loader2, LogIn, LogOut, Menu, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMenu } from "../../common/menu/menuHook";
 import { useAuthStore } from "../../common/auth/authStore";
@@ -40,8 +40,47 @@ type Props = Readonly<{
   menuPresentation?: WorkspaceMenuPresentation;
 }>;
 
+const POPUP_WINDOW_PREFIX = "workspace-popup:";
+
+function isWorkspacePopup() {
+  try {
+    return window.name.startsWith(POPUP_WINDOW_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+function workspacePopupFeatures() {
+  const width = Math.min(
+    1280,
+    Math.max(720, Math.round(window.screen.availWidth * 0.8)),
+  );
+  const height = Math.min(
+    960,
+    Math.max(520, Math.round(window.screen.availHeight * 0.85)),
+  );
+  const left = Math.max(
+    0,
+    Math.round(window.screenX + (window.outerWidth - width) / 2),
+  );
+  const top = Math.max(
+    0,
+    Math.round(window.screenY + (window.outerHeight - height) / 2),
+  );
+  return [
+    "popup=yes",
+    `width=${width}`,
+    `height=${height}`,
+    `left=${left}`,
+    `top=${top}`,
+    "resizable=yes",
+    "scrollbars=yes",
+  ].join(",");
+}
+
 export default function WorkspaceLayout(props: Props) {
   const userId = useAuthStore((state) => state.user?.userId ?? "anonymous");
+  if (isWorkspacePopup()) return <WorkspacePopup {...props} />;
   return (
     <WorkspaceFrame
       key={props.basePath + ":" + userId}
@@ -164,6 +203,23 @@ function WorkspaceFrame({
     setMobileOpen(false);
     navigate(normalized);
   };
+  const openWindow = (href: string) => {
+    const normalized = workspaceHref(href, basePath);
+    if (!normalized) return;
+    const popup = window.open(
+      normalized,
+      POPUP_WINDOW_PREFIX + encodeURIComponent(normalized),
+      workspacePopupFeatures(),
+    );
+    if (!popup) {
+      toast.warning(
+        "새 창이 차단되었습니다. 브라우저의 팝업 차단을 해제한 뒤 다시 시도해주세요.",
+      );
+      return;
+    }
+    popup.focus();
+    setMobileOpen(false);
+  };
   const close = (ids: string[]) => {
     if (
       state.tabs.some((tab) => ids.includes(tab.id) && tab.dirty) &&
@@ -262,6 +318,7 @@ function WorkspaceFrame({
           mobileOpen={mobileOpen}
           loading={loading}
           onOpen={open}
+          onOpenWindow={openWindow}
           onFavorite={state.toggleFavorite}
           onToggleGroup={state.toggleGroup}
           onCollapse={state.toggleSidebar}
@@ -316,6 +373,56 @@ function WorkspaceFrame({
           </main>
         </div>
       </div>
+    </div>
+  );
+}
+
+function WorkspacePopup({ basePath, name }: Props) {
+  const { menuList, loading } = useMenu();
+  const location = useLocation();
+  const outlet = useOutlet();
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const currentHref =
+    workspaceHref(location.pathname + location.search, basePath) ?? basePath;
+  const trail = workspaceMenuTrail(menuList, currentHref);
+  const [currentMenu] = trail.slice(-1);
+  const title = loading ? "불러오는 중..." : (currentMenu?.menuName ?? name);
+  const tabContext = useMemo(
+    () => ({
+      tabId: currentHref,
+      active: true,
+      menu: currentMenu ?? null,
+      actionsTarget,
+    }),
+    [currentHref, currentMenu, actionsTarget],
+  );
+
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+
+  return (
+    <div className="workspace workspace-popup">
+      <header className="workspace-popup-header">
+        <strong title={title}>{title}</strong>
+        <div ref={setActionsTarget} className="workspace-page-actions" />
+        <button
+          type="button"
+          className="workspace-icon"
+          title="창 닫기"
+          aria-label="창 닫기"
+          onClick={() => window.close()}
+        >
+          <X size={18} />
+        </button>
+      </header>
+      <main className="workspace-popup-content">
+        <WorkspaceTabContext.Provider value={tabContext}>
+          <Suspense fallback={<Loading />}>{outlet}</Suspense>
+        </WorkspaceTabContext.Provider>
+      </main>
     </div>
   );
 }

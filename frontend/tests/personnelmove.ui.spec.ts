@@ -44,7 +44,8 @@ async function setup(page: Page, failOptions = false) {
     const json = (data: unknown, status = 200, message = "처리 완료") => route.fulfill({
       status, contentType: "application/json", body: JSON.stringify({ success: status < 400, data, statusCode: status, message }),
     });
-    if (url.pathname === "/api/auth/check") return json({ authenticated: true });
+    if (url.pathname === "/api/auth/check") return json({ authenticated: true, erpAllowed: true,
+      communityAllowed: false, mypageAllowed: false, systemAllowed: false });
     if (url.pathname === "/api/auth/me") return json({ userId: "assignment-test", userName: "테스트" });
     if (url.pathname === "/api/common/popup/employee/context") {
       return state.employeeContextFailure ? json(null, 409, "현재 적용된 확정·사용 조직개편이 없습니다.") : json({

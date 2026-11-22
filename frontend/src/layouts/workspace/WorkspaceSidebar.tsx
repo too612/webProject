@@ -11,6 +11,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardList,
+  ExternalLink,
   GraduationCap,
   HandHeart,
   MessageSquare,
@@ -47,6 +48,7 @@ type Props = Readonly<{
   mobileOpen: boolean;
   loading: boolean;
   onOpen: (href: string) => void;
+  onOpenWindow: (href: string) => void;
   onFavorite: (id: string) => void;
   onToggleGroup: (id: string) => void;
   onCollapse: () => void;
@@ -83,6 +85,7 @@ export default function WorkspaceSidebar({
   mobileOpen,
   loading,
   onOpen,
+  onOpenWindow,
   onFavorite,
   onToggleGroup,
   onCollapse,
@@ -137,6 +140,9 @@ export default function WorkspaceSidebar({
         const isOpen = !!normalizedQuery || expanded.includes(menu.menuId);
         const toggleLabel = menu.menuName + (isOpen ? " 접기" : " 펼치기");
         const favoriteLabel = menu.menuName + " 즐겨찾기";
+        const link = buildMenuLink(menu);
+        const windowLabel = menu.menuName + " 새 창으로 열기";
+        const canOpenWindow = Boolean(menu.path || menu.menuUrl);
         return (
           <li key={menu.menuId}>
             <div
@@ -174,13 +180,22 @@ export default function WorkspaceSidebar({
                   currentMenuId === menu.menuId ? "page" : undefined
                 }
                 onClick={() =>
-                  children.length
-                    ? toggle(menu.menuId)
-                    : onOpen(buildMenuLink(menu))
+                  children.length ? toggle(menu.menuId) : onOpen(link)
                 }
               >
                 {menu.menuName}
               </button>
+              {canOpenWindow && (
+                <button
+                  type="button"
+                  className="workspace-icon workspace-new-window"
+                  aria-label={windowLabel}
+                  title={windowLabel}
+                  onClick={() => onOpenWindow(link)}
+                >
+                  <ExternalLink size={13} />
+                </button>
+              )}
               {!children.length && (
                 <button
                   type="button"

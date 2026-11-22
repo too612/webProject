@@ -17,6 +17,7 @@ import {
 import { useMenu } from "../../common/menu/menuHook"; // 서버로부터 받아온 동적 메뉴 데이터 배열을 제공하는 기능입니다.
 import { buildMenuLink } from "../../common/menu/menuModel";
 import { useAuthStore } from "../../common/auth/authStore"; // 로그인 여부, 유저 정보, 로그아웃 기능을 담은 중앙 전역 상태 저장소입니다.
+import { authApi, getServiceAccess } from "../../common/auth/authApi";
 import { useCorpInfo } from "../../common/corp/corpHook"; // 현재 사이트에 표기할 교회/회사 정보를 커스텀하게 가져오는 기능입니다.
 import type { MenuItem } from "../../common/menu/menu.types"; // 메뉴 객체가 어떤 구조(ID, 이름, 경로 등)로 구성되어야 하는지 규정한 타입 양식입니다.
 
@@ -34,6 +35,45 @@ export default function Header() {
 
   // useLocation() 기능을 실행하여 주소창 정보를 획득한 뒤 location이라는 변수에 대입합니다.
   const location = useLocation();
+  const authRevision = useAuthStore((state) => state.authRevision);
+  const [serviceAccessVerified, setServiceAccessVerified] = useState(false);
+  const [serviceAccessError, setServiceAccessError] = useState(false);
+  const [serviceAccessRetry, setServiceAccessRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    let requestId = 0;
+    const refresh = async () => {
+      const currentRequest = ++requestId;
+      setServiceAccessVerified(false);
+      setServiceAccessError(false);
+      try {
+        const session = await authApi.checkSession();
+        if (!active || currentRequest !== requestId || useAuthStore.getState().authRevision !== authRevision) return;
+        if (!session.authenticated) {
+          useAuthStore.getState().clearAuth(authRevision, "session-check");
+          return;
+        }
+        useAuthStore.getState().setServiceAccess(getServiceAccess(session), authRevision);
+        setServiceAccessVerified(true);
+      } catch {
+        if (active && currentRequest === requestId && useAuthStore.getState().authRevision === authRevision) {
+          setServiceAccessError(true);
+        }
+      }
+    };
+    if (isAuthenticated) {
+      void refresh();
+      window.addEventListener("focus", refresh);
+    } else {
+      setServiceAccessVerified(false);
+      setServiceAccessError(false);
+    }
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [isAuthenticated, authRevision, location.pathname, serviceAccessRetry]);
 
   // useMenu() 기능에서 가공되지 않은 순수 원본 메뉴 리스트 배열을 추출하여 menuList라는 변수에 대입합니다.
   const { menuList } = useMenu();
@@ -281,34 +321,37 @@ export default function Header() {
                 </span>
                 <span className="separator text-gray-300">|</span>
                 {/* hover:text-brand-primary: 마우스 핑거 팁이 이 텍스트 링크의 경계선 내부로 안착하는 순간 글자 색상을 브랜드 아이덴티티 컬러로 순간 변조시킵니다. transition-colors: 색상 변동 시 0.15초간 색이 스르륵 스며드는 페이드 애니메이션 효과입니다. */}
-                <Link
+                {serviceAccessVerified && user?.serviceAccess?.mypage && <><Link
                   to="/mypage"
                   className="hover:text-brand-primary transition-colors"
                 >
                   마이페이지
                 </Link>
-                <span className="separator text-gray-300">|</span>
-                <Link
+                <span className="separator text-gray-300">|</span></>}
+                {serviceAccessVerified && user?.serviceAccess?.community && <><Link
                   to="/community"
                   className="hover:text-brand-primary transition-colors"
                 >
                   커뮤니티
                 </Link>
-                <span className="separator text-gray-300">|</span>
-                <Link
+                <span className="separator text-gray-300">|</span></>}
+                {serviceAccessVerified && user?.serviceAccess?.erp && <><Link
                   to="/erp"
                   className="hover:text-brand-primary transition-colors"
                 >
                   ERP
                 </Link>
-                <span className="separator text-gray-300">|</span>
-                <Link
+                <span className="separator text-gray-300">|</span></>}
+                {serviceAccessVerified && user?.serviceAccess?.system && <><Link
                   to="/system"
                   className="hover:text-brand-primary transition-colors"
                 >
                   시스템관리
                 </Link>
-                <span className="separator text-gray-300">|</span>
+                <span className="separator text-gray-300">|</span></>}
+                {serviceAccessError && <button type="button" onClick={() => setServiceAccessRetry((value) => value + 1)}>
+                  서비스 권한 확인 실패 · 재시도
+                </button>}
                 {/* 버튼 고유의 회색 각진 테두리와 탁한 배경을 전면 몰수하고(bg-transparent border-0), 마우스를 올리면 클릭형 커서(cursor-pointer)로 반응하게 개조한 로그아웃 방출 버튼입니다. */}
                 <button
                   type="button"
@@ -537,8 +580,11 @@ export default function Header() {
             {/* PC 환경의 유틸리티 바와 대등한 메커니즘으로 로그인 스토어 상태 변수의 참/거짓 판단 결과에 의거하여 비회원/회원 전용 기능 단추 구성을 동적으로 체인지 합니다. */}
             {isAuthenticated ? (
               <>
-                <Link to="/mypage">마이페이지</Link>
-                <span className="footer-separator">|</span>
+                {serviceAccessVerified && user?.serviceAccess?.mypage && <><Link to="/mypage">마이페이지</Link>
+                <span className="footer-separator">|</span></>}
+                {serviceAccessError && <button type="button" onClick={() => setServiceAccessRetry((value) => value + 1)}>
+                  서비스 권한 확인 실패 · 재시도
+                </button>}
                 <button
                   type="button"
                   onClick={() => clearAuth()}

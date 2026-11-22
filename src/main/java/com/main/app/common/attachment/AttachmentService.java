@@ -19,14 +19,22 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.main.app.common.attachment.dto.AttachmentDto;
+import com.main.app.common.auth.UserService;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 @Slf4j
 public class AttachmentService {
 
     private final AttachmentMapper attachmentMapper;
+    private final TenantDomainService tenantDomainService;
+    private final UserService userService;
 
     // 파일 저장 루트 경로 (application.properties에서 주입 가능)
     private static final String FILE_STORAGE_ROOT = "./data/";
@@ -43,8 +51,10 @@ public class AttachmentService {
     private static final String EDITOR_USAGE = "editor";
     private static final String ATTACHMENT_USAGE = "attachment";
 
-    public AttachmentService(AttachmentMapper attachmentMapper) {
+    public AttachmentService(AttachmentMapper attachmentMapper, TenantDomainService tenantDomainService, UserService userService) {
         this.attachmentMapper = attachmentMapper;
+        this.tenantDomainService = tenantDomainService;
+        this.userService = userService;
     }
 
     /**
@@ -60,7 +70,7 @@ public class AttachmentService {
         if (!PUBLIC_PGM_IDS.contains(file.getPgmId())) {
             return false;
         }
-        return isPublicRef(file.getPgmId(), file.getRefId(), file.getFileUsage());
+        return isPublicRef(scope(file), file.getPgmId(), file.getRefId(), file.getFileUsage());
     }
 
     /**
@@ -70,18 +80,18 @@ public class AttachmentService {
         if (pgmId == null || !PUBLIC_PGM_IDS.contains(pgmId)) {
             return false;
         }
-        return isPublicRef(pgmId, refId, ATTACHMENT_USAGE);
+        return isPublicRef(currentScope(), pgmId, refId, ATTACHMENT_USAGE);
     }
 
     /**
      * 공개 도메인 내 원본(게시글·설교) 참조가 공개 대상인지 판별한다.
      */
-    private boolean isPublicRef(String pgmId, String refId, String fileUsage) {
+    private boolean isPublicRef(TenantScope scope, String pgmId, String refId, String fileUsage) {
         if (POST_PGM_ID.equals(pgmId)) {
-            return isPublicPostRef(refId, fileUsage);
+            return isPublicPostRef(scope, refId, fileUsage);
         }
         if (SERMON_PGM_ID.equals(pgmId)) {
-            return isPublicSermonRef(refId, fileUsage);
+            return isPublicSermonRef(scope, refId, fileUsage);
         }
         // history·pastor 는 별도 비밀글 개념이 없다.
         return true;
@@ -90,11 +100,11 @@ public class AttachmentService {
     /**
      * 게시글 참조 공개 여부. 저장 전 업로드분(refId='temp')은 editor 용도만 공개한다.
      */
-    private boolean isPublicPostRef(String refId, String fileUsage) {
+    private boolean isPublicPostRef(TenantScope scope, String refId, String fileUsage) {
         if (!isNumeric(refId)) {
             return isEditorUpload(fileUsage);
         }
-        return Boolean.FALSE.equals(attachmentMapper.selectPostSecretFlag(refId));
+        return Boolean.FALSE.equals(attachmentMapper.selectPostSecretFlag(scope, refId));
     }
 
     /**
@@ -103,12 +113,12 @@ public class AttachmentService {
      * official_sermon 테이블이 없는 구 스키마 환경에서도 비로그인 다운로드가 500 으로 깨지지 않도록,
      * 조회 실패 시에는 공개하지 않는 쪽( fail-closed )으로 처리한다.
      */
-    private boolean isPublicSermonRef(String refId, String fileUsage) {
+    private boolean isPublicSermonRef(TenantScope scope, String refId, String fileUsage) {
         if (!isNumeric(refId)) {
             return isEditorUpload(fileUsage);
         }
         try {
-            return Boolean.FALSE.equals(attachmentMapper.selectSermonSecretFlag(refId));
+            return Boolean.FALSE.equals(attachmentMapper.selectSermonSecretFlag(scope, refId));
         } catch (DataAccessException exception) {
             log.warn("[Attachment] 설교 공개 여부 조회에 실패하여 비공개로 처리합니다. refId={}", refId, exception);
             return false;
@@ -144,6 +154,8 @@ public class AttachmentService {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("업로드할 파일이 비어 있습니다.");
         }
+        HttpServletRequest request = currentRequest();
+        String actor = userService.requireCurrentUser(request).userId();
 
         try {
             // 1. 원본 파일명 정리
@@ -179,6 +191,9 @@ public class AttachmentService {
 
             // 6. AttachmentDto 생성
             AttachmentDto attachmentDto = new AttachmentDto();
+            TenantScope scope = currentScope();
+            attachmentDto.setTenantId(scope.tenantId());
+            attachmentDto.setBranchId(scope.branchId());
             attachmentDto.setPgmId(pgmId);
             attachmentDto.setRefId(refId);
             attachmentDto.setOrgFileNm(originalFilename);
@@ -189,9 +204,9 @@ public class AttachmentService {
             attachmentDto.setMimeType(file.getContentType());
             attachmentDto.setFileSize(file.getSize());
             attachmentDto.setDescription(description);
-            attachmentDto.setUploaderIp(uploaderIp);
-            attachmentDto.setUploaderId("system");
-            attachmentDto.setInsId("system");
+            attachmentDto.setUploaderIp(request.getRemoteAddr());
+            attachmentDto.setUploaderId(actor);
+            attachmentDto.setInsId(actor);
             attachmentDto.setFileUsage(StringUtils.hasText(fileUsage) ? fileUsage : "attachment");
 
             // 7. DB 저장
@@ -228,13 +243,8 @@ public class AttachmentService {
 
         List<AttachmentDto> results = new ArrayList<>();
         for (MultipartFile file : files) {
-            try {
-                AttachmentDto dto = uploadFile(pgmId, refId, file, description, uploaderIp, fileUsage);
-                results.add(dto);
-            } catch (Exception e) {
-                log.error("파일 업로드 실패: {}", file.getOriginalFilename(), e);
-                // 필요에 따라 예외를 다시 던질지 결정 (여기서는 무시하고 계속 진행)
-            }
+            AttachmentDto dto = uploadFile(pgmId, refId, file, description, uploaderIp, fileUsage);
+            results.add(dto);
         }
         return results;
     }
@@ -243,21 +253,21 @@ public class AttachmentService {
      * 파일 단건 조회
      */
     public AttachmentDto getFile(Long fileId) {
-        return attachmentMapper.selectFile(fileId);
+        return attachmentMapper.selectFile(currentScope(), fileId);
     }
 
     /**
      * 파일 목록 조회 (기본: file_usage='attachment'만)
      */
     public List<AttachmentDto> getFileList(String pgmId, String refId) {
-        return attachmentMapper.selectFileList(pgmId, refId);
+        return attachmentMapper.selectFileList(currentScope(), pgmId, refId);
     }
 
     /**
      * 파일 목록 조회 (fileUsage 필터)
      */
     public List<AttachmentDto> getFileListByUsage(String pgmId, String refId, String fileUsage) {
-        return attachmentMapper.selectFileListByUsage(pgmId, refId, fileUsage);
+        return attachmentMapper.selectFileListByUsage(currentScope(), pgmId, refId, fileUsage);
     }
 
     /**
@@ -265,7 +275,9 @@ public class AttachmentService {
      */
     @Transactional
     public boolean softDeleteFile(Long fileId) {
-        return attachmentMapper.softDeleteFile(fileId) > 0;
+        HttpServletRequest request = currentRequest();
+        return attachmentMapper.softDeleteFile(currentScope(), fileId,
+                userService.requireCurrentUser(request).userId(), request.getRemoteAddr()) > 0;
     }
 
     /**
@@ -273,6 +285,27 @@ public class AttachmentService {
      */
     @Transactional
     public boolean softDeleteFilesByRef(String pgmId, String refId) {
-        return attachmentMapper.softDeleteFilesByRef(pgmId, refId) > 0;
+        HttpServletRequest request = currentRequest();
+        return attachmentMapper.softDeleteFilesByRef(currentScope(), pgmId, refId,
+                userService.requireCurrentUser(request).userId(), request.getRemoteAddr()) > 0;
+    }
+
+    private TenantScope currentScope() {
+        return tenantDomainService.requireCurrentScope();
+    }
+
+    private HttpServletRequest currentRequest() {
+        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        if (attributes == null) {
+            throw new IllegalStateException("사업장 범위를 확인할 HTTP 요청이 없습니다.");
+        }
+        return attributes.getRequest();
+    }
+
+    private static TenantScope scope(AttachmentDto file) {
+        if (file.getTenantId() == null || file.getBranchId() == null) {
+            throw new IllegalStateException("첨부파일의 사업장 범위가 없습니다.");
+        }
+        return new TenantScope(file.getTenantId(), file.getBranchId());
     }
 }

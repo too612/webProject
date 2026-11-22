@@ -30,8 +30,10 @@ import org.springframework.security.web.csrf.MissingCsrfTokenException;
 
 import tools.jackson.databind.ObjectMapper;
 import com.main.app.common.auth.UserMapper;
+import com.main.app.common.auth.AuthSessionDiagnostics;
 import com.main.app.common.auth.dto.UserDto;
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.tenant.TenantDomainService;
 
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -135,16 +137,16 @@ public class SecurityConfig {
      * Spring Boot 가 자동 생성하는 in-memory 기본 사용자(기동 로그에 비밀번호가 출력되는 계정)를 제거하는 역할을 한다.
      */
     @Bean
-    public UserDetailsService userDetailsService(UserMapper userMapper) {
+    public UserDetailsService userDetailsService(UserMapper userMapper, TenantDomainService tenantDomains) {
         return userId -> {
-            UserDto user = userMapper.selectUserByUserId(userId);
+            UserDto user = userMapper.selectUserByUserId(tenantDomains.requireCurrentScope(), userId);
             if (user == null || user.getPassword() == null || user.getPassword().isBlank()) {
                 throw new UsernameNotFoundException("사용자를 찾을 수 없습니다.");
             }
             return User.withUsername(user.getUserId())
                     .password(user.getPassword())
                     .authorities(List.<GrantedAuthority>of())
-                    .disabled(!"A".equals(user.getStatus()))
+                    .disabled(!user.isAccountUsable())
                     .build();
         };
     }
@@ -174,14 +176,18 @@ public class SecurityConfig {
             ObjectMapper objectMapper,
             CsrfTokenRepository csrfTokenRepository) throws Exception {
         boolean devPermitAll = environment.matchesProfiles("dev")
-                && environment.getProperty("app.security.dev-permit-all", Boolean.class, false);
+                && environment.getProperty("app.security.dev-permit-all", Boolean.class, false)
+                && !environment.getProperty("app.test-login.enabled", Boolean.class, false);
 
-        AuthenticationEntryPoint authenticationEntryPoint = (request, response, exception) -> writeError(
-                response, objectMapper, HttpServletResponse.SC_UNAUTHORIZED, "로그인이 필요합니다.");
+        AuthenticationEntryPoint authenticationEntryPoint = (request, response, exception) -> {
+            AuthSessionDiagnostics.record("security-unauthorized", request);
+            writeError(response, objectMapper, HttpServletResponse.SC_UNAUTHORIZED, "로그인이 필요합니다.");
+        };
 
         AccessDeniedHandler accessDeniedHandler = (request, response, exception) -> {
             boolean csrfFailure = exception instanceof InvalidCsrfTokenException
                     || exception instanceof MissingCsrfTokenException;
+            AuthSessionDiagnostics.record(csrfFailure ? "csrf-rejected" : "access-denied", request);
             writeError(response, objectMapper, HttpServletResponse.SC_FORBIDDEN,
                     csrfFailure ? "요청이 만료되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요." : "접근 권한이 없습니다.");
         };
@@ -200,8 +206,8 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                        // 세션 고정 공격 방지 (로그인 시 세션 ID 교체)
-                        .sessionFixation(fixation -> fixation.changeSessionId()))
+                        // 로그인 컨트롤러에서 ID를 교체하므로 복원된 인증에 다시 적용하지 않는다.
+                        .sessionFixation(fixation -> fixation.none()))
                 .requestCache(cache -> cache.disable())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint)
@@ -213,6 +219,11 @@ public class SecurityConfig {
                     + "운영 배포 시에는 SPRING_PROFILES_ACTIVE=prod 를 지정하세요.");
             http.authorizeHttpRequests(auth -> {
                 auth.requestMatchers(PUBLIC_PATHS).permitAll();
+                auth.requestMatchers("/api/erp/**").hasAuthority("SERVICE_ERP");
+                auth.requestMatchers("/api/common/popup/employee/**", "/api/common/popup/department/**").hasAuthority("SERVICE_ERP");
+                auth.requestMatchers("/api/community/**").hasAuthority("SERVICE_COMMUNITY");
+                auth.requestMatchers("/api/mypage/**").hasAuthority("SERVICE_MYPAGE");
+                auth.requestMatchers("/api/system/**").hasAuthority("SERVICE_SYSTEM");
                 // 공개 경로(로그인·회원가입·챗봇)를 제외한 모든 변경 요청은 로그인 세션을 요구한다.
                 // official 게시글·교역자 정보·이미지 등록처럼 공개 사이트에서 호출하는 등록 API 도 이 규칙으로 보호된다.
                 for (HttpMethod method : WRITE_METHODS) {
@@ -223,6 +234,11 @@ public class SecurityConfig {
         } else {
             http.authorizeHttpRequests(auth -> {
                 auth.requestMatchers(PUBLIC_PATHS).permitAll();
+                auth.requestMatchers("/api/erp/**").hasAuthority("SERVICE_ERP");
+                auth.requestMatchers("/api/common/popup/employee/**", "/api/common/popup/department/**").hasAuthority("SERVICE_ERP");
+                auth.requestMatchers("/api/community/**").hasAuthority("SERVICE_COMMUNITY");
+                auth.requestMatchers("/api/mypage/**").hasAuthority("SERVICE_MYPAGE");
+                auth.requestMatchers("/api/system/**").hasAuthority("SERVICE_SYSTEM");
                 // 작성/답글 폼은 원본 게시글(비밀번호 포함)을 반환하므로 로그인 세션을 요구한다.
                 auth.requestMatchers(HttpMethod.GET, OFFICIAL_FORM_PATHS).authenticated();
                 // 공개 홈페이지 조회: 로그인 없이 official 콘텐츠·첨부·댓글·메뉴를 볼 수 있다.

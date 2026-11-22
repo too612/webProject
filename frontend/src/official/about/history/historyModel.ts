@@ -1,4 +1,7 @@
+export type HistoryIdentifier = string | number;
+
 export type HistoryEventItem = {
+  eventId?: HistoryIdentifier | null;
   date: string;
   description: string;
   images?: string[];
@@ -6,6 +9,7 @@ export type HistoryEventItem = {
 };
 
 export type HistoryTimelineItem = {
+  historyId?: HistoryIdentifier | null;
   year: string;
   events: HistoryEventItem[];
 };
@@ -15,14 +19,14 @@ export type HistoryContent = {
 };
 
 export type HistoryEventRequest = {
-  eventId?: number | null;
+  eventId?: HistoryIdentifier | null;
   date: string;
   description: string;
   images?: string[];
 };
 
 export type HistoryYearRequest = {
-  historyId?: number | null;
+  historyId?: HistoryIdentifier | null;
   year: string;
   events: HistoryEventRequest[];
 };
@@ -32,10 +36,37 @@ export type HistoryRequest = {
   deletedFileIds?: (string | number)[];
 };
 
+export type HistoryEditState = {
+  timeline: HistoryYearRequest[];
+  deletedFileIds: (string | number)[];
+};
+
 export const EMPTY_HISTORY_REQUEST: HistoryRequest = {
   timeline: [],
   deletedFileIds: [],
 };
+
+export function toHistoryEditState(content: HistoryContent | null): HistoryEditState {
+  return {
+    timeline: (content?.timeline ?? []).map((item) => ({
+      year: item.year,
+      historyId: item.historyId,
+      events: (item.events ?? []).map((event) => ({
+        eventId: event.eventId,
+        date: event.date,
+        description: event.description,
+        images: [...new Set([
+          ...(event.images ?? []),
+          ...(event.imageIds ?? []).map(String),
+        ].map((image) => {
+          const reference = image.match(/^\/api\/common\/files\/(\d+)\/download$/)?.[1] ?? image;
+          return /^\d+$/.test(reference) ? BigInt(reference).toString() : reference;
+        }))],
+      })),
+    })),
+    deletedFileIds: [],
+  };
+}
 
 export type HistoryRange = {
   key: string;

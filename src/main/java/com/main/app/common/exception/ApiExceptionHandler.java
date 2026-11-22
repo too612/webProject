@@ -9,6 +9,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.tenant.TenantDomainService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -34,6 +35,12 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(status)
                 .body(ApiResponse.fail(status.value(),
                         exception.getReason() == null ? status.getReasonPhrase() : exception.getReason()));
+    }
+
+    @ExceptionHandler(TenantDomainService.UnmappedDomainException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnmappedDomain(TenantDomainService.UnmappedDomainException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.fail(HttpStatus.NOT_FOUND.value(), exception.getMessage()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

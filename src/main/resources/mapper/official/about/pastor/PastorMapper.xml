@@ -5,134 +5,82 @@
 <mapper namespace="com.main.app.official.about.pastor.PastorMapper">
 
     <resultMap id="pastorResultMap" type="com.main.app.official.about.pastor.dto.PastorDto">
-        <id     property="corpId"                  column="corp_id"/>
-        <result property="corpName"                column="corp_name"/>
+        <id property="tenantId" column="tenant_id"/>
+        <id property="branchId" column="branch_id"/>
+        <result property="corpName" column="corp_name"/>
         <result property="businessRegistrationNumber" column="business_registration_number"/>
-        <result property="chiefName"               column="chief_name"/>
-        <!-- display_mode 컬럼 제거 -->
-        <result property="phoneNumber"             column="phone_number"/>
-        <result property="postalCode"              column="postal_code"/>
-        <result property="addressLine1"            column="address_line1"/>
-        <result property="addressLine2"            column="address_line2"/>
-        <result property="introduction"            column="introduction"/>
-        <result property="photoPath"               column="photo_path"/>
-        <result property="updatedAt"               column="updated_at"/>
+        <result property="chiefName" column="chief_name"/>
+        <result property="phoneNumber" column="phone_number"/>
+        <result property="postalCode" column="postal_code"/>
+        <result property="addressLine1" column="address_line1"/>
+        <result property="addressLine2" column="address_line2"/>
+        <result property="introduction" column="introduction"/>
+        <result property="photoPath" column="photo_path"/>
+        <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
-    <!-- 목회자 프로필 조회 (단건) - display_mode 제거 -->
     <select id="selectProfile" resultMap="pastorResultMap">
-        SELECT
-            corp_id,
-            corp_name,
-            business_registration_number,
-            chief_name,
-            /* display_mode 제거 */
-            phone_number,
-            postal_code,
-            address_line1,
-            address_line2,
-            introduction,
-            photo_path,
-            updated_at
-        FROM com_corp
-        WHERE is_deleted = FALSE
-          AND is_active = TRUE
-        LIMIT 1
+        SELECT tenant_id, branch_id, corp_name, business_registration_number, chief_name,
+               phone_number, postal_code, address_line1, address_line2, introduction, photo_path, updated_at
+          FROM com_corp
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND NOT is_deleted AND is_active
     </select>
 
-    <!-- corpId로 목회자 프로필 조회 - display_mode 제거 -->
-    <select id="selectProfileByCorpId" resultMap="pastorResultMap">
-        SELECT
-            corp_id,
-            corp_name,
-            business_registration_number,
-            chief_name,
-            /* display_mode 제거 */
-            phone_number,
-            postal_code,
-            address_line1,
-            address_line2,
-            introduction,
-            photo_path,
-            updated_at
-        FROM com_corp
-        WHERE corp_id = #{corpId}
-          AND is_deleted = FALSE
-    </select>
-
-    <!-- 목회자 프로필 등록 -->
-    <insert id="insertProfile"
-            parameterType="com.main.app.official.about.pastor.dto.PastorRequest"
-            useGeneratedKeys="true"
-            keyProperty="corpId">
+    <insert id="insertProfile">
         INSERT INTO com_corp (
-            corp_name,
-            business_registration_number,
-            chief_name,
-            /* display_mode 제거 */
-            phone_number,
-            postal_code,
-            address_line1,
-            address_line2,
-            introduction,
-            is_active,
-            is_deleted,
-            created_at,
-            updated_at,
-            created_by,
-            updated_by,
-            created_ip,
-            updated_ip
+            tenant_id, branch_id, corp_name, business_registration_number, chief_name,
+            phone_number, postal_code, address_line1, address_line2, introduction,
+            is_active, is_deleted, created_by, created_ip
         ) VALUES (
-            #{corpName},
-            #{businessRegistrationNumber},
-            #{chiefName},
-            /* display_mode 제거 */
-            #{phoneNumber},
-            #{postalCode},
-            #{addressLine1},
-            #{addressLine2},
-            #{introduction},
-            TRUE,
-            FALSE,
-            NOW(),
-            NOW(),
-            #{createdBy},
-            #{updatedBy},
-            #{createdIp},
-            #{updatedIp}
+            #{scope.tenantId}, #{scope.branchId}, #{request.corpName},
+            #{request.businessRegistrationNumber}, #{request.chiefName}, #{request.phoneNumber},
+            #{request.postalCode}, #{request.addressLine1}, #{request.addressLine2},
+            #{request.introduction}, TRUE, FALSE, #{actor}, CAST(#{ip} AS inet)
         )
+        ON CONFLICT (tenant_id, branch_id) DO UPDATE
+        SET corp_name = EXCLUDED.corp_name,
+            business_registration_number = EXCLUDED.business_registration_number,
+            chief_name = EXCLUDED.chief_name,
+            phone_number = EXCLUDED.phone_number,
+            postal_code = EXCLUDED.postal_code,
+            address_line1 = EXCLUDED.address_line1,
+            address_line2 = EXCLUDED.address_line2,
+            introduction = EXCLUDED.introduction,
+            updated_by = #{actor},
+            updated_at = now(),
+            updated_ip = CAST(#{ip} AS inet)
+        WHERE NOT com_corp.is_deleted AND com_corp.is_active
     </insert>
 
-    <!-- 목회자 프로필 수정 -->
-    <update id="updateProfile"
-            parameterType="com.main.app.official.about.pastor.dto.PastorRequest">
+    <update id="updateProfile">
         UPDATE com_corp
-        SET corp_name = #{corpName},
-            business_registration_number = #{businessRegistrationNumber},
-            chief_name = #{chiefName},
-            /* display_mode 제거 */
-            phone_number = #{phoneNumber},
-            postal_code = #{postalCode},
-            address_line1 = #{addressLine1},
-            address_line2 = #{addressLine2},
-            introduction = #{introduction},
-            updated_at = NOW(),
-            updated_by = #{updatedBy},
-            updated_ip = #{updatedIp}
-        WHERE corp_id = #{corpId}
-          AND is_deleted = FALSE
+           SET corp_name = #{request.corpName},
+               business_registration_number = #{request.businessRegistrationNumber},
+               chief_name = #{request.chiefName},
+               phone_number = #{request.phoneNumber},
+               postal_code = #{request.postalCode},
+               address_line1 = #{request.addressLine1},
+               address_line2 = #{request.addressLine2},
+               introduction = #{request.introduction},
+               updated_by = #{actor},
+               updated_at = now(),
+               updated_ip = CAST(#{ip} AS inet)
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND NOT is_deleted AND is_active
     </update>
 
-    <!-- 목회자 프로필 소프트 삭제 -->
     <update id="softDeleteProfile">
         UPDATE com_corp
-        SET is_deleted = TRUE,
-            is_active = FALSE,
-            updated_at = NOW(),
-            updated_by = 'system'
-        WHERE corp_id = #{corpId}
-          AND is_deleted = FALSE
+           SET is_deleted = TRUE,
+               is_active = FALSE,
+               deleted_at = now(),
+               deleted_by = #{actor},
+               updated_by = #{actor},
+               updated_at = now(),
+               updated_ip = CAST(#{ip} AS inet)
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND NOT is_deleted
     </update>
 
 </mapper>

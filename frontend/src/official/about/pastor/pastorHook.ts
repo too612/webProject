@@ -42,12 +42,12 @@ export function usePastorProfile() {
     setLoading(true);
     setError(null);
     try {
-      if (profile?.corpId) {
+      if (profile) {
         const updateRequest: PastorRequest = {
           ...payload,
           deletedFileIds,
         };
-        await pastorApi.setUpdate(profile.corpId, updateRequest, files);
+        await pastorApi.setUpdate(updateRequest, files);
 
         // Reflect edited fields immediately, then reconcile with server response.
         setProfile((prev) =>
@@ -78,17 +78,17 @@ export function usePastorProfile() {
     } finally {
       setLoading(false);
     }
-  }, [profile?.corpId]);
+  }, [profile]);
 
   const removeProfile = useCallback(async () => {
-    if (!profile?.corpId) {
+    if (!profile) {
       return;
     }
 
     setLoading(true);
     setError(null);
     try {
-      await pastorApi.delRemove(profile.corpId);
+      await pastorApi.delRemove();
       setProfile(null);
     } catch (e) {
       const message = e instanceof Error ? e.message : '삭제 중 오류가 발생했습니다.';
@@ -97,7 +97,7 @@ export function usePastorProfile() {
     } finally {
       setLoading(false);
     }
-  }, [profile?.corpId]);
+  }, [profile]);
 
   return {
     profile,

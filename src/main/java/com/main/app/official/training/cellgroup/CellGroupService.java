@@ -2,6 +2,7 @@ package com.main.app.official.training.cellgroup;
 
 import com.main.app.official.training.cellgroup.dto.CellGroupDto;
 import com.main.app.official.training.cellgroup.dto.CellGroupRequest;
+import com.main.app.common.tenant.TenantDomainService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,10 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CellGroupService {
 
     private final CellGroupMapper cellGroupMapper;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public CellGroupDto getCellGroup() {
-        return cellGroupMapper.selectCellGroup();
+        return cellGroupMapper.selectCellGroup(tenantDomains.requireCurrentScope());
     }
 
     @Transactional

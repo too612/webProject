@@ -1,5 +1,6 @@
 package com.main.app.official.about.people;
 
+import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.official.about.people.dto.PeopleDto;
 import com.main.app.official.about.people.dto.PeopleCareerRowDto;
 import com.main.app.official.about.people.dto.PeopleEducationRowDto;
@@ -18,11 +19,12 @@ import java.util.List;
 public class PeopleService {
 
     private final PeopleMapper peopleMapper;
+    private final TenantDomainService tenantDomains;
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd");
 
     @Transactional(readOnly = true)
     public PeopleDto getPeople() {
-        List<PeopleMemberRowDto> rows = peopleMapper.selectPeopleMembers();
+        List<PeopleMemberRowDto> rows = peopleMapper.selectPeopleMembers(tenantDomains.requireCurrentScope());
         rows.removeIf(row -> "원로목사".equals(row.getGradeName()));
 
         PeopleDto response = new PeopleDto();
@@ -126,7 +128,7 @@ public class PeopleService {
     }
 
     private List<PeopleDto.Education> mapEducations(String employeeNo) {
-        List<PeopleEducationRowDto> rows = peopleMapper.selectPeopleEducations(employeeNo);
+        List<PeopleEducationRowDto> rows = peopleMapper.selectPeopleEducations(tenantDomains.requireCurrentScope(), employeeNo);
         List<PeopleDto.Education> educations = new ArrayList<>();
         for (PeopleEducationRowDto row : rows) {
             PeopleDto.Education education = new PeopleDto.Education();
@@ -144,7 +146,7 @@ public class PeopleService {
     }
 
     private List<PeopleDto.Career> mapCareers(String employeeNo) {
-        List<PeopleCareerRowDto> rows = peopleMapper.selectPeopleCareers(employeeNo);
+        List<PeopleCareerRowDto> rows = peopleMapper.selectPeopleCareers(tenantDomains.requireCurrentScope(), employeeNo);
         List<PeopleDto.Career> careers = new ArrayList<>();
         for (PeopleCareerRowDto row : rows) {
             PeopleDto.Career career = new PeopleDto.Career();

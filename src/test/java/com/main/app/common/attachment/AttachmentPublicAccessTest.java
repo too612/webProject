@@ -1,14 +1,24 @@
 package com.main.app.common.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.main.app.common.attachment.dto.AttachmentDto;
+import com.main.app.common.auth.UserService;
+import com.main.app.common.tenant.TenantDomainMapper;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 
 /**
  * 공개(비로그인) 첨부 접근 판별 로직 단위 테스트.
@@ -21,7 +31,20 @@ class AttachmentPublicAccessTest {
     private final Map<String, Boolean> postFlags = new HashMap<>();
     private final Map<String, Boolean> sermonFlags = new HashMap<>();
     private final AttachmentService attachmentService = new AttachmentService(
-            new FakeAttachmentMapper(postFlags, sermonFlags));
+            new FakeAttachmentMapper(postFlags, sermonFlags),
+            new TenantDomainService(new FakeTenantDomainMapper()), mock(UserService.class));
+
+    @BeforeEach
+    void setRequestScope() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServerName("church.test");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    }
+
+    @AfterEach
+    void clearRequestScope() {
+        RequestContextHolder.resetRequestAttributes();
+    }
 
     @Test
     void officialDomainAttachmentsArePubliclyDownloadable() {
@@ -101,6 +124,8 @@ class AttachmentPublicAccessTest {
 
     private static AttachmentDto file(String pgmId, String refId, String fileUsage) {
         AttachmentDto dto = new AttachmentDto();
+        dto.setTenantId(1L);
+        dto.setBranchId(1L);
         dto.setPgmId(pgmId);
         dto.setRefId(refId);
         dto.setFileUsage(fileUsage);
@@ -121,12 +146,12 @@ class AttachmentPublicAccessTest {
         }
 
         @Override
-        public Boolean selectPostSecretFlag(String refId) {
+        public Boolean selectPostSecretFlag(TenantScope scope, String refId) {
             return postFlags.get(refId);
         }
 
         @Override
-        public Boolean selectSermonSecretFlag(String refId) {
+        public Boolean selectSermonSecretFlag(TenantScope scope, String refId) {
             return sermonFlags.get(refId);
         }
 
@@ -136,28 +161,41 @@ class AttachmentPublicAccessTest {
         }
 
         @Override
-        public AttachmentDto selectFile(Long fileId) {
+        public AttachmentDto selectFile(TenantScope scope, Long fileId) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public List<AttachmentDto> selectFileList(String pgmId, String refId) {
+        public List<AttachmentDto> selectFileList(TenantScope scope, String pgmId, String refId) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public List<AttachmentDto> selectFileListByUsage(String pgmId, String refId, String fileUsage) {
+        public List<AttachmentDto> selectFileListByUsage(TenantScope scope, String pgmId, String refId,
+                String fileUsage) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public int softDeleteFile(Long fileId) {
+        public int softDeleteFile(TenantScope scope, Long fileId, String actor, String ip) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public int softDeleteFilesByRef(String pgmId, String refId) {
+        public int softDeleteFilesByRef(TenantScope scope, String pgmId, String refId, String actor, String ip) {
             throw new UnsupportedOperationException();
+        }
+    }
+
+    private static final class FakeTenantDomainMapper implements TenantDomainMapper {
+        @Override
+        public TenantScope selectActiveScopeByDomain(String domainName) {
+            return "church.test".equals(domainName) ? new TenantScope(1, 1) : null;
+        }
+
+        @Override
+        public TenantScope selectActiveScope(TenantScope scope) {
+            return null;
         }
     }
 }

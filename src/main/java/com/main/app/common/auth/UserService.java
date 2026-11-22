@@ -3,15 +3,23 @@ package com.main.app.common.auth;
 import com.main.app.common.auth.dto.UserDto;
 import com.main.app.common.auth.dto.TermsPolicyDto;
 import com.main.app.common.auth.dto.UserTermsConsentDto;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantRequestFilter;
+import com.main.app.common.tenant.TenantScope;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +31,7 @@ public class UserService {
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private final UserMapper userMapper;
+    private final TenantDomainService tenantDomains;
 
     private final PasswordEncoder passwordEncoder;
 
@@ -36,6 +45,11 @@ public class UserService {
     private static final int LOCK_TIME_MINUTES = 30;
     private static final int CONSENT_IP_MAX_LENGTH = 64;
     private static final int USER_AGENT_MAX_LENGTH = 500;
+    private static final String CURRENT_USER_ATTRIBUTE = UserService.class.getName() + ".currentUser";
+
+    public TenantScope currentScope() {
+        return tenantDomains.requireCurrentScope();
+    }
 
     /**
      * 사용자 ID로 사용자 정보 조회
@@ -44,8 +58,38 @@ public class UserService {
      * @return 사용자 정보
      */
     public UserDto getUserByUserId(String userId) {
-        return userMapper.selectUserByUserId(userId);
+        return userMapper.selectUserByUserId(tenantDomains.requireCurrentScope(), userId);
     }
+
+    public UserDto.CurrentUser requireCurrentUser(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        Object storedUserId = session == null ? null : session.getAttribute("userId");
+        if (!(storedUserId instanceof String userId) || userId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+        TenantScope scope;
+        if (request.getAttribute(TenantRequestFilter.REQUEST_SCOPE) instanceof TenantScope requestScope) {
+            scope = requestScope;
+        } else {
+            scope = tenantDomains.requireRequestScope(request);
+            request.setAttribute(TenantRequestFilter.REQUEST_SCOPE, scope);
+        }
+        if (!scope.equals(session.getAttribute(TenantRequestFilter.SESSION_SCOPE))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "현재 사업장에 접근할 수 없습니다.");
+        }
+        if (request.getAttribute(CURRENT_USER_ATTRIBUTE) instanceof CurrentUserCache cached
+                && cached.scope().equals(scope) && cached.userId().equals(userId)) {
+            return cached.user();
+        }
+        UserDto.CurrentUser user = userMapper.selectCurrentUser(scope, userId);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자 정보를 찾을 수 없습니다.");
+        }
+        request.setAttribute(CURRENT_USER_ATTRIBUTE, new CurrentUserCache(scope, userId, user));
+        return user;
+    }
+
+    private record CurrentUserCache(TenantScope scope, String userId, UserDto.CurrentUser user) {}
 
     /**
      * 사용자 시퀀스로 사용자 정보 조회
@@ -54,7 +98,7 @@ public class UserService {
      * @return 사용자 정보
      */
     public UserDto getUserBySeq(Long userSeq) {
-        return userMapper.selectUserBySeq(userSeq);
+        return userMapper.selectUserBySeq(tenantDomains.requireCurrentScope(), userSeq);
     }
 
     /**
@@ -64,15 +108,15 @@ public class UserService {
      * @return 사용자 정보
      */
     public UserDto getUserByEmail(String email) {
-        return userMapper.selectUserByEmail(email);
+        return userMapper.selectUserByEmail(tenantDomains.requireCurrentScope(), email);
     }
 
     public UserDto getUserByNameAndEmail(String userName, String email) {
-        return userMapper.selectUserByNameAndEmail(userName, email);
+        return userMapper.selectUserByNameAndEmail(tenantDomains.requireCurrentScope(), userName, email);
     }
 
     public UserDto getUserByUserIdAndEmail(String userId, String email) {
-        return userMapper.selectUserByUserIdAndEmail(userId, email);
+        return userMapper.selectUserByUserIdAndEmail(tenantDomains.requireCurrentScope(), userId, email);
     }
 
     /**
@@ -81,7 +125,7 @@ public class UserService {
      * @return 약관 타입별 활성 약관 맵
      */
     public Map<String, TermsPolicyDto> getActiveTermsPolicyMap() {
-        List<TermsPolicyDto> policies = userMapper.selectActiveTermsPolicies();
+        List<TermsPolicyDto> policies = userMapper.selectActiveTermsPolicies(tenantDomains.requireCurrentScope());
         Map<String, TermsPolicyDto> result = new LinkedHashMap<>();
         for (TermsPolicyDto policy : policies) {
             result.put(policy.getTermsType(), policy);
@@ -96,7 +140,7 @@ public class UserService {
      * @return 사용 가능하면 true, 이미 존재하면 false
      */
     public boolean isUserIdAvailable(String userId) {
-        int count = userMapper.checkUserIdExists(userId);
+        int count = userMapper.checkUserIdExists(tenantDomains.requireCurrentScope(), userId);
         log.debug("아이디 중복 확인: 사용자아이디={}, 조회건수={}", userId, count);
         return count == 0;
     }
@@ -108,7 +152,7 @@ public class UserService {
      * @return 사용 가능하면 true, 이미 존재하면 false
      */
     public boolean isEmailAvailable(String email) {
-        int count = userMapper.checkEmailExists(email);
+        int count = userMapper.checkEmailExists(tenantDomains.requireCurrentScope(), email);
         log.debug("이메일 중복 확인: 이메일={}, 조회건수={}", email, count);
         return count == 0;
     }
@@ -168,7 +212,7 @@ public class UserService {
                     user.getAgreeTerms(), user.getAgreePrivacy(), user.getAgreeMarketing(), user.getGender());
 
             // 사용자 등록
-            int result = userMapper.insertUser(user);
+            int result = userMapper.insertUser(tenantDomains.requireCurrentScope(), user);
             log.debug("회원가입 저장 완료: 저장결과={}", result);
 
             if (result > 0) {
@@ -176,9 +220,9 @@ public class UserService {
             }
 
             return result > 0;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("회원가입 처리 중 오류 발생", e);
-            return false;
+            throw e;
         }
     }
 
@@ -198,7 +242,8 @@ public class UserService {
 
     private void insertConsent(UserDto user, String termsType, boolean isRequired, boolean isAgreed,
             String consentIp, String userAgent) {
-        String termsVersion = userMapper.selectActiveTermsVersion(termsType);
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        String termsVersion = userMapper.selectActiveTermsVersion(scope, termsType);
         if (termsVersion == null || termsVersion.isBlank()) {
             throw new IllegalStateException("활성 약관 버전을 찾을 수 없습니다. termsType=" + termsType);
         }
@@ -213,7 +258,7 @@ public class UserService {
         consent.setConsentIp(consentIp);
         consent.setUserAgent(userAgent);
 
-        int inserted = userMapper.insertUserTermsConsent(consent);
+        int inserted = userMapper.insertUserTermsConsent(scope, user.getUserId(), consent);
         if (inserted != 1) {
             throw new IllegalStateException("약관 동의 이력 저장에 실패했습니다. termsType=" + termsType);
         }
@@ -247,7 +292,8 @@ public class UserService {
             return null;
         }
 
-        UserDto user = userMapper.selectUserByUserId(normalizedUserId);
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        UserDto user = userMapper.selectUserByUserId(scope, normalizedUserId);
         log.debug("로그인 사용자 조회: userId={}, userFound={}, status={}, storedPasswordPresent={}",
                 normalizedUserId, user != null, user != null ? user.getStatus() : null,
                 user != null && user.getPassword() != null && !user.getPassword().isBlank());
@@ -256,18 +302,13 @@ public class UserService {
             return null;
         }
 
-        // 계정 잠금 확인
-        if ("I".equals(user.getStatus())) {
-            if (user.getLockExpireDt() != null &&
-                    LocalDateTime.now().isAfter(user.getLockExpireDt())) {
-                // 잠금 시간이 지났으면 잠금 해제
-                userMapper.resetLoginFailCnt(normalizedUserId);
-                userMapper.updateStatus(normalizedUserId, "A");
-                user.setStatus("A");
-            } else {
-                // 아직 잠금 상태면 컨트롤러에서 안내 메시지를 처리하도록 사용자 정보를 반환
-                return user;
-            }
+        if (!user.isAccountUsable()) {
+            return null;
+        }
+        if (user.getLockExpireDt() != null) {
+            userMapper.resetLoginFailCnt(scope, normalizedUserId);
+            user.setLoginFailCnt(0);
+            user.setLockExpireDt(null);
         }
 
         // 비밀번호 확인
@@ -283,7 +324,7 @@ public class UserService {
             passwordMatched = rawPassword.equals(storedPassword);
             if (passwordMatched) {
                 String encodedPassword = passwordEncoder.encode(rawPassword);
-                userMapper.updatePassword(normalizedUserId, encodedPassword);
+                userMapper.updatePassword(scope, normalizedUserId, encodedPassword);
                 log.warn("평문 비밀번호 계정이 로그인되어 BCrypt 로 전환했습니다. userId={}", normalizedUserId);
             }
         } else {
@@ -297,21 +338,21 @@ public class UserService {
 
         if (!passwordMatched) {
             // 로그인 실패 횟수 증가
-            userMapper.increaseLoginFailCnt(normalizedUserId);
+            userMapper.increaseLoginFailCnt(scope, normalizedUserId);
 
             // 실패 횟수 확인 후 계정 잠금
             Integer failCnt = user.getLoginFailCnt() != null ? user.getLoginFailCnt() : 0;
             if (failCnt + 1 >= MAX_LOGIN_FAIL_CNT) {
-                LocalDateTime lockExpireDt = LocalDateTime.now().plusMinutes(LOCK_TIME_MINUTES);
-                userMapper.lockAccount(normalizedUserId, lockExpireDt.toString());
+                OffsetDateTime lockExpireDt = OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(LOCK_TIME_MINUTES);
+                userMapper.lockAccount(scope, normalizedUserId, lockExpireDt);
             }
 
             return null;
         }
 
         // 로그인 성공
-        userMapper.resetLoginFailCnt(normalizedUserId);
-        userMapper.updateLastLoginDt(normalizedUserId);
+        userMapper.resetLoginFailCnt(scope, normalizedUserId);
+        userMapper.updateLastLoginDt(scope, normalizedUserId);
 
         // 보안을 위해 비밀번호 제거
         user.setPassword(null);
@@ -328,11 +369,11 @@ public class UserService {
     @Transactional
     public boolean updateUser(UserDto user) {
         try {
-            userMapper.updateUser(user);
+            userMapper.updateUser(tenantDomains.requireCurrentScope(), user);
             return true;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("회원정보 수정 중 오류 발생. userId={}", user.getUserId(), e);
-            return false;
+            throw e;
         }
     }
 
@@ -352,7 +393,8 @@ public class UserService {
                 return false;
             }
 
-            UserDto user = userMapper.selectUserByUserId(normalizedUserId);
+            TenantScope scope = tenantDomains.requireCurrentScope();
+            UserDto user = userMapper.selectUserByUserId(scope, normalizedUserId);
 
             if (user == null) {
                 return false;
@@ -379,12 +421,12 @@ public class UserService {
 
             // 새 비밀번호 암호화 후 저장
             String encodedPassword = passwordEncoder.encode(newPassword);
-            userMapper.updatePassword(normalizedUserId, encodedPassword);
+            userMapper.updatePassword(scope, normalizedUserId, encodedPassword);
 
             return true;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("비밀번호 변경 중 오류 발생. userId={}", userId, e);
-            return false;
+            throw e;
         }
     }
 
@@ -396,19 +438,20 @@ public class UserService {
                 return false;
             }
 
-            UserDto user = userMapper.selectUserByUserId(normalizedUserId);
+            TenantScope scope = tenantDomains.requireCurrentScope();
+            UserDto user = userMapper.selectUserByUserId(scope, normalizedUserId);
             if (user == null) {
                 return false;
             }
 
             String encodedPassword = passwordEncoder.encode(newPassword);
-            userMapper.updatePassword(normalizedUserId, encodedPassword);
-            userMapper.resetLoginFailCnt(normalizedUserId);
+            userMapper.updatePassword(scope, normalizedUserId, encodedPassword);
+            userMapper.resetLoginFailCnt(scope, normalizedUserId);
 
             return true;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("비밀번호 재설정 중 오류 발생. userId={}", userId, e);
-            return false;
+            throw e;
         }
     }
 
@@ -426,11 +469,11 @@ public class UserService {
     @Transactional
     public boolean updateStatus(String userId, String status) {
         try {
-            userMapper.updateStatus(userId, status);
+            userMapper.updateStatus(tenantDomains.requireCurrentScope(), userId, status);
             return true;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("계정 상태 변경 중 오류 발생. userId={}, status={}", userId, status, e);
-            return false;
+            throw e;
         }
     }
 }

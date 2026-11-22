@@ -13,7 +13,10 @@
             menu_path AS menuPath,
             suggestions
         FROM com_chat_knowledge
-        WHERE use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId}
+          AND branch_id = #{scope.branchId}
+          AND use_yn = 'Y'
+          AND NOT is_deleted
         ORDER BY priority ASC, sort_order ASC
     </select>
 

@@ -2,6 +2,7 @@ package com.main.app.common.chatbot;
 
 import com.main.app.common.menu.MenuMapper;
 import com.main.app.common.menu.dto.MenuDto;
+import com.main.app.common.tenant.TenantScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -20,14 +21,14 @@ public class ChatbotMenuMatcher {
 
     private final MenuMapper menuMapper;
 
-    public MenuMatch findBest(String normalizedMessage) {
+    public MenuMatch findBest(String normalizedMessage, TenantScope scope) {
         if (normalizedMessage == null || normalizedMessage.isBlank()) {
             return null;
         }
 
         String focusedMessage = removeQuestionEnding(normalizedMessage);
 
-        List<MenuDto> menus = menuMapper.getMenuList("official");
+        List<MenuDto> menus = menuMapper.getOfficialMenuList(scope);
         if (menus == null || menus.isEmpty()) {
             return null;
         }

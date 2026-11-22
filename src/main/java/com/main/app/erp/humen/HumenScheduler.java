@@ -5,6 +5,7 @@ import com.main.app.common.scheduler.SchedulerJobContext;
 import com.main.app.common.scheduler.SchedulerJobResult;
 import com.main.app.erp.humen.personnelmove.AssignmentApplyService;
 import com.main.app.erp.humen.personnelmove.PersonnelMoveMapper;
+import com.main.app.common.tenant.TenantScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import lombok.extern.slf4j.Slf4j;
@@ -24,15 +25,17 @@ public class HumenScheduler implements SchedulerJob {
         int count = 0;
         int failures = 0;
         RuntimeException firstFailure = null;
-        for (String personKey : mapper.selectSyncPersonKeys()) {
+        for (var target : mapper.selectSyncTargets()) {
             context.ensureLeaseHeld();
             try {
-                count += applyService.synchronizePerson(personKey, context::ensureLeaseHeld);
+                count += applyService.synchronizePerson(new TenantScope(target.tenantId(), target.branchId()),
+                        target.personKey(), context::ensureLeaseHeld);
             } catch (RuntimeException exception) {
                 context.ensureLeaseHeld();
                 failures++;
                 if (firstFailure == null) firstFailure = exception;
-                log.error("인사 발령 동기화 실패: personKey={}", personKey, exception);
+                log.error("인사 발령 동기화 실패: tenantId={}, branchId={}, personKey={}",
+                        target.tenantId(), target.branchId(), target.personKey(), exception);
             }
             context.ensureLeaseHeld();
         }

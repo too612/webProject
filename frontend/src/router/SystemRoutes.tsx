@@ -32,7 +32,7 @@ export const systemRoutes: RouteObject[] = [
   {
     path: "/system",
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute service="system">
         <WorkspaceLayout
           basePath="/system"
           name="시스템"

@@ -5,7 +5,7 @@ import { useAuthPermission } from "../../../common/auth/authPermission";
 import { attachmentApi } from "../../../common/attachment";
 import { useHistoryContent } from "./historyHook";
 import type {
-  HistoryContent,
+  HistoryEditState,
   HistoryRequest,
   HistoryYearRequest,
 } from "./historyModel";
@@ -17,6 +17,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
+import { toHistoryEditState } from "./historyModel";
 import {
   SortableContext,
   verticalListSortingStrategy,
@@ -31,29 +32,8 @@ import {
 } from "../../../common/ui/accordion";
 import { Input } from "../../../common/ui/input";
 
-type HistoryEditState = {
-  timeline: HistoryYearRequest[];
-  deletedFileIds: (string | number)[];
-};
-
 const resolveImageSrc = (value: string): string =>
   /^\d+$/.test(value) ? `/api/common/files/${value}/download` : value;
-
-const toEditState = (content: HistoryContent | null): HistoryEditState => ({
-  timeline: (content?.timeline ?? []).map((item) => ({
-    year: item.year,
-    historyId: undefined,
-    events: (item.events ?? []).map((event) => ({
-      date: event.date,
-      description: event.description,
-      images:
-        event.imageIds && event.imageIds.length > 0
-          ? event.imageIds.map(String)
-          : (event.images ?? []),
-    })),
-  })),
-  deletedFileIds: [],
-});
 
 function EventImageManager({
   images,
@@ -280,6 +260,7 @@ export default function HistoryPageWrite() {
   const {
     historyContent,
     loading,
+    loaded,
     error,
     loadHistoryContent,
     saveHistoryContent,
@@ -297,8 +278,8 @@ export default function HistoryPageWrite() {
   }, [loadHistoryContent]);
 
   useEffect(() => {
-    if (!loading) setEditState(toEditState(historyContent));
-  }, [historyContent, loading]);
+    setEditState(toHistoryEditState(historyContent));
+  }, [historyContent]);
 
   const dndSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -317,6 +298,7 @@ export default function HistoryPageWrite() {
   });
 
   const handleSave = async () => {
+    if (!loaded || loading) return;
     try {
       await saveHistoryContent(buildRequest());
       setActionMessage("연혁 정보를 저장했습니다.");
@@ -327,6 +309,7 @@ export default function HistoryPageWrite() {
   };
 
   const handleDelete = async () => {
+    if (!loaded || loading) return;
     if (!window.confirm("연혁 정보를 모두 삭제하시겠습니까?")) return;
     try {
       await removeHistoryContent();
@@ -351,6 +334,11 @@ export default function HistoryPageWrite() {
           className={`border px-3 py-2 text-sm ${error ? "border-red-100 bg-red-50 text-red-700" : "border-blue-100 bg-blue-50 text-blue-700"}`}
         >
           {error ?? "연혁 정보를 불러오는 중입니다."}
+          {error && !loaded && (
+            <Button type="button" variant="outline" onClick={loadHistoryContent} disabled={loading}>
+              다시 불러오기
+            </Button>
+          )}
         </div>
       )}
       {actionMessage && (
@@ -416,7 +404,7 @@ export default function HistoryPageWrite() {
         </SortableContext>
       </DndContext>
       <div className="flex items-center gap-2 border-t border-slate-200 pt-4">
-        <Button onClick={handleSave} disabled={loading || !hasAction("edit")}>
+        <Button onClick={handleSave} disabled={loading || !loaded || !hasAction("edit")}>
           저장
         </Button>
         <Button variant="outline" onClick={() => navigate("/about/history")}>
@@ -426,7 +414,7 @@ export default function HistoryPageWrite() {
           <Button
             variant="destructive"
             onClick={handleDelete}
-            disabled={loading}
+            disabled={loading || !loaded}
           >
             전체 삭제
           </Button>

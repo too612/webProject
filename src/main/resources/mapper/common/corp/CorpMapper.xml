@@ -15,9 +15,10 @@
             phone_number AS phoneNumber,
             #{sessIp} AS SESS_IP
         FROM com_corp
-        WHERE is_deleted = FALSE
-        ORDER BY updated_at DESC, corp_id DESC
-        LIMIT 1
+        WHERE tenant_id = #{scope.tenantId}
+          AND branch_id = #{scope.branchId}
+          AND is_deleted = FALSE
+          AND is_active = TRUE
     </select>
 
 </mapper>

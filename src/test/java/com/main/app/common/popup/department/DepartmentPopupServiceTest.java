@@ -1,6 +1,8 @@
 package com.main.app.common.popup.department;
 
 import com.main.app.common.popup.department.dto.DepartmentPopupDto;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,42 +14,45 @@ import static org.mockito.Mockito.*;
 class DepartmentPopupServiceTest {
     private DepartmentPopupMapper mapper;
     private DepartmentPopupService service;
+    private final TenantScope scope = new TenantScope(101, 2);
 
     @BeforeEach
     void setUp() {
         mapper = mock(DepartmentPopupMapper.class);
-        service = new DepartmentPopupService(mapper);
+        var domains = mock(TenantDomainService.class);
+        when(domains.requireCurrentScope()).thenReturn(scope);
+        service = new DepartmentPopupService(mapper, domains);
     }
 
     @Test
     void defaultsToLatestIncludingFutureDraftAndCountsOnlyMatches() {
         var latest = reorganization("latest", "2027-01-01", "N");
-        when(mapper.selectReorganizations()).thenReturn(List.of(latest, reorganization("old", "2026-01-01", "Y")));
+        when(mapper.selectReorganizations(scope)).thenReturn(List.of(latest, reorganization("old", "2026-01-01", "Y")));
         var parent = department("parent", false);
         var child = department("child", true);
-        when(mapper.selectDepartments("latest", "", "팀", false)).thenReturn(List.of(parent, child));
+        when(mapper.selectDepartments(scope, "latest", "", "팀", false)).thenReturn(List.of(parent, child));
 
         var result = service.getInfo(null, " ", " 팀 ", false);
 
         assertThat(result.reorganization()).isSameAs(latest);
         assertThat(result.departments()).containsExactly(parent, child);
         assertThat(result.matchCount()).isEqualTo(1);
-        verify(mapper).selectDepartments("latest", "", "팀", false);
+        verify(mapper).selectDepartments(scope, "latest", "", "팀", false);
     }
 
     @Test
     void explicitSnapshotAndExactCodeAreForwarded() {
         var old = reorganization("old", "2026-01-01", "Y");
-        when(mapper.selectReorganization("old")).thenReturn(old);
-        when(mapper.selectDepartments("old", "D1", "", true)).thenReturn(List.of());
+        when(mapper.selectReorganization(scope, "old")).thenReturn(old);
+        when(mapper.selectDepartments(scope, "old", "D1", "", true)).thenReturn(List.of());
         assertThat(service.getInfo(" old ", " D1 ", null, true).reorganization()).isSameAs(old);
-        verify(mapper, never()).selectReorganizations();
-        verify(mapper).selectDepartments("old", "D1", "", true);
+        verify(mapper, never()).selectReorganizations(scope);
+        verify(mapper).selectDepartments(scope, "old", "D1", "", true);
     }
 
     @Test
     void emptyReorganizationsHaveExplicitEmptyResult() {
-        when(mapper.selectReorganizations()).thenReturn(List.of());
+        when(mapper.selectReorganizations(scope)).thenReturn(List.of());
         var result = service.getInfo(null, null, null, false);
         assertThat(result.reorganization()).isNull();
         assertThat(result.departments()).isEmpty();

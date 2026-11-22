@@ -3,20 +3,32 @@
 ## 적용 경계
 
 - ERP, 마이페이지, 커뮤니티, 시스템관리 라우트는 [WorkspaceLayout](../../../frontend/src/layouts/workspace/WorkspaceLayout.tsx)을 공유한다. 기존 경로, 메뉴 API와 권한 계약은 유지한다.
-- ERP, 마이페이지, 시스템관리는 기존 ProtectedRoute를 유지한다. 커뮤니티는 기존처럼 공개 접근을 허용하며 비로그인 시 작업공간 헤더에 로그인 링크를 표시한다.
+- ERP, 마이페이지, 커뮤니티, 시스템관리는 로그인과 해당 서비스 접근 허용이 필요하다. Official은 공개 접근을 유지한다.
 - 일반 사이트와 인증 화면은 기존 shared/site 레이아웃을 유지한다. 각 업무 화면의 도메인 스타일은 기존 CSS를 유지한다.
 - 다른 그룹에 적용할 때는 basePath, 표시명, 선택적인 menuPresentation을 전달한다. 도메인별 아이콘과 짧은 이름은 해당 라우트가 소유한다.
 - 메뉴 링크는 buildMenuLink를 사용하고, 메뉴 경로는 경로 길이, param 부분 일치도, 트리 깊이 순으로 매칭한다.
 - 데스크톱에서 메뉴 영역을 접으면 66px 대분류 영역은 유지하고 세부 메뉴 패널만 숨긴다. 대분류나 즐겨찾기를 선택하거나 대분류 영역의 펼치기 버튼을 누르면 패널이 다시 열린다. 모바일은 기존 전체 메뉴 드로어를 사용한다.
 - 세부 메뉴 트리는 글자 크기 13px, 기본 줄 높이 28px, 하위 단계별 들여쓰기 16px와 연결선으로 간결하게 표시한다. 하위 메뉴가 있는 항목은 접힌 상태에서 오른쪽 화살표, 펼친 상태에서 아래 화살표를 표시하고, 단일 메뉴는 문서 아이콘으로 구분한다. 아이콘 칸은 모두 24px로 통일해 같은 depth의 메뉴 이름을 정렬한다. 긴 메뉴 이름은 필요 시 줄바꿈한다.
+- 메뉴명을 누르면 기존처럼 작업 탭으로 열리고, 실제 메뉴 경로가 있는 메뉴 행 우측의 `새 창으로 열기` 아이콘을 누르면 해당 화면을 작업공간 헤더·탭·사이드바 없이 별도 창으로 연다. 창은 크기 조절이 가능하고 현재 창 기준 화면 중앙에 배치되며, 같은 URL은 이미 연 창을 재사용한다. 창 이름은 `window.name` 접두사(`workspace-popup:`)로 구분하고 창 제목은 메뉴명을 사용한다. 팝업이 차단되면 브라우저 설정 안내를 표시하며, 별도 창에서는 작업 탭·미저장 표시·브라우저 저장소를 공유하지 않는다.
 
 ## 로그인 상태 확인
 
-- 보호된 작업공간은 서버의 `/api/auth/check`가 인증됨을 확인한 뒤 표시한다. 인증되지 않았다는 정상 응답이나 현재 인증 상태에 대한 401만 로그인 화면으로 이동시킨다.
+- 보호된 작업공간은 서버의 `/api/auth/check`가 인증과 해당 서비스 접근을 확인한 뒤 표시한다. 인증되지 않았다는 정상 응답이나 현재 인증 상태에 대한 401만 로그인 화면으로 이동시키며, 서비스 권한이 없으면 접근 불가를 안내한다.
 - 네트워크 오류, 5xx, 잘못된 세션 확인 응답은 인증 정보를 지우지 않는다. 작업공간을 표시하지 않고 오류와 `다시 시도` 버튼을 제공한다.
 - 로그인/로그아웃 때 인증 revision을 갱신한다. API 요청과 세션 확인은 시작 시점의 revision에만 적용해, 이전 요청의 늦은 실패가 새 로그인을 해제하지 않도록 한다. 로그인 실패의 401은 로그인 폼에서 처리한다.
 - 로그인 복귀 주소에는 경로·쿼리·해시를 보존하고 로그인 요청의 중복 제출을 차단한다.
+- 로그인된 상태가 현재 요청의 401 또는 세션 확인 결과 false로 해제되면 로그인 화면에 `로그인 상태가 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요.`를 표시한다. 일반 비로그인 진입·명시적 로그아웃에는 표시하지 않으며, 안내 상태는 저장소에 영속화하지 않고 로그인 성공 시 초기화한다.
 - 회귀 검증: `Set-Location frontend; node --test tests/auth-session.test.mjs`, `npx playwright test --config tests/auth.playwright.config.ts`, `npm run build`.
+
+### 로그인 반복 진단 로그
+
+- 브라우저 개발자 도구의 Console에서 `Preserve log`를 켜고 `[AuthDiagnostic]`으로 필터링한 뒤 로그인과 메뉴 진입을 재현한다. 정상 흐름은 `auth-response`(`/auth/login`) → `auth-set` → `auth-response`(`/auth/check`, `authenticated: true`)다.
+- `storage-empty`는 현재 탭에 저장된 인증 정보가 없음을, `storage-restore-failed`는 저장소 접근 또는 파싱 실패를 의미한다. 새 탭에 인증 정보가 없으면 서버 세션이 남아 있어도 보호 라우트는 로그인으로 이동하는 기존 동작을 유지한다.
+- `auth-cleared.reason`은 `http-401`(HTTP 401), `response-401`(본문의 401), `session-check`(서버 확인 결과 false), `explicit`(로그아웃 등 직접 해제)을 구분한다. 직전 `api-request-failed`/`api-unauthorized`의 `path`가 원인 API다. `auth-clear-ignored`는 이전 revision의 응답을 무시하여 새 로그인을 보존한 정상 방어 동작이다.
+- `csrf-fetch-failed`는 CSRF 발급 요청 실패다. `session-check-failed`는 인증을 지우지 않고 재시도 화면을 표시한 경우다. 로그에는 요청/응답 본문, 오류 객체, 사용자 ID, 비밀번호, 토큰, 쿠키 값, URL 쿼리·해시·세션 경로 파라미터를 남기지 않는다.
+- 서버의 `logs/company-website.log`에서 `[AuthDiagnostic]`을 검색한다. `login-success`, `login-rejected`, `login-account-locked`, `session-check`, `security-unauthorized`, `csrf-rejected`, `access-denied`, `session-invalidated`, `logout`으로 처리 단계를 구분한다.
+- 서버의 `requestedSessionIdPresent=false`는 요청에 세션 ID가 없다는 뜻이다. `sessionIdFromCookie=true`인데 `requestedSessionIdValid=false`이면 만료·서버 재시작·다른 서버로의 요청 여부를 확인한다. `sessionPresent`/`sessionUserPresent`는 실제 세션과 로그인 속성 유무이며, 세션 ID 자체는 기록하지 않는다. 로그인 성공 요청은 ID 교체가 있으므로 유효성 판단은 **다음 `/auth/check` 요청**을 기준으로 한다.
+- `secure=false`이면 실제 접속 방식과 프록시 설정, 운영 Secure 쿠키 전달을 확인한다. `maxInactiveSeconds`는 서버 유휴 만료 시간이며 `csrfHeaderPresent`는 CSRF 헤더 유무만 나타낸다. 쿠키 값·전체 HAR·요청 본문을 공유하지 말고 재현 시각과 해당 진단 로그만 확인한다.
 
 ## 탭과 입력 상태
 
@@ -39,6 +51,7 @@
 - ResultPanel은 검색결과 제목과 서버 전체 건수를 그리드 위에 표시한다. 건수를 모르면 미확정으로 표시하고 0건으로 대체하지 않는다. 선택 건수는 조회 결과 전체 건수와 별도로 표시한다.
 - 공통 조회 팝업도 SearchPanel/SearchField와 ResultPanel을 재사용한다. 조회·닫기는 팝업 콘텐츠 우측 상단에 배치하고 조회 버튼은 고유 formId로 검색 폼에 연결한다. 검색결과 표기는 `검색결과 (총 X건)`으로 통일하며 결과 하단에 중복 집계를 표시하지 않는다.
 - 공통 [직원팝업](../../../frontend/src/common/popup/employee/EmployeePopup.tsx)은 현재 날짜 이하의 확정(`conf_yn=Y`)·사용(`use_yn=Y`) 조직개편 중 최신 조직도를 읽기 전용으로 표시한다. 조직개편일은 일자만 표시하고, 펼치기·접기 및 부서 클릭만 제공한다. 부서 클릭은 해당 부서 자체(하위 부서 제외)와 나머지 검색조건을 AND로 조회하며 `전체 부서`로 부서 선택을 해제한다. 성명·사번·부서명은 부분 일치, 직급(102)·직위(103)·재직구분(101)은 사용 중 공통코드와 `선택`을 제공한다. EDIT의 Enter/검색 버튼, select 변경 및 부서 클릭은 현재 조건 전체를 적용하고 그리드 정렬을 초기화한다. 결과는 ERP 서버 그리드이며 별도 선택 버튼·체크박스 없이 더블클릭 또는 행 Enter로 값을 전달한다.
+- 부서·직원 팝업 API는 요청 도메인의 기관·사업장과 미삭제 조직·인사·코드만 조회한다. DB 회귀 테스트는 별도 임시 PostgreSQL에 테스트 데이터를 준비하고 `TENANT_TEST_JDBC_URL`, `TENANT_TEST_DB_USER`, `TENANT_TEST_DB_PASSWORD`, `TENANT_TEST_SCOPE_TENANT_ID`, `TENANT_TEST_SCOPE_BRANCH_ID`를 명시해 실행하며 개발·운영 DB에 연결하지 않는다.
 - [EmployeeField](../../../frontend/src/common/popup/employee/EmployeeField.tsx)는 성명 EDIT → 돋보기 → 비활성 사번 EDIT 순서다. 성명 Enter는 재직(`101-010`) 직원만 조회해 서버 전체 건수가 1건이면 즉시 입력하고, 2건 이상이면 동일 성명·재직 조건의 팝업을 연다. 돋보기는 성명만 미리 입력하고 직급·직위·재직구분을 `선택`으로 연다. 0건·오류는 명시적으로 안내하며, 성명 수정 시 기존 내부 인사키와 사번을 해제한다. 부모에는 내부키·사번·성명·부서코드·직급코드를 전달한다. 인사발령 상세패널은 기존 사번·성명 텍스트 두 항목을 이 입력 하나로 대체하며, 추가 화면 대상 입력은 두지 않는다. 등록 폼의 직원 입력은 신규 발령 대상자를 설정하기 위한 별도 필드다. 겸임발령은 상세가 열려 있지 않을 때 기준 인사를 선택하는 필드를 제공하고, 상세가 열리면 상세패널 필드로 대체한다. 기존 미저장 대상 변경 확인을 유지한다. 확정·사용 중인 적용 조직개편이 없으면 조회 오류와 재시도를 제공하며 임의 조직으로 대체하지 않는다.
 - [TreeTable](../../../frontend/src/common/ui/tree/TreeTable.tsx)도 ERP 그리드와 동일하게 `rounded-md`·slate-200 테두리, 44px 헤더·52px 데이터 행, 헤더 가운데 정렬을 기본으로 한다. 데이터는 NO·코드 가운데, 명칭 왼쪽 등 의미별 정렬을 컬럼에서 선언한다. 트리는 XML의 형제 순서와 부모→자식 관계를 유지한다. 연결선은 텍스트 영역이 아닌 셀 전체 높이와 접기 버튼 중심을 기준으로 이어지며, 마지막 형제의 L자는 행 중앙에서 끝난다. 하단 집계는 `showSummary={false}`로 숨긴다.
 - [ERP 컬럼 헬퍼](../../../frontend/src/common/grid/erpGrid.ts)는 NO와 데이터 의미별 셀 정렬을 제공한다. 코드·상태·날짜는 가운데, 숫자는 오른쪽, 이름·설명은 왼쪽을 기본값으로 한다. NO는 조회·정렬 결과 순번이며 행 식별자로 사용하지 않는다.
@@ -127,7 +140,7 @@ npm.cmd run build
 
 ## ERP 홈 대시보드 데이터
 
-- [ERP 홈](../../../frontend/src/erp/index/erpIndexPage.tsx)은 [index Mapper](../../../src/main/resources/mapper/erp/index/ErpIndexMapper.xml)를 통해 [인사 기본정보](../../table/hrm_person.sql), [조직](../../table/hrm_department.sql), [공통코드](../../table/com_code.sql)의 실제 집계만 표시한다. 대시보드 응답에는 이름·생년월일 등 개인 식별 정보를 포함하지 않는다.
+- [ERP 홈](../../../frontend/src/erp/index/erpIndexPage.tsx)은 [index Mapper](../../../src/main/resources/mapper/erp/index/ErpIndexMapper.xml)를 통해 [인사 기본정보](../../table/hrm_person.sql), [조직](../../table/hrm_org_dept.sql), [공통코드](../../table/com_code.sql)의 실제 집계만 표시한다. 대시보드 응답에는 이름·생년월일 등 개인 식별 정보를 포함하지 않는다.
 - 전체 등록 인원은 인사 기본정보 전체, 활성 인원은 재직구분 `101-010`, 운영 조직은 사용여부 `Y` 기준이다. 신규 등록과 최근 6개월 추이는 `reg_dtm` 기준이며 입사일이나 새가족 방문일을 의미하지 않는다. 등록이 없는 월도 0건으로 반환한다.
 - 재직구분과 고용형태 차트는 전체 등록 인원 기준이며 명칭은 DB 공통코드를 조회한다. 조직별 현황은 활성 인원 기준으로 집계하며 차트에는 상위 8개, 표에는 전체 집계를 표시한다.
 - 차트 클릭은 인사 목록으로 연결한다. 재직구분·고용형태는 해당 조건을, 조직은 부서와 재직 조건을 함께 전달한다. 등록 추이는 인사 목록에 기간 필터가 없으므로 전체 목록으로만 이동한다. 미분류 항목도 별도 미분류 필터가 없어 전체 목록으로 이동한다.
@@ -147,24 +160,18 @@ npm.cmd run build
 
 ### 마이페이지 첫 진입 대시보드
 
-- [마이페이지 홈](../../../frontend/src/mypage/index/mypageIndexPage.tsx)은 기존 [index API](../../../src/main/java/com/main/app/mypage/index/MypageIndexController.java)와 [Mapper XML](../../../src/main/resources/mapper/mypage/index/MypageIndexMapper.xml)을 확장한다. 화면은 `mode=DEMO`로 고정하며 데이터 선택 대신 다시 불러오기 버튼을 제공한다. 기존 API의 `LIVE` 조회는 서버 세션의 사용자와 `board.rqst_id`가 일치하는 기록만 조회하며, 작성자 식별키·연락처는 반환하지 않는다.
-- 전체 작성 기록에는 문의 `QNA`가 포함된다. 구성비는 문의와 그 외 게시글로 중복 없이 나누며, 월별 추이와 기간 KPI는 DB `ins_dt` 기준 이번 달 포함 6개월(시작 포함, 다음 달 시작 제외)이다. 삭제·활성 컬럼은 현재 실제 `board` 스키마에 없으므로 별도의 상태를 추정하지 않는다.
+- [마이페이지 홈](../../../frontend/src/mypage/index/mypageIndexPage.tsx)은 기존 [index API](../../../src/main/java/com/main/app/mypage/index/MypageIndexController.java)와 [Mapper XML](../../../src/main/resources/mapper/mypage/index/MypageIndexMapper.xml)을 사용한다. 화면은 `mode=DEMO`로 고정하며 데이터 선택 대신 다시 불러오기 버튼을 제공한다. `board` 제외에 따라 `LIVE` 조회 SQL은 제거되어 해당 API 호출은 오류가 발생한다.
 - 실제 DB의 테이블·컬럼을 읽기 전용으로 확인했으며 현재 게시글은 0건이다. 화면은 실제 기록 대신 XML CTE에서 비식별 가상 기록 24건(월별 4건, 문의 6건)을 생성하며 각 KPI·차트·최근 목록에 데모 표시를 한다. 데모도 기존 로그인 정책을 유지하고 SQL 실패 시 자동 대체하지 않는다.
 - 차트·최근 기록은 기존 메뉴의 `buildMenuLink`를 사용해 활동/문의 전체 목록으로 이동한다. 대상 목록은 기간·분류 필터를 지원하지 않아 임의 쿼리나 상세 ID를 만들지 않는다. 프로필·비밀번호·알림 입력 화면은 기존 임시 구현으로 서버 저장 미연결 안내를 표시한다. 알림 수·일정 등 원천이 없는 지표는 표시하지 않는다.
-- [읽기 전용 DB 테스트](../../../src/test/java/com/main/app/mypage/index/MypageIndexDatabaseTest.java)는 실조회와 XML 데모, 6개월 구간·합계·인증 식별자 필수 조건을 검증한다. HTTP 성공 응답과 화면 상호작용은 실제 로그인 세션에서 `/api/mypage/index?mode=LIVE` 및 `mode=DEMO`로 확인한다. 인증 우회나 seed 실행은 하지 않는다.
+- [읽기 전용 DB 테스트](../../../src/test/java/com/main/app/mypage/index/MypageIndexDatabaseTest.java)는 XML 데모, 6개월 구간·합계·인증 식별자 필수 조건을 검증한다. 데모 HTTP 응답과 화면 상호작용은 실제 로그인 세션에서 `/api/mypage/index?mode=DEMO`로 확인한다. 인증 우회나 seed 실행은 하지 않는다.
 - 조회 실패는 서버 메시지와 응답 검증 오류를 보존하고 단일 오류 화면에서 재시도와 로그인 확인 링크를 제공한다. 대시보드 조회 실패만으로 전역 로그인 상태를 삭제하지 않는다. 데모도 같은 서버 인증 정책을 적용한다.
 - 공통 모델 속성 조회와 인증 확인(`/auth/check`, `/auth/me`), 마이페이지 index는 `getSession(false)`로 기존 세션만 읽는다. 공개 조회가 새 익명 세션 쿠키를 발급해 로그인 쿠키를 덮어쓰지 않도록 한다. 로그인·인증코드 발급의 세션 생성과 명시적 로그아웃은 유지한다. [세션 회귀 테스트](../../../src/test/java/com/main/app/common/auth/SessionReadTest.java)로 세션 미생성 및 기존 세션 보존을 검증한다.
 
 ### 공동체 첫 진입 대시보드
 
-- [공동체 홈](../../../frontend/src/community/index/communityIndexPage.tsx)은 [index Mapper](../../../src/main/resources/mapper/community/index/CommunityIndexMapper.xml)의 실제 `board` 조회를 사용한다. `sys_menu`에서 분류명과 `param`을 조회하고 기존 `buildMenuLink`로 목록 링크를 생성한다. 기존 회원 수·가상 게시글 수·갤러리·공지·운영시간 표시는 제거했다.
-- 기존 목록 Mapper와 일치하는 13개 게시판 분류 중 `secret = 'N'`이고 비밀번호가 없는 글만 포함한다. 현재 DB의 `board`에는 삭제·활성 컬럼이 없음을 확인했다. 작성 계정은 고유 작성 참여자 집계에만 사용하고 응답에는 계정·레코드 식별자·본문·연락처를 포함하지 않는다.
-- 전체 공개 글, 이번 달 공개 글, 고유 작성 참여자(전체 회원 수가 아님), 공개 글 누적 조회수를 표시한다. 음수 조회수는 0으로 정규화한다. 최근 6개월은 DB 현재 월을 포함한 6개 달, 등록일 기준이며 종료일은 다음 달 1일 미포함이다. KPI·차트·분류별 표는 동일 공개 기준을 사용한다.
-- 응답의 `source = LIVE`는 모든 위젯이 실데이터임을 뜻한다. XML 데모 데이터는 사용하지 않으며 실제 0건은 빈 차트·최근 목록과 0값으로 표시한다. API 실패는 0값으로 치환하지 않고 오류와 재시도를 제공한다.
-- 기존 목록은 URL 기간 필터를 지원하지 않으므로 모든 차트와 최근 글은 분류의 전체 목록으로만 이동한다. 추이의 점은 가장 최근 공개 글의 분류 목록으로 이동하며 공개 글이 없으면 클릭하지 않는다. 가짜 상세 ID와 미지원 필터를 만들지 않는다.
-- [읽기 전용 DB 테스트](../../../src/test/java/com/main/app/community/index/CommunityIndexDatabaseTest.java)는 기존 datasource/profile로 원천 컬럼, 공개 글 집계, 6개월 구간과 위젯 합계를 검증한다. 운영 프로파일의 기존 API 인증 정책은 변경하지 않는다. 스키마·seed 변경은 없다.
+- [공동체 홈](../../../frontend/src/community/index/communityIndexPage.tsx)의 기존 [index Mapper](../../../src/main/resources/mapper/community/index/CommunityIndexMapper.xml)에서 `board` 조회를 제거했다. 대체 데이터 원천은 없으므로 해당 API는 오류가 발생하며 0이나 데모 값으로 대체하지 않는다.
 
 - global.css는 기본 스타일과 기존 공통 기반을 유지하고, layouts CSS를 import한다.
 - 기존 레이아웃 CSS는 shared, site, shared-footer, shared-responsive 순서로 분리했다. 푸터와 반응형을 별도 파일로 둔 것은 기존 레이아웃 간 선언 순서를 유지하기 위해서다.
 - workspace.css의 모든 선택자는 .workspace 영역에 한정한다. ERP 업무 화면 스타일은 erp.css의 data-workspace=/erp 영역에 둔다.
-- frontend에서 npm run build로 검증한다. 브라우저에서는 네 그룹의 직접 URL 및 최초 홈, 일반 사이트, 커뮤니티 공개 접근, 보호된 그룹의 로그인 이동, 조건별 탭/폼 격리, 8개 제한, 미저장 닫기, 저장 성공, 그룹별 복원, 메뉴 검색/설정, 모바일 메뉴/탭을 확인한다.
+- frontend에서 npm run build로 검증한다. 브라우저에서는 네 그룹의 직접 URL 및 최초 홈, 일반 사이트 공개 접근, 보호된 그룹의 로그인 이동과 서비스별 접근 제한, 조건별 탭/폼 격리, 8개 제한, 미저장 닫기, 저장 성공, 그룹별 복원, 메뉴 검색/설정, 모바일 메뉴/탭을 확인한다.

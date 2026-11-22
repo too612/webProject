@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import com.main.app.common.attachment.dto.AttachmentDto;
+import com.main.app.common.tenant.TenantScope;
 
 /**
  * 공개 첨부 판별용 매퍼 쿼리 검증.
@@ -25,12 +26,14 @@ class AttachmentPublicFlagQueryTest {
 
     @Test
     void returnsNullWhenPostDoesNotExist() {
-        assertThat(attachmentMapper.selectPostSecretFlag("999999999")).isNull();
+        assertThat(attachmentMapper.selectPostSecretFlag(new TenantScope(1, 1), "999999999")).isNull();
     }
 
     @Test
     void unknownPostAttachmentIsNotPublic() {
         AttachmentDto file = new AttachmentDto();
+        file.setTenantId(1L);
+        file.setBranchId(1L);
         file.setPgmId("post");
         file.setRefId("999999999");
         file.setFileUsage("attachment");
@@ -44,6 +47,8 @@ class AttachmentPublicFlagQueryTest {
     @Test
     void unknownSermonAttachmentIsNotPublic() {
         AttachmentDto file = new AttachmentDto();
+        file.setTenantId(1L);
+        file.setBranchId(1L);
         file.setPgmId("sermon");
         file.setRefId("999999999");
         file.setFileUsage("attachment");

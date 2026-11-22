@@ -1,6 +1,8 @@
 package com.main.app.erp.humen.organization;
 
 import com.main.app.common.util.PaginationUtil;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import com.main.app.erp.humen.organization.dto.OrganizationDto;
 import com.main.app.erp.humen.organization.dto.OrganizationRequest;
 import lombok.RequiredArgsConstructor;
@@ -23,83 +25,90 @@ import org.springframework.web.server.ResponseStatusException;
 public class OrganizationService {
 
     private final OrganizationMapper organizationMapper;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public Page<OrganizationDto.Reorg> getReorgList(int page, int size, String keyword) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100));
         int offset = (int) pageable.getOffset();
         int limit = pageable.getPageSize();
-        List<OrganizationDto.Reorg> list = organizationMapper.selectReorgList(keyword, offset, limit);
-        long total = organizationMapper.countReorgList(keyword);
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        List<OrganizationDto.Reorg> list = organizationMapper.selectReorgList(scope, keyword, offset, limit);
+        long total = organizationMapper.countReorgList(scope, keyword);
         return PaginationUtil.toPage(list, pageable, total);
     }
 
     @Transactional(readOnly = true)
     public OrganizationDto.ReorgDetail getReorg(String reorgKey) {
-        OrganizationDto.ReorgDetail reorg = organizationMapper.selectReorg(reorgKey);
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        OrganizationDto.ReorgDetail reorg = organizationMapper.selectReorg(scope, reorgKey);
         if (reorg == null) throw notFound("조직개편안을 찾을 수 없습니다.");
-        reorg.setDepartments(organizationMapper.selectDepartmentList(reorgKey));
-        reorg.setHistories(organizationMapper.selectDepartmentHistory(reorgKey));
+        reorg.setDepartments(organizationMapper.selectDepartmentList(scope, reorgKey));
+        reorg.setHistories(organizationMapper.selectDepartmentHistory(scope, reorgKey));
         return reorg;
     }
 
     @Transactional(readOnly = true)
     public OrganizationDto.ReorgDetail getActiveReorg(String baseDate) {
         LocalDate date = parseDate(baseDate, LocalDate.now(), "기준일");
-        String reorgKey = organizationMapper.selectActiveReorgKey(date.toString());
+        String reorgKey = organizationMapper.selectActiveReorgKey(tenantDomains.requireCurrentScope(), date.toString());
         return reorgKey == null ? null : getReorg(reorgKey);
     }
 
     @Transactional
-    public OrganizationDto.ReorgDetail createReorg(OrganizationRequest.ReorgCreate request, String userId) {
+    public OrganizationDto.ReorgDetail createReorg(OrganizationRequest.ReorgCreate request, String userId, String ip) {
         require(request != null, "조직개편 정보를 입력하세요.");
+        TenantScope scope = lockScope();
         LocalDate reorgDate = parseDate(request.getReorgDt(), null, "조직개편일");
-        if (organizationMapper.countReorgByDate(request.getReorgDt()) > 0) {
+        if (organizationMapper.countReorgByDate(scope, request.getReorgDt()) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "같은 조직개편일의 개편안이 이미 있습니다.");
         }
-        String sourceReorgKey = organizationMapper.selectActiveReorgKey(reorgDate.toString());
-        String key = organizationMapper.insertReorg(request, userId);
+        String sourceReorgKey = organizationMapper.selectActiveReorgKey(scope, reorgDate.toString());
+        String key = organizationMapper.insertReorg(scope, request, userId, ip);
         if (sourceReorgKey != null) {
-            organizationMapper.cloneDepartments(sourceReorgKey, key, userId);
+            organizationMapper.cloneDepartments(scope, sourceReorgKey, key, userId, ip);
         }
         return getReorg(key);
     }
 
     @Transactional
-    public void addDepartment(String reorgKey, OrganizationRequest.DepartmentCreate request, String userId) {
+    public void addDepartment(String reorgKey, OrganizationRequest.DepartmentCreate request, String userId, String ip) {
+        TenantScope scope = lockScope();
         OrganizationDto.ReorgDetail reorg = editableReorg(reorgKey);
         require(request != null && request.getDeptNm() != null && !request.getDeptNm().isBlank(),
                 "부서명은 필수입니다.");
-        String deptCd = organizationMapper.nextDepartmentCode();
+        String deptCd = organizationMapper.nextDepartmentCode(scope);
         int level = 1;
         if (request.getParentDeptKey() != null && !request.getParentDeptKey().isBlank()) {
             OrganizationDto.Department parent = findDepartment(reorg.getDepartments(), request.getParentDeptKey());
             level = parent.getDeptLevel() + 1;
         }
-        int sortOrder = organizationMapper.nextSiblingSortOrder(reorgKey, request.getParentDeptKey());
-        organizationMapper.insertDepartment(reorgKey, request, deptCd, level, sortOrder, userId);
+        int sortOrder = organizationMapper.nextSiblingSortOrder(scope, reorgKey, request.getParentDeptKey());
+        organizationMapper.insertDepartment(scope, reorgKey, request, deptCd, level, sortOrder, userId, ip);
         OrganizationDto.Department created = getReorg(reorgKey).getDepartments().stream()
                 .filter(department -> deptCd.equals(department.getDeptCd())).findFirst()
                 .orElseThrow(() -> new IllegalStateException("등록된 부서를 조회할 수 없습니다."));
-        insertHistory(reorgKey, created, created, "NEW", "부서를 추가했습니다.", userId);
+        insertHistory(scope, reorgKey, created, created, "NEW", "부서를 추가했습니다.", userId, ip);
     }
 
     @Transactional
     public void updateDepartment(String reorgKey, String deptKey,
-            OrganizationRequest.DepartmentUpdate request, String userId) {
+            OrganizationRequest.DepartmentUpdate request, String userId, String ip) {
+        TenantScope scope = lockScope();
         OrganizationDto.ReorgDetail reorg = editableReorg(reorgKey);
         OrganizationDto.Department department = findDepartment(reorg.getDepartments(), deptKey);
         require(request != null && request.getDeptNm() != null && !request.getDeptNm().isBlank(),
                 "부서명은 필수입니다.");
-        if (organizationMapper.updateDepartment(reorgKey, deptKey, request, userId) != 1) {
+        if (organizationMapper.updateDepartment(scope, reorgKey, deptKey, request, userId, ip) != 1) {
             throw notFound("부서를 찾을 수 없습니다.");
         }
-        insertHistory(reorgKey, department, department, "UPDATE", "부서 정보를 수정했습니다.", userId);
+        insertHistory(scope, reorgKey, department, department, "UPDATE", "부서 정보를 수정했습니다.", userId, ip);
     }
 
     @Transactional
-    public void changeParent(String reorgKey, String deptKey, String parentDeptKey, String userId) {
-        organizationMapper.lockReorg(reorgKey);
+    public void changeParent(String reorgKey, String deptKey, String parentDeptKey, String userId, String ip) {
+        TenantScope scope = lockScope();
+        organizationMapper.lockReorg(scope, reorgKey);
         OrganizationDto.ReorgDetail reorg = editableReorg(reorgKey);
         String normalizedParentKey = parentDeptKey == null || parentDeptKey.isBlank() ? null : parentDeptKey;
         OrganizationDto.Department department = findDepartment(reorg.getDepartments(), deptKey);
@@ -108,18 +117,19 @@ public class OrganizationService {
         OrganizationRequest.DepartmentPlacement request = new OrganizationRequest.DepartmentPlacement();
         request.setParentDeptKey(normalizedParentKey);
         request.setTargetIndex(targetIndex);
-        moveDepartment(reorg, deptKey, request, userId);
+        moveDepartment(scope, reorg, deptKey, request, userId, ip);
     }
 
     @Transactional
     public void moveDepartment(String reorgKey, String deptKey,
-            OrganizationRequest.DepartmentPlacement request, String userId) {
-        organizationMapper.lockReorg(reorgKey);
-        moveDepartment(editableReorg(reorgKey), deptKey, request, userId);
+            OrganizationRequest.DepartmentPlacement request, String userId, String ip) {
+        TenantScope scope = lockScope();
+        organizationMapper.lockReorg(scope, reorgKey);
+        moveDepartment(scope, editableReorg(reorgKey), deptKey, request, userId, ip);
     }
 
-    private void moveDepartment(OrganizationDto.ReorgDetail reorg, String deptKey,
-            OrganizationRequest.DepartmentPlacement request, String userId) {
+    private void moveDepartment(TenantScope scope, OrganizationDto.ReorgDetail reorg, String deptKey,
+            OrganizationRequest.DepartmentPlacement request, String userId, String ip) {
         require(request != null && request.getTargetIndex() != null && request.getTargetIndex() >= 0,
                 "이동할 위치가 올바르지 않습니다.");
         OrganizationDto.Department department = findDepartment(reorg.getDepartments(), deptKey);
@@ -143,7 +153,7 @@ public class OrganizationService {
         if (!Objects.equals(department.getParentDeptKey(), parentKey)) {
             List<OrganizationDto.Department> remainingOldSiblings =
                     siblings(reorg.getDepartments(), department.getParentDeptKey(), deptKey);
-            updateSiblingOrders(reorg.getReorgKey(), remainingOldSiblings, userId);
+            updateSiblingOrders(scope, reorg.getReorgKey(), remainingOldSiblings, userId, ip);
         }
 
         targetSiblings.add(targetIndex, department);
@@ -154,17 +164,17 @@ public class OrganizationService {
             int sortOrder = index + 1;
             if (sibling == department) {
                 if (organizationMapper.updateDepartmentPlacement(
-                        reorg.getReorgKey(), deptKey, parentKey, newLevel, sortOrder, userId) != 1) {
+                        scope, reorg.getReorgKey(), deptKey, parentKey, newLevel, sortOrder, userId, ip) != 1) {
                     throw notFound("부서를 찾을 수 없습니다.");
                 }
             } else if (sibling.getSortOrder() != sortOrder
                     && organizationMapper.updateDepartmentSortOrder(
-                            reorg.getReorgKey(), sibling.getDeptKey(), sortOrder, userId) != 1) {
+                            scope, reorg.getReorgKey(), sibling.getDeptKey(), sortOrder, userId, ip) != 1) {
                 throw new IllegalStateException("형제 부서 순서를 갱신할 수 없습니다.");
             }
         }
         if (levelDelta != 0) {
-            organizationMapper.updateDescendantLevels(reorg.getReorgKey(), deptKey, levelDelta, userId);
+            organizationMapper.updateDescendantLevels(scope, reorg.getReorgKey(), deptKey, levelDelta, userId, ip);
         }
 
         OrganizationDto.Department changed = new OrganizationDto.Department();
@@ -174,26 +184,28 @@ public class OrganizationService {
         String note = Objects.equals(department.getParentDeptKey(), parentKey)
                 ? "동일 레벨 내 순서를 변경했습니다. (" + (oldIndex + 1) + " → " + (targetIndex + 1) + ")"
                 : "상위 부서와 표시 순서를 변경했습니다.";
-        insertHistory(reorg.getReorgKey(), department, changed, "MOVE", note, userId);
+        insertHistory(scope, reorg.getReorgKey(), department, changed, "MOVE", note, userId, ip);
     }
 
     @Transactional
-    public void removeDepartment(String reorgKey, String deptKey, String userId) {
+    public void removeDepartment(String reorgKey, String deptKey, String userId, String ip) {
+        TenantScope scope = lockScope();
         OrganizationDto.ReorgDetail reorg = editableReorg(reorgKey);
         OrganizationDto.Department department = findDepartment(reorg.getDepartments(), deptKey);
-        require(organizationMapper.countActiveChildren(reorgKey, deptKey) == 0,
+        require(organizationMapper.countActiveChildren(scope, reorgKey, deptKey) == 0,
                 "하위 부서가 있는 부서는 비활성화할 수 없습니다.");
-        if (organizationMapper.deactivateDepartment(reorgKey, deptKey, userId) != 1) {
+        if (organizationMapper.deactivateDepartment(scope, reorgKey, deptKey, userId, ip) != 1) {
             throw notFound("부서를 찾을 수 없습니다.");
         }
-        insertHistory(reorgKey, department, department, "CLOSE", "부서를 비활성화했습니다.", userId);
+        insertHistory(scope, reorgKey, department, department, "CLOSE", "부서를 비활성화했습니다.", userId, ip);
     }
 
     @Transactional
-    public void confirmReorg(String reorgKey, String userId) {
+    public void confirmReorg(String reorgKey, String userId, String ip) {
+        TenantScope scope = lockScope();
         OrganizationDto.ReorgDetail reorg = editableReorg(reorgKey);
         require(!reorg.getDepartments().isEmpty(), "부서가 없는 조직개편안은 확정할 수 없습니다.");
-        if (organizationMapper.confirmReorg(reorgKey, userId) != 1) {
+        if (organizationMapper.confirmReorg(scope, reorgKey, userId, ip) != 1) {
             throw notFound("조직개편안을 찾을 수 없습니다.");
         }
     }
@@ -205,11 +217,11 @@ public class OrganizationService {
         return reorg;
     }
 
-    private void insertHistory(String reorgKey, OrganizationDto.Department original,
-            OrganizationDto.Department changed, String changeType, String note, String userId) {
-        organizationMapper.insertDepartmentHistory(reorgKey,
+    private void insertHistory(TenantScope scope, String reorgKey, OrganizationDto.Department original,
+            OrganizationDto.Department changed, String changeType, String note, String userId, String ip) {
+        organizationMapper.insertDepartmentHistory(scope, reorgKey,
                 original.getDeptKey(), changed.getDeptKey(), original.getDeptCd(), original.getDeptLevel(),
-                changed.getDeptCd(), changed.getDeptLevel(), changeType, note, userId);
+                changed.getDeptCd(), changed.getDeptLevel(), changeType, note, userId, ip);
     }
 
     private OrganizationDto.Department findDepartment(List<OrganizationDto.Department> departments, String key) {
@@ -227,14 +239,14 @@ public class OrganizationService {
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
-    private void updateSiblingOrders(String reorgKey, List<OrganizationDto.Department> departments,
-            String userId) {
+    private void updateSiblingOrders(TenantScope scope, String reorgKey, List<OrganizationDto.Department> departments,
+            String userId, String ip) {
         for (int index = 0; index < departments.size(); index++) {
             OrganizationDto.Department department = departments.get(index);
             int sortOrder = index + 1;
             if (department.getSortOrder() != sortOrder
                     && organizationMapper.updateDepartmentSortOrder(
-                            reorgKey, department.getDeptKey(), sortOrder, userId) != 1) {
+                            scope, reorgKey, department.getDeptKey(), sortOrder, userId, ip) != 1) {
                 throw new IllegalStateException("형제 부서 순서를 갱신할 수 없습니다.");
             }
         }
@@ -246,7 +258,16 @@ public class OrganizationService {
             if (ancestor.equals(parent)) return true;
             parent = findDepartment(departments, parent).getParentDeptKey();
         }
+
         return false;
+    }
+
+    private TenantScope lockScope() {
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        if (organizationMapper.lockScope(scope) == null) {
+            throw new IllegalStateException("활성 사업장 정보를 찾을 수 없습니다.");
+        }
+        return scope;
     }
 
     private LocalDate parseDate(String value, LocalDate defaultValue, String fieldName) {

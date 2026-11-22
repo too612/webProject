@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.erp.humen.personnelmove.ScopedConcurrentMapper">
+
+    <resultMap id="person" type="com.main.app.erp.humen.personnelmove.dto.PersonnelMoveDto$Person">
+        <id property="concurrentKey" column="concurrent_key"/>
+        <result property="personKey" column="person_key"/>
+        <result property="employeeNo" column="employee_no"/>
+        <result property="nameKo" column="name_ko"/>
+        <result property="deptCd" column="department_code"/>
+        <result property="gradeCode" column="grade_code"/>
+        <result property="positionCode" column="position_code"/>
+        <result property="employmentTypeCode" column="employment_type_code"/>
+        <result property="jobTitleCode" column="job_title_code"/>
+        <result property="serviceStatusCode" column="service_status_code"/>
+        <result property="retireDate" column="retire_date"/>
+        <result property="appliedAssignmentKey" column="applied_assignment_key"/>
+        <result property="appliedAssignmentVersion" column="applied_assignment_version"/>
+    </resultMap>
+
+    <resultMap id="employee" type="com.main.app.erp.humen.personnelmove.dto.PersonnelMoveDto$Person" extends="person">
+        <id property="personKey" column="person_key"/>
+        <result property="employeeNo" column="employee_no"/>
+        <result property="nameKo" column="name_ko"/>
+        <result property="nextConcurrentNumber" column="next_concurrent_number"/>
+    </resultMap>
+
+    <sql id="concurrentColumns">
+        c.concurrent_key, c.person_key, c.concurrent_employee_no AS employee_no, e.name_ko,
+        c.department_code, c.grade_code, c.position_code, c.employment_type_code, c.job_title_code,
+        c.service_status_code, c.retire_date, c.applied_assignment_key, c.applied_assignment_version
+    </sql>
+
+    <select id="lockEmployee" resultMap="employee">
+        SELECT person_key, employee_no, name_ko, dept_cd AS department_code, grade_code, position_code,
+               employment_type_code, job_title_code, service_status_code, retire_date,
+               applied_assignment_key, applied_assignment_version, next_concurrent_number
+        FROM hrm_person
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND person_key = #{personKey} AND NOT is_deleted
+        FOR UPDATE
+    </select>
+
+    <update id="advanceConcurrentNumber">
+        UPDATE hrm_person
+        SET next_concurrent_number = next_concurrent_number + 1,
+            updated_by = #{actor}, updated_at = now(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND person_key = #{personKey} AND NOT is_deleted
+          AND next_concurrent_number = #{expectedNumber}
+          AND next_concurrent_number &lt; 9223372036854775807
+    </update>
+
+    <select id="selectConcurrent" resultMap="person">
+        SELECT <include refid="concurrentColumns"/>
+        FROM hrm_person_concurrent c
+        JOIN hrm_person e
+          ON e.tenant_id = c.tenant_id AND e.branch_id = c.branch_id AND e.person_key = c.person_key
+        WHERE c.tenant_id = #{scope.tenantId} AND c.branch_id = #{scope.branchId}
+          AND c.person_key = #{personKey} AND NOT c.is_deleted AND NOT e.is_deleted
+        ORDER BY c.concurrent_number, c.concurrent_key
+    </select>
+
+    <select id="lockConcurrent" resultMap="person">
+        SELECT <include refid="concurrentColumns"/>
+        FROM hrm_person_concurrent c
+        JOIN hrm_person e
+          ON e.tenant_id = c.tenant_id AND e.branch_id = c.branch_id AND e.person_key = c.person_key
+        WHERE c.tenant_id = #{scope.tenantId} AND c.branch_id = #{scope.branchId}
+          AND c.person_key = #{personKey} AND c.concurrent_key = #{concurrentKey}
+          AND NOT c.is_deleted AND NOT e.is_deleted
+        FOR UPDATE OF c
+    </select>
+
+    <insert id="insertConcurrent">
+        INSERT INTO hrm_person_concurrent (
+            tenant_id, branch_id, concurrent_key, person_key, concurrent_employee_no, concurrent_number,
+            department_code, grade_code, position_code, employment_type_code, job_title_code,
+            service_status_code, retire_date, created_by, created_ip
+        )
+        SELECT #{scope.tenantId}, #{scope.branchId}, #{row.concurrentKey}, e.person_key,
+               e.employee_no || '_' || #{row.nextConcurrentNumber}, #{row.nextConcurrentNumber},
+               e.dept_cd, e.grade_code, e.position_code, e.employment_type_code, e.job_title_code,
+               e.service_status_code, e.retire_date, #{actor}, CAST(#{ip} AS inet)
+        FROM hrm_person e
+        WHERE e.tenant_id = #{scope.tenantId} AND e.branch_id = #{scope.branchId}
+          AND e.person_key = #{row.personKey} AND NOT e.is_deleted
+          AND #{row.nextConcurrentNumber} &gt; 0
+          AND #{row.nextConcurrentNumber} &lt; e.next_concurrent_number
+    </insert>
+
+    <update id="deleteConcurrent">
+        UPDATE hrm_person_concurrent
+        SET is_deleted = true, deleted_at = now(), deleted_by = #{actor},
+            updated_by = #{actor}, updated_at = now(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND person_key = #{personKey} AND concurrent_key = #{concurrentKey} AND NOT is_deleted
+    </update>
+</mapper>

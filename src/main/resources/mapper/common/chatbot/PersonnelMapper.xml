@@ -10,10 +10,16 @@
             COUNT(*) AS count
         FROM hrm_person p
         LEFT JOIN com_code c
-               ON p.position_code = c.code
+               ON c.tenant_id = p.tenant_id
+              AND c.branch_id = p.branch_id
+              AND p.position_code = c.code
               AND c.parent_code = '103'
               AND c.use_yn = 'Y'
-        WHERE p.service_status_code = '101-010'
+              AND NOT c.is_deleted
+        WHERE p.tenant_id = #{scope.tenantId}
+          AND p.branch_id = #{scope.branchId}
+          AND NOT p.is_deleted
+          AND p.service_status_code = '101-010'
         GROUP BY COALESCE(c.code_name, p.extra_attributes ->> 'role', '기타')
         ORDER BY count DESC
     </select>

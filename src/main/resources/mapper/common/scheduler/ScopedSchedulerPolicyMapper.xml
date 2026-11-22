@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.scheduler.ScopedSchedulerPolicyMapper">
+    <resultMap id="decision" type="com.main.app.common.scheduler.SchedulerPolicyDecision">
+        <constructor>
+            <arg name="jobCode" column="subject_code" javaType="string"/>
+            <arg name="allowed" column="allowed" javaType="_boolean"/>
+            <arg name="reasonCode" column="reason_code" javaType="string"/>
+            <arg name="message" column="message" javaType="string"/>
+        </constructor>
+    </resultMap>
+    <sql id="activeScope">
+        SELECT c.tenant_id, c.branch_id FROM com_corp c
+        WHERE c.tenant_id = #{scope.tenantId} AND c.branch_id = #{scope.branchId}
+            AND c.is_active AND NOT c.is_deleted
+    </sql>
+    <sql id="businessHold">
+        SELECT h.hold_end_at, h.reason FROM sys_scheduler_hold h
+        JOIN valid_scope s USING (tenant_id, branch_id)
+        WHERE h.is_active AND NOT h.is_deleted
+            AND h.hold_start_at &lt;= #{now} AND h.hold_end_at &gt; #{now}
+    </sql>
+    <sql id="decisionColumns">
+        SELECT CAST(#{code} AS varchar) AS subject_code, reason_code = 'ALLOWED' AS allowed, reason_code,
+            CASE reason_code
+                WHEN 'NOT_CONFIGURED' THEN '활성 사업장 또는 스케줄 작업이 설정되어 있지 않습니다: ' || #{code}
+                WHEN 'BUSINESS_HOLD' THEN '업무 보류 중입니다(' || #{code} || ', ~' ||
+                    (SELECT hold_end_at::text FROM business_hold) || ')' ||
+                    COALESCE(' - ' || (SELECT reason FROM business_hold), '')
+                WHEN 'PAUSED' THEN (SELECT '작업이 일시중지 중입니다(' ||
+                    CASE WHEN job_code IS NULL THEN '해당 사업장 전체 작업' ELSE job_code END ||
+                    ', ~' || pause_end_at::text || ')' || COALESCE(' - ' || reason, '') FROM job_pause)
+                WHEN 'DISABLED' THEN '스케줄 작업이 비활성 상태입니다: ' || #{code}
+                ELSE NULL
+            END AS message
+        FROM policy
+    </sql>
+    <select id="evaluate" resultMap="decision" flushCache="true" useCache="false">
+        WITH valid_scope AS (<include refid="activeScope"/>),
+        job AS (
+            SELECT j.business_code, j.is_enabled FROM sys_scheduler_definition j
+            JOIN valid_scope s USING (tenant_id, branch_id)
+            WHERE j.job_code = #{code} AND j.is_active AND NOT j.is_deleted
+        ), business_hold AS (
+            <include refid="businessHold"/>
+                AND h.business_code = (SELECT business_code FROM job)
+            ORDER BY h.hold_end_at DESC, h.hold_id DESC LIMIT 1
+        ), job_pause AS (
+            SELECT p.job_code, p.pause_end_at, p.reason FROM sys_scheduler_suspension p
+            JOIN valid_scope s USING (tenant_id, branch_id)
+            WHERE p.is_active AND NOT p.is_deleted AND (p.job_code = #{code} OR p.job_code IS NULL)
+                AND p.pause_start_at &lt;= #{now} AND p.pause_end_at &gt; #{now}
+            ORDER BY p.pause_end_at DESC, p.pause_id DESC LIMIT 1
+        ), policy AS (
+            SELECT CASE
+                WHEN NOT EXISTS (SELECT 1 FROM job) THEN 'NOT_CONFIGURED'
+                WHEN EXISTS (SELECT 1 FROM business_hold) THEN 'BUSINESS_HOLD'
+                WHEN EXISTS (SELECT 1 FROM job_pause) THEN 'PAUSED'
+                WHEN NOT (SELECT is_enabled FROM job) THEN 'DISABLED'
+                ELSE 'ALLOWED' END AS reason_code
+        )
+        <include refid="decisionColumns"/>
+    </select>
+    <select id="evaluateBusinessHold" resultMap="decision" flushCache="true" useCache="false">
+        WITH valid_scope AS (<include refid="activeScope"/>),
+        business_hold AS (
+            <include refid="businessHold"/> AND h.business_code = #{code}
+            ORDER BY h.hold_end_at DESC, h.hold_id DESC LIMIT 1
+        ), policy AS (
+            SELECT CASE
+                WHEN NOT EXISTS (SELECT 1 FROM valid_scope) THEN 'NOT_CONFIGURED'
+                WHEN EXISTS (SELECT 1 FROM business_hold) THEN 'BUSINESS_HOLD'
+                ELSE 'ALLOWED' END AS reason_code
+        )
+        SELECT CAST(#{code} AS varchar) AS subject_code, reason_code = 'ALLOWED' AS allowed, reason_code,
+            CASE reason_code
+                WHEN 'NOT_CONFIGURED' THEN '활성 사업장이 설정되어 있지 않습니다: ' || #{code}
+                WHEN 'BUSINESS_HOLD' THEN '업무 보류 중입니다(' || #{code} || ', ~' ||
+                    (SELECT hold_end_at::text FROM business_hold) || ')' ||
+                    COALESCE(' - ' || (SELECT reason FROM business_hold), '')
+                ELSE NULL END AS message
+        FROM policy
+    </select>
+</mapper>

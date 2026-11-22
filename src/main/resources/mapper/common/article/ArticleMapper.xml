@@ -53,14 +53,14 @@
             is_notice, notice_start_dt, notice_end_dt,
             is_popup, popup_start_dt, popup_end_dt, popup_link_url, thumbnail_file_id,
             popup_dismiss_option,
-            created_at, updated_at,
-            (SELECT COUNT(*) FROM com_file WHERE pgm_id='post' AND ref_id=CAST(post_id AS VARCHAR) AND is_deleted=FALSE) AS file_count,
-            (SELECT COUNT(*) FROM com_comment WHERE pgm_id='post' AND ref_id=CAST(post_id AS VARCHAR) AND is_deleted=FALSE) AS comment_count,
+            created_at::timestamp AS created_at, updated_at::timestamp AS updated_at,
+            (SELECT COUNT(*) FROM com_file WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND pgm_id='post' AND ref_id=CAST(post_id AS VARCHAR) AND is_deleted=FALSE) AS file_count,
+            (SELECT COUNT(*) FROM com_comment WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND pgm_id='post' AND ref_id=CAST(post_id AS VARCHAR) AND is_deleted=FALSE) AS comment_count,
             (SELECT file_id FROM com_file
-             WHERE pgm_id='post' AND ref_id=CAST(post_id AS VARCHAR) AND is_deleted=FALSE AND file_usage='attachment'
+             WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND pgm_id='post' AND ref_id=CAST(post_id AS VARCHAR) AND is_deleted=FALSE AND file_usage='attachment'
              ORDER BY ins_dt ASC LIMIT 1) AS first_file_id
         FROM com_post
-        WHERE is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND is_deleted = FALSE
         <if test="menuKey != null and menuKey != ''">
             AND menu_key = #{menuKey}
         </if>
@@ -103,7 +103,7 @@
     <select id="countList" parameterType="map" resultType="long">
         SELECT COUNT(*)
         FROM com_post
-        WHERE is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND is_deleted = FALSE
         <if test="menuKey != null and menuKey != ''">
             AND menu_key = #{menuKey}
         </if>
@@ -134,7 +134,7 @@
     <!-- ============================================================
          SELECT BY ID
          ============================================================ -->
-    <select id="selectById" parameterType="long" resultMap="articleResultMap">
+    <select id="selectById" resultMap="articleResultMap">
         SELECT
             post_id, post_uuid, title, content_html, content_text, author_id,
             menu_key, template_code, parent_id, group_id, depth, order_no,
@@ -143,9 +143,10 @@
             is_notice, notice_start_dt, notice_end_dt,
             is_popup, popup_start_dt, popup_end_dt, popup_link_url, thumbnail_file_id,
             popup_dismiss_option,
-            created_at, updated_at
+            created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM com_post
-        WHERE post_id = #{articleId} AND is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId}
+          AND post_id = #{articleId} AND is_deleted = FALSE
     </select>
 
     <!-- ============================================================
@@ -154,59 +155,60 @@
     <update id="updateViewCount">
         UPDATE com_post
         SET view_count = COALESCE(view_count, 0) + 1
-        WHERE post_id = #{articleId} AND is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId}
+          AND post_id = #{articleId} AND is_deleted = FALSE
     </update>
 
     <!-- ============================================================
          INSERT
          ============================================================ -->
-    <insert id="insert" parameterType="com.main.app.common.article.dto.ArticleRequest" useGeneratedKeys="true" keyProperty="articleId">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="request.articleId" keyColumn="post_id">
         INSERT INTO com_post (
-            title, content_html, content_text, author_id,
+            tenant_id, branch_id, title, content_html, content_text, author_id,
             menu_key, template_code, parent_id, group_id, depth, order_no,
             is_secret, password_hash, status, metadata,
             is_notice, notice_start_dt, notice_end_dt,
             is_popup, popup_start_dt, popup_end_dt, popup_link_url, thumbnail_file_id,
             popup_dismiss_option,
-            created_at, updated_at, is_deleted
+            created_by, created_ip, created_at, updated_at, is_deleted
         ) VALUES (
-            #{title}, #{cont}, #{cont}, #{rqstId},
-            #{menuKey}, #{templateCode}, #{parentId}, #{groupId}, #{depth}, #{orderNo},
-            #{secret}, #{passwordHash}, 'PUBLISHED',
-            #{metadata}::jsonb,
-            #{isNotice}, #{noticeStartDt}, #{noticeEndDt},
-            #{isPopup}, #{popupStartDt}, #{popupEndDt}, #{popupLinkUrl}, #{thumbnailFileId},
-            #{popupDismissOption},
-            NOW(), NOW(), FALSE
+            #{scope.tenantId}, #{scope.branchId}, #{request.title}, #{request.cont}, #{request.cont}, #{actor},
+            #{request.menuKey}, #{request.templateCode}, #{request.parentId}, #{request.groupId}, #{request.depth}, #{request.orderNo},
+            COALESCE(#{request.secret}, FALSE), #{request.passwordHash}, 'PUBLISHED',
+            COALESCE(#{request.metadata}::jsonb, '{}'::jsonb),
+            #{request.isNotice}, NULLIF(#{request.noticeStartDt}, '')::timestamp, NULLIF(#{request.noticeEndDt}, '')::timestamp,
+            #{request.isPopup}, NULLIF(#{request.popupStartDt}, '')::timestamp, NULLIF(#{request.popupEndDt}, '')::timestamp, #{request.popupLinkUrl}, #{request.thumbnailFileId},
+            #{request.popupDismissOption},
+            #{actor}, CAST(#{ip} AS inet), NOW(), NOW(), FALSE
         )
     </insert>
 
     <!-- ============================================================
          UPDATE
          ============================================================ -->
-    <update id="update" parameterType="com.main.app.common.article.dto.ArticleRequest">
+    <update id="update">
         UPDATE com_post
         SET
-            title = #{title},
-            content_html = #{cont},
-            content_text = #{cont},
-            author_id = #{rqstId},
-            menu_key = #{menuKey},
-            template_code = #{templateCode},
-            is_secret = #{secret},
-            password_hash = COALESCE(#{passwordHash}, password_hash),
-            metadata = #{metadata}::jsonb,
-            is_notice = #{isNotice},
-            notice_start_dt = #{noticeStartDt},
-            notice_end_dt = #{noticeEndDt},
-            is_popup = #{isPopup},
-            popup_start_dt = #{popupStartDt},
-            popup_end_dt = #{popupEndDt},
-            popup_link_url = #{popupLinkUrl},
-            thumbnail_file_id = #{thumbnailFileId},
-            popup_dismiss_option = #{popupDismissOption},
-            updated_at = NOW()
-        WHERE post_id = #{articleId} AND is_deleted = FALSE
+            title = #{request.title},
+            content_html = #{request.cont},
+            content_text = #{request.cont},
+            menu_key = #{request.menuKey},
+            template_code = #{request.templateCode},
+            is_secret = COALESCE(#{request.secret}, FALSE),
+            password_hash = COALESCE(#{request.passwordHash}, password_hash),
+            metadata = COALESCE(#{request.metadata}::jsonb, '{}'::jsonb),
+            is_notice = #{request.isNotice},
+            notice_start_dt = NULLIF(#{request.noticeStartDt}, '')::timestamp,
+            notice_end_dt = NULLIF(#{request.noticeEndDt}, '')::timestamp,
+            is_popup = #{request.isPopup},
+            popup_start_dt = NULLIF(#{request.popupStartDt}, '')::timestamp,
+            popup_end_dt = NULLIF(#{request.popupEndDt}, '')::timestamp,
+            popup_link_url = #{request.popupLinkUrl},
+            thumbnail_file_id = #{request.thumbnailFileId},
+            popup_dismiss_option = #{request.popupDismissOption},
+            updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId}
+          AND post_id = #{request.articleId} AND is_deleted = FALSE
     </update>
 
     <!-- ============================================================
@@ -214,8 +216,9 @@
          ============================================================ -->
     <update id="updateReplyOrder" parameterType="map">
         UPDATE com_post
-        SET order_no = order_no + 1
-        WHERE group_id = #{groupId}
+        SET order_no = order_no + 1, updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId}
+          AND group_id = #{groupId}
           AND order_no >= #{orderNo}
           AND is_deleted = FALSE
     </update>
@@ -226,7 +229,8 @@
     <update id="updateGroupId">
         UPDATE com_post
         SET group_id = #{articleId}
-        WHERE post_id = #{articleId} AND is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId}
+          AND post_id = #{articleId} AND is_deleted = FALSE
     </update>
 
     <!-- ============================================================
@@ -234,8 +238,10 @@
          ============================================================ -->
     <update id="softDelete">
         UPDATE com_post
-        SET is_deleted = TRUE, deleted_at = NOW(), updated_at = NOW()
-        WHERE post_id = #{articleId}
+        SET is_deleted = TRUE, deleted_at = NOW(), deleted_by = #{actor},
+            updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId}
+          AND post_id = #{articleId} AND NOT is_deleted
     </update>
 
     <!-- ============================================================
@@ -244,15 +250,15 @@
     <select id="selectPrevId" resultType="java.lang.Long">
         SELECT post_id
         FROM com_post
-        WHERE is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND is_deleted = FALSE
           AND menu_key = #{menuKey}
           AND template_code = #{templateCode}
         <if test="sortField != null and sortField != ''">
             <![CDATA[
             AND (
-                ${sortField} < (SELECT ${sortField} FROM com_post WHERE post_id = #{articleId})
+                ${sortField} < (SELECT ${sortField} FROM com_post WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND post_id = #{articleId})
                 OR (
-                    ${sortField} = (SELECT ${sortField} FROM com_post WHERE post_id = #{articleId})
+                    ${sortField} = (SELECT ${sortField} FROM com_post WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND post_id = #{articleId})
                     AND post_id < #{articleId}
                 )
             )
@@ -265,15 +271,15 @@
     <select id="selectNextId" resultType="java.lang.Long">
         SELECT post_id
         FROM com_post
-        WHERE is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND is_deleted = FALSE
           AND menu_key = #{menuKey}
           AND template_code = #{templateCode}
         <if test="sortField != null and sortField != ''">
             <![CDATA[
             AND (
-                ${sortField} > (SELECT ${sortField} FROM com_post WHERE post_id = #{articleId})
+                ${sortField} > (SELECT ${sortField} FROM com_post WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND post_id = #{articleId})
                 OR (
-                    ${sortField} = (SELECT ${sortField} FROM com_post WHERE post_id = #{articleId})
+                    ${sortField} = (SELECT ${sortField} FROM com_post WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND post_id = #{articleId})
                     AND post_id > #{articleId}
                 )
             )
@@ -295,9 +301,9 @@
             is_notice, notice_start_dt, notice_end_dt,
             is_popup, popup_start_dt, popup_end_dt, popup_link_url, thumbnail_file_id,
             popup_dismiss_option,
-            created_at, updated_at
+            created_at::timestamp AS created_at, updated_at::timestamp AS updated_at
         FROM com_post
-        WHERE is_deleted = FALSE
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND is_deleted = FALSE
           AND menu_key = 'BANNER'
           AND template_code = #{templateCode}
           AND status = 'PUBLISHED'
@@ -318,8 +324,8 @@
          ============================================================ -->
     <update id="updateOrderNo">
         UPDATE com_post
-        SET order_no = #{orderNo}, updated_at = NOW()
-        WHERE post_id = #{articleId}
+        SET order_no = #{orderNo}, updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND post_id = #{articleId}
           AND is_deleted = FALSE
     </update>
 
@@ -328,8 +334,8 @@
          ============================================================ -->
     <update id="updateThumbnail">
         UPDATE com_post
-        SET thumbnail_file_id = #{fileId}, updated_at = NOW()
-        WHERE post_id = #{articleId}
+        SET thumbnail_file_id = #{fileId}, updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id=#{scope.tenantId} AND branch_id=#{scope.branchId} AND post_id = #{articleId}
           AND is_deleted = FALSE
     </update>
 

@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { useAuthStore } from '../auth/authStore';
+import { logAuthDiagnostic } from '../auth/authDiagnostics';
 
 declare module 'axios' {
   interface InternalAxiosRequestConfig {
@@ -48,7 +49,10 @@ async function ensureCsrfToken(): Promise<string | null> {
         withCredentials: true,
       })
       .then((response) => response.data?.data?.token ?? readCookie(CSRF_COOKIE_NAME))
-      .catch(() => readCookie(CSRF_COOKIE_NAME));
+      .catch(() => {
+        logAuthDiagnostic('csrf-fetch-failed', { path: '/auth/csrf', method: 'get' });
+        return readCookie(CSRF_COOKIE_NAME);
+      });
 
     pendingCsrfToken = request.finally(() => {
       pendingCsrfToken = null;
@@ -81,16 +85,42 @@ client.interceptors.request.use(
 
 client.interceptors.response.use(
   (response) => {
+    if (response.config.url === '/auth/login' || response.config.url === '/auth/check') {
+      logAuthDiagnostic('auth-response', {
+        path: response.config.url, method: response.config.method,
+        httpStatus: response.status, responseStatus: response.data?.statusCode,
+        success: response.data?.success === true,
+        authenticated: typeof response.data?.data?.authenticated === 'boolean'
+          ? response.data.data.authenticated : undefined,
+        requestRevision: response.config.authRevision,
+        currentRevision: useAuthStore.getState().authRevision,
+      });
+    }
     if (response.data?.statusCode === 401 && response.config.url !== '/auth/login'
       && response.config.authRevision !== undefined) {
-      useAuthStore.getState().clearAuth(response.config.authRevision);
+      logAuthDiagnostic('api-unauthorized', {
+        path: response.config.url, method: response.config.method,
+        httpStatus: response.status, responseStatus: 401,
+        requestRevision: response.config.authRevision,
+        currentRevision: useAuthStore.getState().authRevision,
+      });
+      useAuthStore.getState().clearAuth(response.config.authRevision, 'response-401');
     }
     return response;
   },
   (error: AxiosError) => {
+    if (error.config?.url === '/auth/login' || error.config?.url === '/auth/check'
+      || error.response?.status === 401 || error.response?.status === 403) {
+      logAuthDiagnostic('api-request-failed', {
+        path: error.config?.url, method: error.config?.method,
+        httpStatus: error.response?.status,
+        requestRevision: error.config?.authRevision,
+        currentRevision: useAuthStore.getState().authRevision,
+      });
+    }
     if (error.response?.status === 401 && error.config?.url !== '/auth/login'
       && error.config?.authRevision !== undefined) {
-      useAuthStore.getState().clearAuth(error.config.authRevision);
+      useAuthStore.getState().clearAuth(error.config.authRevision, 'http-401');
     }
     return Promise.reject(error);
   }

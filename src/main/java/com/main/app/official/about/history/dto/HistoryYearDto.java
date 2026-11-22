@@ -8,4 +8,5 @@ public class HistoryYearDto {
     private String yearLabel;
     private Integer yearNo;
     private Integer sortOrder;
+    private String useYn;
 }

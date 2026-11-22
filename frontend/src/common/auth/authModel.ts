@@ -7,6 +7,9 @@ export interface PermissionEntry {
   isOpen?: boolean;
 }
 
+export type ServiceName = "erp" | "community" | "mypage" | "system";
+export type ServiceAccess = Record<ServiceName, boolean>;
+
 export interface UserType {
   userId: string;
   username?: string;
@@ -15,6 +18,7 @@ export interface UserType {
   role?: string;
   roles?: string[];
   permissions?: Record<string, PermissionEntry>;
+  serviceAccess?: ServiceAccess;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -26,4 +30,5 @@ export interface AuthResponse {
   expiresIn?: number;
   roles?: string[];
   permissions?: Record<string, PermissionEntry>;
+  serviceAccess?: ServiceAccess;
 }

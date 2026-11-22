@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.auth.testlogin.TestLoginMapper">
+    <sql id="corpFilter">
+        FROM com_corp
+         WHERE is_active AND NOT is_deleted
+           AND STRPOS(LOWER(corp_name), LOWER(#{name})) > 0
+           AND STRPOS(LOWER(COALESCE(domain_name, '')), LOWER(#{domain})) > 0
+    </sql>
+    <select id="selectCorps" resultType="com.main.app.common.auth.testlogin.TestLoginMapper$Corp">
+        SELECT tenant_id::text AS tenant_id, branch_id::text AS branch_id, domain_name, corp_name
+        <include refid="corpFilter"/>
+         ORDER BY corp_name, tenant_id, branch_id
+         LIMIT 30 OFFSET #{offset}
+    </select>
+    <select id="countCorps" resultType="long">
+        SELECT COUNT(*) <include refid="corpFilter"/>
+    </select>
+    <sql id="userFilter">
+        FROM sys_user u
+          LEFT JOIN hrm_person p
+            ON p.tenant_id = u.tenant_id AND p.branch_id = u.branch_id
+           AND p.employee_no = u.employee_no AND NOT p.is_deleted
+          LEFT JOIN hrm_org_dept d
+            ON d.tenant_id = p.tenant_id AND d.branch_id = p.branch_id
+           AND d.dept_cd = p.dept_cd AND d.use_yn = 'Y' AND NOT d.is_deleted
+           AND d.reorg_key = (
+               SELECT r.reorg_key FROM hrm_org_reorg r
+                WHERE r.tenant_id = u.tenant_id AND r.branch_id = u.branch_id
+                  AND r.conf_yn = 'Y' AND r.use_yn = 'Y' AND NOT r.is_deleted
+                  AND r.reorg_dt &lt;= CURRENT_DATE
+                ORDER BY r.reorg_dt DESC, r.reg_dtm DESC, r.reorg_key LIMIT 1
+           )
+         WHERE u.tenant_id = #{scope.tenantId} AND u.branch_id = #{scope.branchId}
+           AND STRPOS(LOWER(u.user_name), LOWER(#{name})) > 0
+           AND STRPOS(LOWER(COALESCE(d.dept_nm, '')), LOWER(#{department})) > 0
+    </sql>
+    <select id="selectUsers" resultType="com.main.app.common.auth.testlogin.TestLoginMapper$User">
+        SELECT u.user_id, u.user_name, d.dept_nm AS department,
+               CASE WHEN u.is_deleted THEN 'deleted'
+                    WHEN u.use_yn != 'Y' THEN 'inactive'
+                    WHEN u.lock_expires_at > CURRENT_TIMESTAMP THEN 'locked'
+                    ELSE 'active' END AS account_state,
+               (NOT u.is_deleted AND u.use_yn = 'Y'
+                   AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)) AS selectable
+        <include refid="userFilter"/>
+         ORDER BY u.user_name, u.user_id
+         LIMIT 30 OFFSET #{offset}
+    </select>
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*) <include refid="userFilter"/>
+    </select>
+</mapper>

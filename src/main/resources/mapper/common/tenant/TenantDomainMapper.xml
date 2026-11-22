@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.tenant.TenantDomainMapper">
+    <resultMap id="tenantScope" type="com.main.app.common.tenant.TenantScope">
+        <constructor>
+            <arg name="tenantId" column="tenant_id" javaType="_long"/>
+            <arg name="branchId" column="branch_id" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="selectActiveScopeByDomain" resultMap="tenantScope">
+        SELECT tenant_id, branch_id
+          FROM com_corp
+         WHERE domain_name = #{domainName}
+           AND is_active AND NOT is_deleted
+    </select>
+
+    <select id="selectActiveScope" resultMap="tenantScope">
+        SELECT tenant_id, branch_id
+          FROM com_corp
+         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+           AND is_active AND NOT is_deleted
+    </select>
+</mapper>

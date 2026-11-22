@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.erp.humen.personnelmove.ScopedAssignmentMapper">
+    <sql id="assignmentSource">
+        SELECT a.*, a.employee_no_snapshot AS employee_no, d.dept_cd, p.name_ko,
+            CASE WHEN a.concurrent_key IS NULL THEN 'main' ELSE 'concurrent' END AS scope
+        FROM hrm_person_assignment a
+        JOIN hrm_person p ON p.tenant_id = a.tenant_id AND p.branch_id = a.branch_id AND p.person_key = a.person_key
+        JOIN hrm_org_dept d ON d.tenant_id = a.tenant_id AND d.branch_id = a.branch_id AND d.dept_key = a.department_key
+        WHERE a.tenant_id = #{scope.tenantId} AND a.branch_id = #{scope.branchId} AND NOT a.is_deleted
+    </sql>
+    <select id="getInfo" resultType="com.main.app.erp.humen.personnelmove.dto.ScopedAssignmentDto">
+        <include refid="assignmentSource"/> AND a.assignment_key = #{key}
+    </select>
+    <select id="selectTargetAssignments" resultType="com.main.app.erp.humen.personnelmove.dto.ScopedAssignmentDto">
+        <include refid="assignmentSource"/>
+        AND a.person_key = #{personKey} AND a.concurrent_key IS NOT DISTINCT FROM #{concurrentKey,jdbcType=CHAR}
+        ORDER BY a.assignment_date DESC, a.assignment_order DESC, a.assignment_key
+    </select>
+    <insert id="setCreate">
+        INSERT INTO hrm_person_assignment (
+            tenant_id, branch_id, assignment_key, person_key, employee_no_snapshot, concurrent_key,
+            assignment_date, assignment_order, assignment_type_code, department_key, grade_code,
+            position_code, employment_type_code, job_title_code, assignment_content, assignment_end_date,
+            dispatch_country_code, remark, historical_reason, created_by, created_ip
+        )
+        VALUES (
+            #{scope.tenantId}, #{scope.branchId}, #{row.assignmentKey}, #{row.personKey}, #{row.employeeNo}, #{row.concurrentKey},
+            #{row.assignmentDate}, #{row.assignmentOrder}, #{row.assignmentTypeCode}, #{row.departmentKey}, #{row.gradeCode},
+            #{row.positionCode}, #{row.employmentTypeCode}, #{row.jobTitleCode}, #{row.assignmentContent}, #{row.assignmentEndDate},
+            #{row.dispatchCountryCode}, #{row.remark}, #{row.historicalReason}, #{actor}, CAST(#{ip} AS inet)
+        )
+    </insert>
+    <update id="setUpdate">
+        UPDATE hrm_person_assignment SET employee_no_snapshot = #{row.employeeNo}, concurrent_key = #{row.concurrentKey},
+            assignment_date = #{row.assignmentDate}, assignment_order = #{row.assignmentOrder},
+            assignment_type_code = #{row.assignmentTypeCode}, department_key = #{row.departmentKey}, grade_code = #{row.gradeCode},
+            position_code = #{row.positionCode}, employment_type_code = #{row.employmentTypeCode}, job_title_code = #{row.jobTitleCode},
+            assignment_content = #{row.assignmentContent}, assignment_end_date = #{row.assignmentEndDate},
+            dispatch_country_code = #{row.dispatchCountryCode}, remark = #{row.remark}, historical_reason = #{row.historicalReason},
+            version = version + 1, updated_by = #{actor}, updated_at = now(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+            AND assignment_key = #{row.assignmentKey} AND person_key = #{row.personKey}
+            AND version = #{row.version} AND NOT is_deleted
+    </update>
+    <update id="delRemove">
+        UPDATE hrm_person_assignment SET is_deleted = true, is_active = false,
+            deleted_at = now(), deleted_by = #{actor}, version = version + 1, historical_reason = #{reason},
+            updated_by = #{actor}, updated_at = now(), updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+            AND assignment_key = #{key} AND version = #{version} AND NOT is_deleted
+    </update>
+    <sql id="dueAssignment">
+        SELECT a.*, d.dept_cd AS department_code
+        FROM hrm_person_assignment a
+        JOIN hrm_org_dept d ON d.tenant_id = a.tenant_id AND d.branch_id = a.branch_id AND d.dept_key = a.department_key
+        WHERE a.tenant_id = #{scope.tenantId} AND a.branch_id = #{scope.branchId}
+            AND a.person_key = #{personKey} AND NOT a.is_deleted AND a.assignment_date &lt;= #{today}
+    </sql>
+    <sql id="dueOrder">
+        ORDER BY a.assignment_date DESC, a.assignment_order DESC, a.assignment_key
+        LIMIT 1
+    </sql>
+    <sql id="appliedValues">
+        department_code = due.department_code, grade_code = due.grade_code, position_code = due.position_code,
+        employment_type_code = due.employment_type_code, job_title_code = due.job_title_code,
+        service_status_code = CASE WHEN due.assignment_type_code = '105-060' THEN '101-020' ELSE '101-010' END,
+        retire_date = CASE WHEN due.assignment_type_code = '105-060' THEN due.assignment_date ELSE NULL END,
+        applied_assignment_key = due.assignment_key, applied_assignment_version = due.version,
+        updated_by = #{actor}, updated_at = now(), updated_ip = CAST(#{ip} AS inet)
+    </sql>
+    <update id="applyConcurrent">
+        UPDATE hrm_person_concurrent p SET <include refid="appliedValues"/>
+        FROM (<include refid="dueAssignment"/> AND a.concurrent_key = #{concurrentKey} <include refid="dueOrder"/>) due
+        WHERE p.tenant_id = #{scope.tenantId} AND p.branch_id = #{scope.branchId}
+            AND p.person_key = #{personKey} AND p.concurrent_key = #{concurrentKey} AND NOT p.is_deleted
+            AND EXISTS (SELECT 1 FROM hrm_person e
+                WHERE e.tenant_id = p.tenant_id AND e.branch_id = p.branch_id AND e.person_key = p.person_key AND NOT e.is_deleted)
+            AND (p.applied_assignment_key IS DISTINCT FROM due.assignment_key
+                OR p.applied_assignment_version IS DISTINCT FROM due.version)
+    </update>
+</mapper>

@@ -49,7 +49,9 @@ async function setup(page: Page) {
     const url = new URL(request.url());
     const json = async (data: unknown, message?: string, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(response(data, message, status)) });
-    if (url.pathname === "/api/auth/check") return json({ authenticated: true });
+    if (url.pathname === "/api/auth/check") return json({ authenticated: true, erpAllowed: true,
+      communityAllowed: false, mypageAllowed: false, systemAllowed: false });
+    if (url.pathname === "/api/auth/csrf") return json({ token: "test-csrf-token" });
     if (url.pathname === "/api/auth/me") return json({ userId: "erp-ui-test", userName: "테스트" });
     if (url.pathname === "/api/common/excel/download") {
       state.exports.push(request.postDataJSON());

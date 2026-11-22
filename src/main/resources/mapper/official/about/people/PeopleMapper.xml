@@ -20,31 +20,27 @@
             COALESCE(hp.extra_attributes ->> 'role', cp.code_name, cg.code_name) AS dutyName,
             hp.hire_date AS hireDate
         FROM hrm_person hp
-        LEFT JOIN com_code cg
-               ON hp.grade_code = cg.code
+        LEFT JOIN com_code cg ON cg.tenant_id=hp.tenant_id AND cg.branch_id=hp.branch_id AND NOT cg.is_deleted AND hp.grade_code = cg.code
               AND cg.parent_code = '102'
               AND cg.use_yn = 'Y'
-        LEFT JOIN com_code cp
-               ON hp.position_code = cp.code
+        LEFT JOIN com_code cp ON cp.tenant_id=hp.tenant_id AND cp.branch_id=hp.branch_id AND NOT cp.is_deleted AND hp.position_code = cp.code
               AND cp.parent_code = '103'
               AND cp.use_yn = 'Y'
-        LEFT JOIN com_code ce
-               ON hp.employment_type_code = ce.code
+        LEFT JOIN com_code ce ON ce.tenant_id=hp.tenant_id AND ce.branch_id=hp.branch_id AND NOT ce.is_deleted AND hp.employment_type_code = ce.code
               AND ce.parent_code = '104'
               AND ce.use_yn = 'Y'
-        LEFT JOIN com_code cs
-               ON hp.service_status_code = cs.code
+        LEFT JOIN com_code cs ON cs.tenant_id=hp.tenant_id AND cs.branch_id=hp.branch_id AND NOT cs.is_deleted AND hp.service_status_code = cs.code
               AND cs.parent_code = '101'
               AND cs.use_yn = 'Y'
           LEFT JOIN hrm_org_dept hd
-               ON hp.dept_cd = hd.dept_cd
+               ON hd.tenant_id=hp.tenant_id AND hd.branch_id=hp.branch_id AND NOT hd.is_deleted AND hp.dept_cd = hd.dept_cd
               AND hd.use_yn = 'Y'
               AND hd.reorg_key = (
                   SELECT reorg_key FROM hrm_org_reorg
-                  WHERE reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
+                  WHERE tenant_id=#{tenant.tenantId} AND branch_id=#{tenant.branchId} AND NOT is_deleted AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
                   ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
               )
-          WHERE hp.grade_code IS NOT NULL
+          WHERE hp.tenant_id=#{tenant.tenantId} AND hp.branch_id=#{tenant.branchId} AND NOT hp.is_deleted AND hp.grade_code IS NOT NULL
           AND hp.service_status_code = '101-010'
         ORDER BY
             COALESCE(cg.sort_order, 9999),
@@ -61,39 +57,37 @@
             he.admission_date AS admissionDate,
             he.graduation_date AS graduationDate,
             he.is_final_education AS finalEducation
-        FROM hrm_education he
-        LEFT JOIN com_code cst
-               ON he.school_type_code = cst.code
+        FROM hrm_person_education he
+        JOIN hrm_person owner ON owner.person_key=he.person_key AND owner.tenant_id=he.tenant_id AND owner.branch_id=he.branch_id AND NOT owner.is_deleted
+        LEFT JOIN com_code cst ON cst.tenant_id=he.tenant_id AND cst.branch_id=he.branch_id AND NOT cst.is_deleted AND he.school_type_code = cst.code
               AND cst.parent_code = '110'
               AND cst.use_yn = 'Y'
-        LEFT JOIN com_code cgs
-               ON he.graduation_status_code = cgs.code
+        LEFT JOIN com_code cgs ON cgs.tenant_id=he.tenant_id AND cgs.branch_id=he.branch_id AND NOT cgs.is_deleted AND he.graduation_status_code = cgs.code
               AND cgs.parent_code = '120'
               AND cgs.use_yn = 'Y'
-        LEFT JOIN com_code cd
-               ON he.degree_code = cd.code
+        LEFT JOIN com_code cd ON cd.tenant_id=he.tenant_id AND cd.branch_id=he.branch_id AND NOT cd.is_deleted AND he.degree_code = cd.code
               AND cd.parent_code = '130'
               AND cd.use_yn = 'Y'
-        WHERE he.employee_no = #{employeeNo}
-          AND he.del_yn = 'N'
+        WHERE he.tenant_id=#{tenant.tenantId} AND he.branch_id=#{tenant.branchId} AND owner.employee_no = #{employeeNo}
+          AND NOT he.is_deleted
         ORDER BY he.admission_date NULLS LAST, he.graduation_date NULLS LAST
     </select>
 
     <select id="selectPeopleCareers" resultType="com.main.app.official.about.people.dto.PeopleCareerRowDto">
         SELECT
-            hc.company_name AS companyName,
+            hc.organization_name AS companyName,
             hc.hire_date AS hireDate,
             hc.retire_date AS retireDate,
             COALESCE(ce.code_name, hc.employment_type_code) AS employmentTypeName,
             hc.job_title AS jobTitle,
             hc.job_responsibility AS jobResponsibility
-        FROM hrm_career hc
-        LEFT JOIN com_code ce
-               ON hc.employment_type_code = ce.code
+        FROM hrm_person_career hc
+        JOIN hrm_person owner ON owner.person_key=hc.person_key AND owner.tenant_id=hc.tenant_id AND owner.branch_id=hc.branch_id AND NOT owner.is_deleted
+        LEFT JOIN com_code ce ON ce.tenant_id=hc.tenant_id AND ce.branch_id=hc.branch_id AND NOT ce.is_deleted AND hc.employment_type_code = ce.code
               AND ce.parent_code = '104'
               AND ce.use_yn = 'Y'
-        WHERE hc.employee_no = #{employeeNo}
-          AND hc.del_yn = 'N'
+        WHERE hc.tenant_id=#{tenant.tenantId} AND hc.branch_id=#{tenant.branchId} AND owner.employee_no = #{employeeNo}
+          AND NOT hc.is_deleted
         ORDER BY hc.hire_date DESC, hc.career_key
     </select>
 

@@ -3,6 +3,7 @@ package com.main.app.common.chatbot.provider;
 import com.main.app.common.chatbot.ChatbotDataProvider;
 import com.main.app.common.chatbot.PersonnelMapper;
 import com.main.app.common.chatbot.dto.PersonnelCountDto;
+import com.main.app.common.tenant.TenantDomainService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,7 @@ import java.util.Map;
 public class PersonnelProvider implements ChatbotDataProvider {
 
     private final PersonnelMapper personnelMapper;
+    private final TenantDomainService tenantDomains;
 
     @Override
     public String intentCode() {
@@ -24,7 +26,7 @@ public class PersonnelProvider implements ChatbotDataProvider {
     @Override
     public Map<String, String> resolve(String message) {
         Map<String, String> slots = new LinkedHashMap<>();
-        List<PersonnelCountDto> rows = personnelMapper.selectRoleCounts();
+        List<PersonnelCountDto> rows = personnelMapper.selectRoleCounts(tenantDomains.requireCurrentScope());
         if (rows == null || rows.isEmpty()) {
             slots.put("personnel_items", "아직 등록된 인사 정보가 없습니다.");
             return slots;

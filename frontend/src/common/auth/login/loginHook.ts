@@ -2,6 +2,7 @@ import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../authHook";
+import { useAuthStore } from "../authStore";
 import { loginApi } from "./loginApi";
 import type { LoginFeedbackType, LoginLocationState } from "./loginModel";
 
@@ -10,15 +11,18 @@ export function useLogin() {
   const location = useLocation();
   const { login } = useAuth();
   const locationState = location.state as LoginLocationState;
+  const authInvalidated = useAuthStore((state) => state.authInvalidated);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState(
-    locationState?.registeredMessage ?? "",
+    authInvalidated
+      ? "로그인 상태가 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요."
+      : locationState?.registeredMessage ?? "",
   );
   const [feedbackType, setFeedbackType] = useState<LoginFeedbackType>(
-    locationState?.registeredMessage ? "success" : "error",
+    !authInvalidated && locationState?.registeredMessage ? "success" : "error",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -53,6 +57,7 @@ export function useLogin() {
           username: result.username,
           roles: result.roles ?? [],
           permissions: result.permissions ?? {},
+          serviceAccess: result.serviceAccess,
         },
         result.token ?? null,
       );

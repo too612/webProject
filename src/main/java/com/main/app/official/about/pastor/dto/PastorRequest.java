@@ -6,7 +6,6 @@ import java.util.List;
 
 @Data
 public class PastorRequest {
-    private Long corpId;
     private String corpName;
     private String businessRegistrationNumber;
     private String chiefName;

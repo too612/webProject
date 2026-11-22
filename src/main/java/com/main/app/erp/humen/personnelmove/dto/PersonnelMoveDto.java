@@ -20,6 +20,7 @@ public final class PersonnelMoveDto {
         private Integer assignmentOrder;
         private String assignmentTypeCode;
         private String deptCd;
+        private String departmentKey;
         private String gradeCode;
         private String positionCode;
         private String employmentTypeCode;
@@ -86,4 +87,5 @@ public final class PersonnelMoveDto {
     public record Options(List<CodeOption> assignmentTypes, List<CodeOption> grades,
             List<CodeOption> positions, List<CodeOption> employmentTypes, List<CodeOption> jobTitles) {}
     public record Audit(String userId, String ip) {}
+    public record SyncTarget(long tenantId, long branchId, String personKey) {}
 }

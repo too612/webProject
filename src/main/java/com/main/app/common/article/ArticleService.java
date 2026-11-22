@@ -7,6 +7,10 @@ import com.main.app.common.article.strategy.BoardTemplateStrategy;
 import com.main.app.common.attachment.AttachmentService;
 import com.main.app.common.attachment.dto.AttachmentDto;
 import com.main.app.common.comment.CommentService;
+import com.main.app.common.auth.UserService;
+import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -20,30 +24,37 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class ArticleService {
 
+    private static final Set<String> SORT_FIELDS = Set.of(
+            "post_id", "title", "created_at", "updated_at", "order_no", "view_count", "sermon_date");
     private final ArticleMapper articleMapper;
     private final PasswordEncoder passwordEncoder;
     private final AttachmentService attachmentService;
     private final CommentService commentService;
     private final Map<String, BoardTemplateStrategy> strategyMap;
+    private final TenantDomainService tenantDomains;
+    private final UserService userService;
+    private final HttpServletRequest httpRequest;
 
     @Transactional(readOnly = true)
     public Page<ArticleDto> getList(String menuKey, String templateCode, int page, int size,
                                     String searchType, String keyword, String metadataKey, String metadataValue,
                                     String sortField, String sortOrder) {
         Map<String, Object> params = new HashMap<>();
+        params.put("scope", tenantDomains.requireCurrentScope());
         params.put("menuKey", menuKey);
         params.put("templateCode", templateCode);
         params.put("searchType", searchType);
         params.put("keyword", keyword);
         params.put("metadataKey", metadataKey);
         params.put("metadataValue", metadataValue);
-        params.put("sortField", sortField);
-        params.put("sortOrder", sortOrder);
+        params.put("sortField", checkedSortField(sortField));
+        params.put("sortOrder", checkedSortOrder(sortOrder));
         params.put("offset", page * size);
         params.put("size", size);
 
@@ -54,7 +65,8 @@ public class ArticleService {
 
     @Transactional
     public ArticleDto getDetail(Long articleId, String password, boolean increaseView) {
-        ArticleDto article = articleMapper.selectById(articleId);
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        ArticleDto article = articleMapper.selectById(scope, articleId);
         if (article == null) {
             throw new RuntimeException("게시글이 존재하지 않습니다.");
         }
@@ -69,7 +81,7 @@ public class ArticleService {
         }
 
         if (increaseView) {
-            articleMapper.updateViewCount(articleId);
+            articleMapper.updateViewCount(scope, articleId);
         }
 
         article.setFileList(attachmentService.getFileList("post", String.valueOf(articleId)));
@@ -85,22 +97,25 @@ public class ArticleService {
 
     @Transactional(readOnly = true)
     public PrevNextDto getPrevNext(Long articleId, String menuKey, String templateCode, String sortField, String sortOrder) {
-        ArticleDto current = articleMapper.selectById(articleId);
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        sortField = checkedSortField(StringUtils.hasText(sortField) ? sortField : "created_at");
+        sortOrder = checkedSortOrder(sortOrder);
+        ArticleDto current = articleMapper.selectById(scope, articleId);
         if (current == null) {
             return new PrevNextDto(null, null, null, null);
         }
 
-        Long prevId = articleMapper.selectPrevId(articleId, menuKey, templateCode, sortField, sortOrder);
+        Long prevId = articleMapper.selectPrevId(scope, articleId, menuKey, templateCode, sortField, sortOrder);
         String prevTitle = null;
         if (prevId != null) {
-            ArticleDto prev = articleMapper.selectById(prevId);
+            ArticleDto prev = articleMapper.selectById(scope, prevId);
             if (prev != null) prevTitle = prev.getTitle();
         }
 
-        Long nextId = articleMapper.selectNextId(articleId, menuKey, templateCode, sortField, sortOrder);
+        Long nextId = articleMapper.selectNextId(scope, articleId, menuKey, templateCode, sortField, sortOrder);
         String nextTitle = null;
         if (nextId != null) {
-            ArticleDto next = articleMapper.selectById(nextId);
+            ArticleDto next = articleMapper.selectById(scope, nextId);
             if (next != null) nextTitle = next.getTitle();
         }
 
@@ -110,6 +125,7 @@ public class ArticleService {
     @Transactional(readOnly = true)
     public List<ArticleDto> getBanners(String type, Integer limit) {
         Map<String, Object> params = new HashMap<>();
+        params.put("scope", tenantDomains.requireCurrentScope());
         params.put("menuKey", "BANNER");
         params.put("templateCode", type);
         params.put("now", LocalDateTime.now());
@@ -126,13 +142,18 @@ public class ArticleService {
         if (slideIds == null || slideIds.isEmpty()) {
             return;
         }
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        String actor = userService.requireCurrentUser(httpRequest).userId();
         for (int i = 0; i < slideIds.size(); i++) {
-            articleMapper.updateOrderNo(slideIds.get(i), i);
+            articleMapper.updateOrderNo(scope, slideIds.get(i), i, actor, httpRequest.getRemoteAddr());
         }
     }
 
     @Transactional
     public ArticleDto save(ArticleRequest request) {
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        String actor = userService.requireCurrentUser(httpRequest).userId();
+        String ip = httpRequest.getRemoteAddr();
         BoardTemplateStrategy strategy = strategyMap.get(request.getTemplateCode());
         if (strategy != null) {
             strategy.validate(request);
@@ -143,7 +164,7 @@ public class ArticleService {
         }
 
         if (request.getParentId() != null && request.getParentId() > 0) {
-            ArticleDto parent = articleMapper.selectById(request.getParentId());
+            ArticleDto parent = articleMapper.selectById(scope, request.getParentId());
             if (parent == null) {
                 throw new RuntimeException("부모 글이 존재하지 않습니다.");
             }
@@ -152,6 +173,9 @@ public class ArticleService {
             int newOrderNo = (parent.getOrderNo() != null ? parent.getOrderNo() : 0) + 1;
 
             Map<String, Object> replyParams = new HashMap<>();
+            replyParams.put("scope", scope);
+            replyParams.put("actor", actor);
+            replyParams.put("ip", ip);
             replyParams.put("groupId", groupId);
             replyParams.put("orderNo", newOrderNo);
             articleMapper.updateReplyOrder(replyParams);
@@ -164,32 +188,35 @@ public class ArticleService {
             request.setOrderNo(0);
         }
 
-        articleMapper.insert(request);
+        articleMapper.insert(scope, request, actor, ip);
 
         if (request.getParentId() == null || request.getParentId() == 0) {
-            articleMapper.updateGroupId(request.getArticleId());
+            articleMapper.updateGroupId(scope, request.getArticleId());
         }
 
         if (request.getFiles() != null && !request.getFiles().isEmpty()) {
             List<AttachmentDto> uploadedFiles = attachmentService.uploadFiles(
                     "post", String.valueOf(request.getArticleId()),
-                    request.getFiles(), null, "0:0:0:0", "attachment");
+                    request.getFiles(), null, ip, "attachment");
 
             // ★ SINGLE_IMAGE/POPUP/SLIDE 템플릿이고 파일이 1개 이상이면 썸네일로 설정
             if (("SINGLE_IMAGE".equals(request.getTemplateCode()) ||
                  "POPUP".equals(request.getTemplateCode()) ||
                  "SLIDE".equals(request.getTemplateCode())) &&
                 uploadedFiles != null && !uploadedFiles.isEmpty()) {
-                articleMapper.updateThumbnail(request.getArticleId(), uploadedFiles.get(0).getFileId());
+                articleMapper.updateThumbnail(scope, request.getArticleId(), uploadedFiles.get(0).getFileId(), actor, ip);
             }
         }
 
-        return articleMapper.selectById(request.getArticleId());
+        return articleMapper.selectById(scope, request.getArticleId());
     }
 
     @Transactional
     public ArticleDto update(ArticleRequest request) {
-        ArticleDto existing = articleMapper.selectById(request.getArticleId());
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        String actor = userService.requireCurrentUser(httpRequest).userId();
+        String ip = httpRequest.getRemoteAddr();
+        ArticleDto existing = articleMapper.selectById(scope, request.getArticleId());
         if (existing == null) {
             throw new RuntimeException("존재하지 않는 게시글입니다.");
         }
@@ -203,37 +230,62 @@ public class ArticleService {
             strategy.validate(request);
         }
 
-        articleMapper.update(request);
+        articleMapper.update(scope, request, actor, ip);
 
         if (request.getFiles() != null && !request.getFiles().isEmpty()) {
             List<AttachmentDto> uploadedFiles = attachmentService.uploadFiles(
                     "post", String.valueOf(request.getArticleId()),
-                    request.getFiles(), null, "0:0:0:0", "attachment");
+                    request.getFiles(), null, ip, "attachment");
 
             if (("SINGLE_IMAGE".equals(request.getTemplateCode()) ||
                  "POPUP".equals(request.getTemplateCode()) ||
                  "SLIDE".equals(request.getTemplateCode())) &&
                 uploadedFiles != null && !uploadedFiles.isEmpty()) {
-                articleMapper.updateThumbnail(request.getArticleId(), uploadedFiles.get(0).getFileId());
+                articleMapper.updateThumbnail(scope, request.getArticleId(), uploadedFiles.get(0).getFileId(), actor, ip);
             }
         }
 
-        return articleMapper.selectById(request.getArticleId());
+        return articleMapper.selectById(scope, request.getArticleId());
     }
 
     @Transactional
     public void delete(Long articleId) {
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        String actor = userService.requireCurrentUser(httpRequest).userId();
+        if (articleMapper.selectById(scope, articleId) == null) {
+            throw new IllegalArgumentException("존재하지 않는 게시글입니다.");
+        }
         commentService.softDeleteCommentsByRef("post", String.valueOf(articleId));
         attachmentService.softDeleteFilesByRef("post", String.valueOf(articleId));
-        articleMapper.softDelete(articleId);
+        articleMapper.softDelete(scope, articleId, actor, httpRequest.getRemoteAddr());
     }
 
     @Transactional(readOnly = true)
     public boolean verifyPassword(Long articleId, String rawPassword) {
-        ArticleDto article = articleMapper.selectById(articleId);
+        ArticleDto article = articleMapper.selectById(tenantDomains.requireCurrentScope(), articleId);
         if (article == null || !StringUtils.hasText(article.getPasswordHash())) {
             return false;
         }
         return passwordEncoder.matches(rawPassword, article.getPasswordHash());
+    }
+
+    private static String checkedSortField(String value) {
+        if (!StringUtils.hasText(value)) {
+            return null;
+        }
+        if (!SORT_FIELDS.contains(value)) {
+            throw new IllegalArgumentException("지원하지 않는 정렬 항목입니다.");
+        }
+        return value;
+    }
+
+    private static String checkedSortOrder(String value) {
+        if (!StringUtils.hasText(value)) {
+            return "ASC";
+        }
+        if (!"ASC".equalsIgnoreCase(value) && !"DESC".equalsIgnoreCase(value)) {
+            throw new IllegalArgumentException("지원하지 않는 정렬 순서입니다.");
+        }
+        return value.toUpperCase(java.util.Locale.ROOT);
     }
 }

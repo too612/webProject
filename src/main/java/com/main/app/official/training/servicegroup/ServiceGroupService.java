@@ -2,6 +2,7 @@ package com.main.app.official.training.servicegroup;
 
 import com.main.app.official.training.servicegroup.dto.ServiceGroupDto;
 import com.main.app.official.training.servicegroup.dto.ServiceGroupRequest;
+import com.main.app.common.tenant.TenantDomainService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,10 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ServiceGroupService {
 
     private final ServiceGroupMapper serviceGroupMapper;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public ServiceGroupDto getServiceGroup() {
-        return serviceGroupMapper.selectServiceGroup();
+        return serviceGroupMapper.selectServiceGroup(tenantDomains.requireCurrentScope());
     }
 
     @Transactional

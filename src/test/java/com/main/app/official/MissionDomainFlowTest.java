@@ -1,5 +1,7 @@
 package com.main.app.official;
 
+import com.main.app.common.tenant.TenantScope;
+import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.official.news.mission.MissionController;
 import com.main.app.official.news.mission.MissionMapper;
 import com.main.app.official.news.mission.MissionService;
@@ -22,6 +24,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class MissionDomainFlowTest {
+    private static final TenantScope TENANT = new TenantScope(101, 1);
+    private static TenantDomainService domains() {
+        var domains = org.mockito.Mockito.mock(TenantDomainService.class);
+        org.mockito.Mockito.when(domains.requireCurrentScope()).thenReturn(TENANT);
+        return domains;
+    }
+
 
     @Test
     void outreachRequestUsesItsOwnMapperAndReturnsMapFields() throws Exception {
@@ -32,10 +41,10 @@ class MissionDomainFlowTest {
         item.setCity("Seoul");
         item.setLatitude(37.5665);
         item.setLongitude(126.9780);
-        when(mapper.getInfo()).thenReturn(List.of(item));
+        when(mapper.getInfo(TENANT)).thenReturn(List.of(item));
 
         var mvc = MockMvcBuilders.standaloneSetup(
-                new OutreachController(new OutreachService(mapper))).build();
+                new OutreachController(new OutreachService(mapper, domains()))).build();
 
         mvc.perform(get("/api/official/training/outreach/getInfo"))
                 .andExpect(status().isOk())
@@ -44,7 +53,7 @@ class MissionDomainFlowTest {
                 .andExpect(jsonPath("$.data[0].city").value("Seoul"))
                 .andExpect(jsonPath("$.data[0].latitude").value(37.5665))
                 .andExpect(jsonPath("$.data[0].longitude").value(126.9780));
-        verify(mapper).getInfo();
+        verify(mapper).getInfo(TENANT);
         verifyNoMoreInteractions(mapper);
     }
 
@@ -56,10 +65,10 @@ class MissionDomainFlowTest {
         item.setCountryCode("PH");
         item.setGroupKey("PH");
         item.setAssignmentContent("Local church cooperation");
-        when(mapper.getInfo()).thenReturn(List.of(item));
+        when(mapper.getInfo(TENANT)).thenReturn(List.of(item));
 
         var mvc = MockMvcBuilders.standaloneSetup(
-                new MissionController(new MissionService(mapper))).build();
+                new MissionController(new MissionService(mapper, domains()))).build();
 
         mvc.perform(get("/api/official/news/mission/getInfo"))
                 .andExpect(status().isOk())
@@ -67,7 +76,7 @@ class MissionDomainFlowTest {
                 .andExpect(jsonPath("$.data[0].employeeNo").value("TEST-MANILA-01"))
                 .andExpect(jsonPath("$.data[0].groupKey").value("PH"))
                 .andExpect(jsonPath("$.data[0].assignmentContent").value("Local church cooperation"));
-        verify(mapper).getInfo();
+        verify(mapper).getInfo(TENANT);
         verifyNoMoreInteractions(mapper);
     }
 
@@ -75,11 +84,11 @@ class MissionDomainFlowTest {
     void emptyListsRemainSuccessfulAndLegacyEndpointIsNotRegistered() throws Exception {
         OutreachMapper outreachMapper = mock(OutreachMapper.class);
         MissionMapper missionMapper = mock(MissionMapper.class);
-        when(outreachMapper.getInfo()).thenReturn(List.of());
-        when(missionMapper.getInfo()).thenReturn(List.of());
+        when(outreachMapper.getInfo(TENANT)).thenReturn(List.of());
+        when(missionMapper.getInfo(TENANT)).thenReturn(List.of());
         var mvc = MockMvcBuilders.standaloneSetup(
-                new OutreachController(new OutreachService(outreachMapper)),
-                new MissionController(new MissionService(missionMapper))).build();
+                new OutreachController(new OutreachService(outreachMapper, domains())),
+                new MissionController(new MissionService(missionMapper, domains()))).build();
 
         for (String endpoint : List.of(
                 "/api/official/training/outreach/getInfo", "/api/official/news/mission/getInfo")) {
@@ -95,11 +104,11 @@ class MissionDomainFlowTest {
     void mapperFailuresAreNotConvertedToEmptySuccess() {
         OutreachMapper outreachMapper = mock(OutreachMapper.class);
         MissionMapper missionMapper = mock(MissionMapper.class);
-        when(outreachMapper.getInfo()).thenThrow(new IllegalStateException("Query failed"));
-        when(missionMapper.getInfo()).thenThrow(new IllegalStateException("Query failed"));
+        when(outreachMapper.getInfo(TENANT)).thenThrow(new IllegalStateException("Query failed"));
+        when(missionMapper.getInfo(TENANT)).thenThrow(new IllegalStateException("Query failed"));
 
-        assertThrows(IllegalStateException.class, () -> new OutreachService(outreachMapper).getInfo());
-        assertThrows(IllegalStateException.class, () -> new MissionService(missionMapper).getInfo());
+        assertThrows(IllegalStateException.class, () -> new OutreachService(outreachMapper, domains()).getInfo());
+        assertThrows(IllegalStateException.class, () -> new MissionService(missionMapper, domains()).getInfo());
     }
 
     @Test
@@ -128,20 +137,20 @@ class MissionDomainFlowTest {
         var statement = configuration.getMappedStatement(mapper.getName() + ".getInfo");
         assertEquals(dto, statement.getResultMaps().getFirst().getType());
         assertTrue(configuration.hasMapper(mapper));
-        assertEquals(0, mapper.getMethod("getInfo").getDeclaredAnnotations().length);
+        assertEquals(0, mapper.getMethod("getInfo", TenantScope.class).getDeclaredAnnotations().length);
         String sql = statement.getBoundSql(null).getSql();
         for (String fragment : List.of(
-                "FROM hrm_assignment a",
+                "FROM hrm_person_assignment a",
                 "JOIN hrm_person p ON p.person_key = a.person_key",
-                "JOIN sys_country_code c ON c.country_code = a.dispatch_country_code",
+                "JOIN sys_country c ON c.country_code = a.dispatch_country_code",
                 "PARTITION BY a.person_key",
-                "a.assignment_date DESC, a.assignment_order DESC, a.reg_dtm DESC, a.assignment_key DESC",
-                "a.concurrent_assignment_yn = 'N'",
-                "a.del_yn = 'N'", "a.assignment_type_code = '105-030'",
+                "a.assignment_date DESC, a.assignment_order DESC, a.created_at DESC, a.assignment_key DESC",
+                "a.concurrent_key IS NULL",
+                "NOT a.is_deleted", "a.assignment_type_code = '105-030'",
                 "a.grade_code = '102-060'", "a.assignment_date <= CURRENT_DATE",
                 "a.assignment_end_date >= CURRENT_DATE", "a.dispatch_rank = 1",
                 "p.service_status_code = '101-010'", "p.retire_date > CURRENT_DATE",
-                "c.use_yn = 'Y'", "NULL::TEXT AS city", "NULL::TEXT AS region",
+                "c.is_active", "NULL::TEXT AS city", "NULL::TEXT AS region",
                 "c.map_latitude AS latitude", "c.map_longitude AS longitude",
                 "a.assignment_date AS dispatched_date", "a.assignment_date AS dispatch_date",
                 "a.dispatch_country_code AS group_key",

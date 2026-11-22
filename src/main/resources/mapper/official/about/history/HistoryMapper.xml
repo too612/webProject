@@ -17,6 +17,7 @@
     <!-- 연혁 이벤트 전체 조회 (연도 최신순 → 이벤트 정렬순) -->
     <select id="selectHistoryEvents" resultType="com.main.app.official.about.history.dto.HistoryEventDto">
         SELECT
+            e.event_id AS eventId,
             e.history_id AS historyId,
             e.event_date AS eventDate,
             e.description,

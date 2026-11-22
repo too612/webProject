@@ -4,13 +4,6 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.main.app.mypage.index.MypageIndexMapper">
 
-    <sql id="ownActivities">
-        WITH activities AS (
-            SELECT title, board_type, ins_dt
-              FROM board
-             WHERE rqst_id = #{userId}
-        )
-    </sql>
 
     <sql id="demoActivities">
         WITH activities AS (
@@ -77,18 +70,6 @@
                TO_CHAR(DATE_TRUNC('month', CURRENT_TIMESTAMP) + INTERVAL '1 month', 'YYYY-MM-DD') AS "periodEnd"
     </select>
 
-    <select id="selectStats" resultType="com.main.app.mypage.index.dto.MypageIndexDto$Stats">
-        <include refid="ownActivities"/><include refid="stats"/>
-    </select>
-    <select id="selectMonthlyActivities" resultType="com.main.app.mypage.index.dto.MypageIndexDto$MonthlyActivity">
-        <include refid="ownActivities"/><include refid="monthlyActivities"/>
-    </select>
-    <select id="selectCategories" resultType="com.main.app.mypage.index.dto.MypageIndexDto$Category">
-        <include refid="ownActivities"/><include refid="categories"/>
-    </select>
-    <select id="selectRecentActivities" resultType="com.main.app.mypage.index.dto.MypageIndexDto$ActivityItem">
-        <include refid="ownActivities"/><include refid="recentActivities"/>
-    </select>
 
     <select id="selectDemoStats" resultType="com.main.app.mypage.index.dto.MypageIndexDto$Stats">
         <include refid="demoActivities"/><include refid="stats"/>

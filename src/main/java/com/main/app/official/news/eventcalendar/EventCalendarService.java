@@ -1,6 +1,6 @@
 package com.main.app.official.news.eventcalendar;
 
-import com.main.app.common.util.ClientIpUtil;
+import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.official.news.eventcalendar.dto.EventCalendarDto;
 import com.main.app.official.news.eventcalendar.dto.EventCalendarRequest;
 import com.main.app.official.news.eventcalendar.dto.EventCategoryDto;
@@ -8,10 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @Service
@@ -19,43 +15,43 @@ import java.util.List;
 public class EventCalendarService {
 
     private final EventCalendarMapper eventCalendarMapper;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public List<EventCalendarDto> getList() {
-        return eventCalendarMapper.selectEventList();
+        return eventCalendarMapper.selectEventList(tenantDomains.requireCurrentScope());
     }
 
     @Transactional(readOnly = true)
     public List<EventCategoryDto> getCategoryList() {
-        return eventCalendarMapper.selectCategoryList();
+        return eventCalendarMapper.selectCategoryList(tenantDomains.requireCurrentScope());
     }
 
     @Transactional
-    public void setCreate(EventCalendarRequest request) {
+    public void setCreate(EventCalendarRequest request, String actor, String ip) {
+        validateActor(actor);
         validate(request);
         normalize(request);
-        request.setUpdatedBy("system");
-        request.setUpdatedIp(getClientIp());
-        if (eventCalendarMapper.insertEvent(request) != 1) {
+        if (eventCalendarMapper.insertEvent(tenantDomains.requireCurrentScope(), request, actor, ip) != 1) {
             throw new IllegalArgumentException("행사 일정 등록에 실패했습니다.");
         }
     }
 
     @Transactional
-    public void setUpdate(String eventKey, EventCalendarRequest request) {
+    public void setUpdate(String eventKey, EventCalendarRequest request, String actor, String ip) {
+        validateActor(actor);
         validate(request);
         normalize(request);
         request.setEventKey(eventKey);
-        request.setUpdatedBy("system");
-        request.setUpdatedIp(getClientIp());
-        if (eventCalendarMapper.updateEvent(request) != 1) {
+        if (eventCalendarMapper.updateEvent(tenantDomains.requireCurrentScope(), request, actor, ip) != 1) {
             throw new IllegalArgumentException("행사 일정 수정에 실패했습니다.");
         }
     }
 
     @Transactional
-    public void delRemove(String eventKey) {
-        if (eventCalendarMapper.softDeleteEvent(eventKey) != 1) {
+    public void delRemove(String eventKey, String actor, String ip) {
+        validateActor(actor);
+        if (eventCalendarMapper.softDeleteEvent(tenantDomains.requireCurrentScope(), eventKey, actor, ip) != 1) {
             throw new IllegalArgumentException("행사 일정 삭제에 실패했습니다.");
         }
     }
@@ -84,17 +80,9 @@ public class EventCalendarService {
         }
     }
 
-    private String getClientIp() {
-        try {
-            ServletRequestAttributes attributes =
-                    (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attributes != null) {
-                HttpServletRequest request = attributes.getRequest();
-                return ClientIpUtil.resolveClientIp(request);
-            }
-        } catch (Exception ignored) {
-            // fall through to default
+    private void validateActor(String actor) {
+        if (actor == null || actor.isBlank() || actor.length() > 50) {
+            throw new IllegalArgumentException("행사 일정 변경 작업자를 확인할 수 없습니다.");
         }
-        return "127.0.0.1";
     }
 }

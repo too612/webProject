@@ -35,6 +35,7 @@ Set-Location frontend; npm run dev
 - 표준 CRUD 메서드명은 조회 `getInfo`, 생성 `setCreate`, 수정 `setUpdate`, 삭제 `delRemove`다. 삭제는 물리 삭제 대신 `is_deleted = TRUE`, `is_active = FALSE` 소프트 삭제를 사용한다. 레거시 코드는 참조가 없고 빌드가 통과하더라도 물리 삭제하지 않는다.
 - 프론트 API는 공통 client와 `ApiResponse` 계약(`success`, `data`, `message`, `statusCode`, 선택적 `timestamp`)을 사용한다. 응답을 바꾸기 전 [ApiResponse.java](../src/main/java/com/main/app/common/dto/ApiResponse.java)와 [api.types.ts](../frontend/src/common/api/api.types.ts)를 함께 확인한다.
 - 메뉴와 권한의 기준은 DB다. 메뉴 경로, 프론트 route, API URL을 일치시키고 SQL/seed를 수정하기 전 테이블 스키마, NOT NULL/FK 제약, 날짜 타입, seed 순서를 확인한다.
+- FK는 직접적인 업무 행 간 관계에만 둔다. `com_code`·국가 등 기준정보 값과 자기참조 계층 FK는 데이터 이관 운영 기준에 따라 만들거나 복구하지 않고, 필요한 값·범위 검증은 애플리케이션과 이관 검증에서 수행한다. 관련 기준은 [tenant-data-policy.md](../docs/md/core/tenant-data-policy.md)를 따른다.
 - 같은 경로를 여러 메뉴가 공유할 수 있다. `sys_menu.param`과 URL 쿼리 파라미터를 부분 일치시켜 메뉴를 판별하고, 경로 길이 → param 일치도 → 하위 메뉴 깊이 순으로 우선한다. 네비게이션/사이드바/브레드크럼의 링크는 `buildMenuLink`를 사용해 메뉴 param과 쿼리를 보존한다.
 - 공식 페이지의 제목/설명은 `ListPageShell`, `DetailPageShell`, `FormPageShell`이 담당한다. `currentMenu`의 DB 값을 우선하고 화면에서 `PageTitle`, `title`, `description`을 추가하지 않는다. 필요한 경우 route에서 `titleSuffix`와 `actions`만 전달한다.
 - 편집 가능한 workspace 폼은 `useWorkspaceDirty`에 변경 여부를 연결하고, 탭 상태와 저장 경계는 workspace 문서를 따른다.

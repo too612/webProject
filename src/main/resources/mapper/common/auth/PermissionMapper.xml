@@ -12,14 +12,19 @@
         <result property="isOpen" column="is_open"/>
     </resultMap>
 
-    <select id="selectRoleIdsByUserId" parameterType="String" resultType="String">
-        SELECT role_id
-          FROM sys_user_role
-         WHERE user_id = #{userId}
-           AND is_active = TRUE
+    <select id="selectRoleIdsByUserId" resultType="String">
+        SELECT ur.role_id
+          FROM sys_user_role ur
+          JOIN sys_user u ON u.tenant_id = ur.tenant_id AND u.branch_id = ur.branch_id AND u.user_id = ur.user_id
+          JOIN sys_role r ON r.tenant_id = ur.tenant_id AND r.branch_id = ur.branch_id AND r.role_id = ur.role_id
+         WHERE ur.tenant_id = #{scope.tenantId} AND ur.branch_id = #{scope.branchId}
+           AND ur.user_id = #{userId}
+           AND ur.is_active AND NOT ur.is_deleted AND u.use_yn = 'Y' AND NOT u.is_deleted
+           AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
+           AND r.is_active AND NOT r.is_deleted
     </select>
 
-    <select id="selectEffectivePermissionsByUserId" parameterType="String" resultMap="userPermissionResultMap">
+    <select id="selectEffectivePermissionsByUserId" resultMap="userPermissionResultMap">
         SELECT p.program_id,
                p.program_name,
                rpp.can_read,
@@ -28,12 +33,17 @@
                rpp.can_delete,
                rpp.is_open
           FROM sys_user_role ur
+          JOIN sys_user u ON u.tenant_id = ur.tenant_id AND u.branch_id = ur.branch_id AND u.user_id = ur.user_id
+          JOIN sys_role r ON r.tenant_id = ur.tenant_id AND r.branch_id = ur.branch_id AND r.role_id = ur.role_id
           JOIN sys_role_program_permission rpp
-            ON ur.role_id = rpp.role_id
+            ON ur.tenant_id = rpp.tenant_id AND ur.branch_id = rpp.branch_id AND ur.role_id = rpp.role_id
           JOIN sys_program p
-            ON p.program_id = rpp.program_id
-         WHERE ur.user_id = #{userId}
-           AND ur.is_active = TRUE
-           AND p.is_active = TRUE
+            ON p.tenant_id = rpp.tenant_id AND p.branch_id = rpp.branch_id AND p.program_id = rpp.program_id
+         WHERE ur.tenant_id = #{scope.tenantId} AND ur.branch_id = #{scope.branchId}
+           AND ur.user_id = #{userId}
+           AND ur.is_active AND NOT ur.is_deleted AND u.use_yn = 'Y' AND NOT u.is_deleted
+           AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
+           AND r.is_active AND NOT r.is_deleted
+           AND NOT rpp.is_deleted AND p.is_active AND NOT p.is_deleted
     </select>
 </mapper>

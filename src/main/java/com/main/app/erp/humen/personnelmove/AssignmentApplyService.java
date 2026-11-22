@@ -1,6 +1,7 @@
 package com.main.app.erp.humen.personnelmove;
 
 import com.main.app.common.scheduler.SchedulerPolicyService;
+import com.main.app.common.tenant.TenantScope;
 import com.main.app.erp.humen.personnelmove.dto.PersonnelMoveDto.*;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -39,12 +40,12 @@ public class AssignmentApplyService {
     }
 
     @Transactional
-    public int synchronizePerson(String personKey) {
-        return synchronizePerson(personKey, () -> {});
+    public int synchronizePerson(TenantScope tenant, String personKey) {
+        return synchronizePerson(tenant, personKey, () -> {});
     }
 
     @Transactional
-    public int synchronizePerson(String personKey, Runnable leaseCheck) {
+    public int synchronizePerson(TenantScope tenant, String personKey, Runnable leaseCheck) {
         leaseCheck.run();
         if (!policy.isEnabled(JOB_CODE)) return 0;
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -53,26 +54,27 @@ public class AssignmentApplyService {
                 public void beforeCommit(boolean readOnly) { leaseCheck.run(); }
             });
         }
-        Person person = mapper.lockPerson(personKey);
+        Person person = mapper.lockPerson(tenant, personKey);
         if (person == null) return 0;
-        int count = applyLocked(person, null, new Audit("SCHEDULER", null));
-        for (Person concurrent : mapper.selectConcurrent(personKey)) {
+        int count = applyLocked(tenant, person, null, new Audit("SCHEDULER", null));
+        for (Person concurrent : mapper.selectConcurrent(tenant, personKey)) {
             leaseCheck.run();
-            Person locked = mapper.lockConcurrent(personKey, concurrent.getConcurrentKey());
-            count += applyLocked(locked, locked.getConcurrentKey(), new Audit("SCHEDULER", null));
+            Person locked = mapper.lockConcurrent(tenant, personKey, concurrent.getConcurrentKey());
+            if (locked == null) throw new IllegalStateException("동기화 대상 겸직이 변경되었습니다.");
+            count += applyLocked(tenant, locked, locked.getConcurrentKey(), new Audit("SCHEDULER", null));
         }
         leaseCheck.run();
         return count;
     }
 
-    public int applyLocked(Person master, String concurrentKey, Audit audit) {
+    public int applyLocked(TenantScope tenant, Person master, String concurrentKey, Audit audit) {
         if (isPaused()) return 0;
         Assignment due = AssignmentRules.effective(
-                mapper.selectTargetAssignments(master.getPersonKey(), concurrentKey), today());
+                mapper.selectTargetAssignments(tenant, master.getPersonKey(), concurrentKey), today());
         if (due == null || (Objects.equals(due.getAssignmentKey(), master.getAppliedAssignmentKey())
                 && Objects.equals(due.getVersion(), master.getAppliedAssignmentVersion()))) return 0;
-        if (concurrentKey == null) mapper.applyMain(due, audit);
-        else mapper.applyConcurrent(due, audit);
+        int affected = concurrentKey == null ? mapper.applyMain(tenant, due, audit) : mapper.applyConcurrent(tenant, due, audit);
+        if (affected != 1) throw new IllegalStateException("발령 적용 대상이 변경되었습니다.");
         return 1;
     }
 }

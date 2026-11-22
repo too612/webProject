@@ -17,8 +17,11 @@
                e.location_nm,
                e.color_cd
         FROM cal_event e
-        LEFT JOIN com_code c ON c.code = e.category_cd
-        WHERE e.use_yn = 'Y'
+        LEFT JOIN com_code c ON c.tenant_id = e.tenant_id AND c.branch_id = e.branch_id
+                            AND c.code = e.category_cd AND c.parent_code = '201'
+                            AND c.use_yn = 'Y' AND NOT c.is_deleted
+        WHERE e.tenant_id = #{scope.tenantId} AND e.branch_id = #{scope.branchId}
+          AND e.use_yn = 'Y' AND NOT e.is_deleted
         ORDER BY e.start_dtm, e.end_dtm
     </select>
 
@@ -28,15 +31,17 @@
                code_name,
                COALESCE(extra1, 'indigo') AS color
         FROM com_code
-        WHERE parent_code = '201'
-          AND use_yn = 'Y'
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND parent_code = '201'
+          AND use_yn = 'Y' AND NOT is_deleted
         ORDER BY sort_order, code
     </select>
 
     <!-- 행사 일정 등록 -->
-    <insert id="insertEvent"
-            parameterType="com.main.app.official.news.eventcalendar.dto.EventCalendarRequest">
+    <insert id="insertEvent">
         INSERT INTO cal_event (
+            tenant_id,
+            branch_id,
             category_cd,
             title,
             description,
@@ -51,53 +56,69 @@
             reg_ip,
             upd_user,
             upd_dtm,
-            upd_ip
+            upd_ip,
+            created_by,
+            created_ip,
+            updated_by,
+            updated_at,
+            updated_ip
         ) VALUES (
-            #{categoryCd},
-            #{title},
-            #{description},
-            #{startDtm},
-            #{endDtm},
-            #{allDayYn},
-            #{locationNm},
-            #{colorCd},
+            #{scope.tenantId},
+            #{scope.branchId},
+            #{request.categoryCd},
+            #{request.title},
+            #{request.description},
+            #{request.startDtm},
+            #{request.endDtm},
+            #{request.allDayYn},
+            #{request.locationNm},
+            #{request.colorCd},
             'Y',
-            #{updatedBy},
+            #{actor},
             NOW(),
-            CAST(#{updatedIp} AS INET),
-            #{updatedBy},
+            CAST(#{ip} AS INET),
+            #{actor},
             NOW(),
-            CAST(#{updatedIp} AS INET)
+            CAST(#{ip} AS INET),
+            #{actor},
+            CAST(#{ip} AS INET),
+            #{actor},
+            NOW(),
+            CAST(#{ip} AS INET)
         )
     </insert>
 
     <!-- 행사 일정 수정 -->
-    <update id="updateEvent"
-            parameterType="com.main.app.official.news.eventcalendar.dto.EventCalendarRequest">
+    <update id="updateEvent">
         UPDATE cal_event
-        SET category_cd = #{categoryCd},
-            title       = #{title},
-            description = #{description},
-            start_dtm   = #{startDtm},
-            end_dtm     = #{endDtm},
-            all_day_yn  = #{allDayYn},
-            location_nm = #{locationNm},
-            color_cd    = #{colorCd},
-            upd_user    = #{updatedBy},
+        SET category_cd = #{request.categoryCd},
+            title       = #{request.title},
+            description = #{request.description},
+            start_dtm   = #{request.startDtm},
+            end_dtm     = #{request.endDtm},
+            all_day_yn  = #{request.allDayYn},
+            location_nm = #{request.locationNm},
+            color_cd    = #{request.colorCd},
+            upd_user    = #{actor},
             upd_dtm     = NOW(),
-            upd_ip      = CAST(#{updatedIp} AS INET)
-        WHERE event_key = #{eventKey}
-          AND use_yn = 'Y'
+            upd_ip      = CAST(#{ip} AS INET),
+            updated_by  = #{actor},
+            updated_at  = NOW(),
+            updated_ip  = CAST(#{ip} AS INET)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND event_key = #{request.eventKey}
+          AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
     <!-- 행사 일정 소프트 삭제 -->
     <update id="softDeleteEvent">
         UPDATE cal_event
-        SET use_yn   = 'N',
-            upd_user = 'system',
-            upd_dtm  = NOW()
-        WHERE event_key = #{eventKey}
-          AND use_yn = 'Y'
+        SET use_yn = 'N', is_deleted = TRUE, deleted_at = NOW(), deleted_by = #{actor},
+            upd_user = #{actor}, upd_dtm = NOW(), upd_ip = CAST(#{ip} AS INET),
+            updated_by = #{actor}, updated_at = NOW(), updated_ip = CAST(#{ip} AS INET)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND event_key = #{eventKey}
+          AND use_yn = 'Y' AND NOT is_deleted
     </update>
 
 </mapper>

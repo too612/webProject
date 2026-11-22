@@ -10,12 +10,14 @@ public class HistoryDto {
 
     @Data
     public static class TimelineItem {
+        private String historyId;
         private String year;
         private List<EventItem> events;
     }
 
     @Data
     public static class EventItem {
+        private String eventId;
         private String date;
         private String description;
         private List<String> images;   // 표시용 이미지 URL

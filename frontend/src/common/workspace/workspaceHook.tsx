@@ -5,7 +5,7 @@ import type { WorkspaceState } from "./workspaceStore";
 import type { MenuItem } from "../menu/menu.types";
 
 export const WorkspaceTabContext = createContext<{
-  store: StoreApi<WorkspaceState>;
+  store?: StoreApi<WorkspaceState>;
   tabId: string;
   active: boolean;
   menu: MenuItem | null;

@@ -3,6 +3,7 @@ package com.main.app.common.chatbot;
 import com.main.app.common.chatbot.dto.ChatbotKnowledgeDto;
 import com.main.app.common.chatbot.dto.ChatbotRequest;
 import com.main.app.common.chatbot.dto.ChatbotResponse;
+import com.main.app.common.tenant.TenantDomainService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class ChatbotService {
     private final List<ChatbotDataProvider> dataProviders;
     private final ChatbotModerationService moderationService;
     private final ChatbotMenuMatcher menuMatcher;
+    private final TenantDomainService tenantDomains;
 
     @Transactional(readOnly = true)
     public ChatbotResponse reply(ChatbotRequest request) {
@@ -45,7 +47,8 @@ public class ChatbotService {
             return buildResponse(MODERATION_REPLY, null, Collections.emptyList());
         }
 
-        List<ChatbotKnowledgeDto> knowledgeList = chatbotMapper.selectEnabledKnowledge();
+        var scope = tenantDomains.requireCurrentScope();
+        List<ChatbotKnowledgeDto> knowledgeList = chatbotMapper.selectEnabledKnowledge(scope);
         if (knowledgeList == null || knowledgeList.isEmpty()) {
             return buildResponse(FALLBACK_REPLY, null, Collections.emptyList());
         }
@@ -59,7 +62,7 @@ public class ChatbotService {
 
         ChatbotMenuMatcher.MenuMatch menuMatch = null;
         try {
-            menuMatch = menuMatcher.findBest(normalized);
+            menuMatch = menuMatcher.findBest(normalized, scope);
         } catch (Exception e) {
             log.warn("챗봇 메뉴 검색 실패: {}", e.getMessage());
         }

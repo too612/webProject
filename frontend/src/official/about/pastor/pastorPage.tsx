@@ -258,7 +258,7 @@ export default function PastorPage() {
   };
 
   const handleDelete = async () => {
-    if (!profile?.corpId) {
+    if (!profile) {
       return;
     }
     if (!window.confirm("담임목사 정보를 삭제하시겠습니까?")) {
@@ -305,7 +305,7 @@ export default function PastorPage() {
               >
                 취소
               </Button>
-              {profile?.corpId && (
+              {profile && (
                 <Button
                   data-action="delete"
                   variant="destructive"

@@ -26,7 +26,7 @@ import jakarta.servlet.http.Cookie;
  * 로컬 개발 편의를 위해 읽기는 열려 있지만, 등록·수정·삭제는 반드시 로그인 세션을 요구해야 한다.
  * (official 게시글·교역자 정보·이미지 등록 API 포함)
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.test-login.enabled=false")
 class DevModeWriteAuthorizationTest {
 
     private static final String UNSECURED_READ_PATH = "/api/__security-test__/read";
