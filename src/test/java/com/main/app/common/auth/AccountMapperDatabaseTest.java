@@ -275,11 +275,11 @@ class AccountMapperDatabaseTest {
                             );
                             UPDATE sys_user SET employee_no = 'EMP', phone = '01012345678'
                             WHERE tenant_id = 101 AND branch_id = 1 AND user_id = 'same';
-                            UPDATE sys_user SET employee_no = 'EMP'
+                            UPDATE sys_user SET employee_no = 'EMP-B'
                             WHERE tenant_id = 101 AND branch_id = 2 AND user_id = 'same';
                             INSERT INTO hrm_person VALUES
                                 (101,1,'EMP','102-010','103-010',false,'101-010','{}'),
-                                (101,2,'EMP','102-010','103-010',false,'101-010','{}'),
+                                (101,2,'EMP-B','102-010','103-010',false,'101-010','{}'),
                                 (101,1,'DELETED',NULL,'103-010',true,'101-010','{}'),
                                 (101,1,'RETIRED',NULL,'103-010',false,'101-020','{}'),
                                 (101,1,'NO_CODE',NULL,'103-020',false,'101-010','{"role":"Fallback"}'),
@@ -298,10 +298,12 @@ class AccountMapperDatabaseTest {
                     assertThat(current.userSeq()).isEqualTo(first.getUserSeq());
                     assertThat(current.userId()).isEqualTo("same");
                     assertThat(current.userName()).isEqualTo("Test");
+                    assertThat(current.employeeNo()).isEqualTo("EMP");
                     assertThat(current.phone()).isEqualTo("01012345678");
                     assertThat(current.gradeName()).isEqualTo("Grade A");
                     assertThat(current.positionName()).isEqualTo("Position A");
                     assertThat(users.selectCurrentUser(b, "same").gradeName()).isEqualTo("Grade B");
+                    assertThat(users.selectCurrentUser(b, "same").employeeNo()).isEqualTo("EMP-B");
                     assertThat(users.selectCurrentUser(new TenantScope(102, 1), "same")).isNull();
                     var domains = mock(TenantDomainService.class);
                     var personnel = new PersonnelProvider(session.getMapper(PersonnelMapper.class), domains);
@@ -316,6 +318,7 @@ class AccountMapperDatabaseTest {
                     statement.execute("UPDATE sys_user SET employee_no = NULL WHERE tenant_id = 101 AND branch_id = 2");
                     session.clearCache();
                     assertThat(users.selectCurrentUser(b, "same").gradeName()).isNull();
+                    assertThat(users.selectCurrentUser(b, "same").employeeNo()).isNull();
                     statement.execute("UPDATE sys_user SET use_yn = 'N' WHERE tenant_id = 101 AND branch_id = 1");
                     session.clearCache();
                     assertThat(users.selectCurrentUser(a, "same")).isNull();

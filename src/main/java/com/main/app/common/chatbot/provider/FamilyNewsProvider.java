@@ -1,14 +1,13 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.community.saint.family.FamilyService;
-import com.main.app.community.saint.family.dto.FamilyDto;
+import com.main.app.common.chatbot.provider.ChatbotLegacyBoardService.Item;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -17,7 +16,7 @@ public class FamilyNewsProvider implements ChatbotDataProvider {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-    private final FamilyService familyService;
+    private final ChatbotLegacyBoardService boardService;
 
     @Override
     public String intentCode() {
@@ -26,10 +25,10 @@ public class FamilyNewsProvider implements ChatbotDataProvider {
 
     @Override
     public Map<String, String> resolve(String message) {
-        Page<FamilyDto> page = familyService.getList(0, 10, null);
+        List<Item> items = boardService.getFamilyNews();
         StringBuilder result = new StringBuilder();
-        if (page != null) {
-            for (FamilyDto item : page.getContent()) {
+        if (items != null) {
+            for (Item item : items) {
                 if (item == null || "Y".equalsIgnoreCase(item.getSecret())) {
                     continue;
                 }

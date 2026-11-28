@@ -2,8 +2,7 @@ package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
 import com.main.app.common.chatbot.ChatbotTextUtil;
-import com.main.app.official.worship.time.TimeService;
-import com.main.app.official.worship.time.dto.TimeDto;
+import com.main.app.common.chatbot.provider.ChatbotWorshipTimeMapper.Item;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +21,7 @@ public class WorshipTimeProvider implements ChatbotDataProvider {
     private static final Pattern HOUR_PATTERN =
             Pattern.compile("(?<!\\d)(\\d{1,2})시", Pattern.CANON_EQ);
 
-    private final TimeService timeService;
+    private final ChatbotWorshipTimeService timeService;
 
     @Override
     public String intentCode() {
@@ -31,14 +30,14 @@ public class WorshipTimeProvider implements ChatbotDataProvider {
 
     @Override
     public Map<String, String> resolve(String message) {
-        List<TimeDto> items = timeService.getTimeItems();
+        List<Item> items = timeService.getTimeItems();
         Map<String, String> slots = new LinkedHashMap<>();
         if (items == null || items.isEmpty()) {
             slots.put(WORSHIP_ITEMS_SLOT, NO_WORSHIP_TIME);
             return slots;
         }
 
-        List<TimeDto> filtered = filterByDay(items, message);
+        List<Item> filtered = filterByDay(items, message);
         Integer requestedHour = extractHour(message);
         if (requestedHour != null) {
             filtered = filtered.stream()
@@ -50,7 +49,7 @@ public class WorshipTimeProvider implements ChatbotDataProvider {
             }
         }
         StringBuilder sb = new StringBuilder();
-        for (TimeDto item : filtered) {
+        for (Item item : filtered) {
             if (ChatbotTextUtil.isMissingValue(item.getTitle()) || ChatbotTextUtil.isMissingValue(item.getTime())) {
                 continue;
             }
@@ -88,7 +87,7 @@ public class WorshipTimeProvider implements ChatbotDataProvider {
     }
 
     /** 질문에 요일/구분 키워드가 포함된 경우 해당 항목만 필터링한다. */
-    private List<TimeDto> filterByDay(List<TimeDto> items, String message) {
+    private List<Item> filterByDay(List<Item> items, String message) {
         if (message == null || message.isBlank()) {
             return items;
         }
@@ -99,13 +98,13 @@ public class WorshipTimeProvider implements ChatbotDataProvider {
         if (matched.isEmpty()) {
             return items;
         }
-        List<TimeDto> filtered = items.stream()
+        List<Item> filtered = items.stream()
                 .filter(item -> matchesDay(item, matched))
                 .toList();
         return filtered.isEmpty() ? items : filtered;
     }
 
-    private boolean matchesDay(TimeDto item, List<String> dayWords) {
+    private boolean matchesDay(Item item, List<String> dayWords) {
         return dayWords.stream().anyMatch(word -> contains(item.getCategory(), word)
                 || contains(item.getTitle(), word));
     }

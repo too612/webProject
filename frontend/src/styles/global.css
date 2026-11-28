@@ -4,6 +4,7 @@
 @import "./layouts/shared-footer.css";
 @import "./layouts/shared-responsive.css";
 
+@source not "../../tests";
 
 @theme {
   /* 기존 브랜드 토큰 유지 */

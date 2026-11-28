@@ -97,6 +97,11 @@ class EventCalendarProviderTest {
             assertThat(input).isNotNull();
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
+        String chatbotResource = "mapper/common/chatbot/provider/ChatbotEventCalendarMapper.xml";
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(chatbotResource)) {
+            assertThat(input).isNotNull();
+            new XMLMapperBuilder(input, configuration, chatbotResource, configuration.getSqlFragments()).parse();
+        }
         var factory = new SqlSessionFactoryBuilder().build(configuration);
         try (var connection = DriverManager.getConnection(url, dbUser, dbPassword)) {
             connection.setAutoCommit(false);
@@ -122,6 +127,7 @@ class EventCalendarProviderTest {
                                    (102,1,repeat('a',80),'201-010','Event C',now(),now(),'fixture')
                             """);
                     var mapper = session.getMapper(EventCalendarMapper.class);
+                    var chatbotMapper = session.getMapper(ChatbotEventCalendarMapper.class);
                     var a = new TenantScope(101, 1);
                     var b = new TenantScope(101, 2);
                     var c = new TenantScope(102, 1);
@@ -131,6 +137,12 @@ class EventCalendarProviderTest {
                             .containsExactly("Category B");
                     assertThat(mapper.selectEventList(c)).extracting(EventCalendarDto::getCategoryName)
                             .containsExactly("Category C");
+                    assertThat(chatbotMapper.selectEvents(a))
+                            .extracting(ChatbotEventCalendarMapper.Event::getCategoryName).containsExactly("Category A");
+                    assertThat(chatbotMapper.selectEvents(b))
+                            .extracting(ChatbotEventCalendarMapper.Event::getCategoryName).containsExactly("Category B");
+                    assertThat(chatbotMapper.selectEvents(c))
+                            .extracting(ChatbotEventCalendarMapper.Event::getCategoryName).containsExactly("Category C");
                     assertThat(mapper.selectCategoryList(a)).extracting(EventCategoryDto::getCodeName)
                             .containsExactly("Category A");
                     var request = new EventCalendarRequest();
@@ -186,7 +198,7 @@ class EventCalendarProviderTest {
 
     @Test
     void filtersEventsByMonth() {
-        EventCalendarService service = mock(EventCalendarService.class);
+        ChatbotEventCalendarService service = mock(ChatbotEventCalendarService.class);
         when(service.getList()).thenReturn(List.of(
                 event("8월 행사", "2026-08-10T10:00:00+09:00"),
                 event("9월 행사", "2026-09-10T10:00:00+09:00")));
@@ -199,8 +211,8 @@ class EventCalendarProviderTest {
 
     @Test
     void filtersEventsForSundaySchool() {
-        EventCalendarService service = mock(EventCalendarService.class);
-        EventCalendarDto schoolEvent = event("주일학교 여름행사", "2026-08-10T10:00:00+09:00");
+        ChatbotEventCalendarService service = mock(ChatbotEventCalendarService.class);
+        ChatbotEventCalendarMapper.Event schoolEvent = event("주일학교 여름행사", "2026-08-10T10:00:00+09:00");
         schoolEvent.setDescription("주일학교 행사");
         when(service.getList()).thenReturn(List.of(
                 schoolEvent,
@@ -212,8 +224,8 @@ class EventCalendarProviderTest {
         assertTrue(!reply.contains("청년부 행사"));
     }
 
-    private EventCalendarDto event(String title, String start) {
-        EventCalendarDto event = new EventCalendarDto();
+    private ChatbotEventCalendarMapper.Event event(String title, String start) {
+        var event = new ChatbotEventCalendarMapper.Event();
         event.setTitle(title);
         event.setStartDtm(OffsetDateTime.parse(start));
         return event;

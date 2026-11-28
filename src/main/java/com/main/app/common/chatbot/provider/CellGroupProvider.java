@@ -1,9 +1,7 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.official.training.cellgroup.CellGroupService;
-import com.main.app.official.training.cellgroup.dto.CellGroupDto;
-import com.main.app.official.training.cellgroup.dto.CellGroupGroupDto;
+import com.main.app.common.chatbot.provider.ChatbotGroupMapper.Group;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +13,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CellGroupProvider implements ChatbotDataProvider {
 
-    private final CellGroupService cellGroupService;
+    private final ChatbotGroupService groupService;
 
     @Override
     public String intentCode() {
@@ -25,19 +23,15 @@ public class CellGroupProvider implements ChatbotDataProvider {
     @Override
     public Map<String, String> resolve(String message) {
         Map<String, String> slots = new LinkedHashMap<>();
-        CellGroupDto dto = cellGroupService.getCellGroup();
-        if (dto == null || dto.getGroups() == null || dto.getGroups().isEmpty()) {
+        List<Group> groups = groupService.getCellGroups();
+        if (groups == null || groups.isEmpty()) {
             slots.put("group_items", "아직 등록된 셀 모임 정보가 없습니다.");
             return slots;
         }
-        StringBuilder sb = new StringBuilder();
-        if (dto.getSummary() != null && !dto.getSummary().isBlank()) {
-            sb.append(dto.getSummary());
-        }
-        List<CellGroupGroupDto> groups = dto.getGroups();
+        StringBuilder sb = new StringBuilder("셀가족 공동체가 말씀과 교제로 연결되어 함께 성장합니다.");
         int limit = Math.min(groups.size(), 8);
         for (int i = 0; i < limit; i++) {
-            CellGroupGroupDto g = groups.get(i);
+            Group g = groups.get(i);
             sb.append("\n- ").append(g.getTitle());
             if (g.getMeetingInfo() != null && !g.getMeetingInfo().isBlank()) {
                 sb.append(" (").append(g.getMeetingInfo()).append(")");

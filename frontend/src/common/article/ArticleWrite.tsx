@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useArticle } from "./ArticleHook";
 import { attachmentApi, useAttachment } from "../../common/attachment";
-import { withCsrfHeaders } from "../api/api.client";
 import { getArticleTemplateConfig } from "./config";
 import {
   WriteLayout,
@@ -29,7 +28,6 @@ export function ArticleWrite({
   const articleId = searchParams.get("rqstNo");
   const isEdit = Boolean(articleId);
 
-  const config = getArticleTemplateConfig(templateCode);
   const {
     form,
     setForm,
@@ -39,7 +37,16 @@ export function ArticleWrite({
     loadView,
     article,
   } = useArticle();
+  const config = getArticleTemplateConfig(
+    isEdit && article?.templateCode ? article.templateCode : templateCode,
+  );
   const attachment = useAttachment();
+  const editorDraftRef = React.useRef<string | null>(null);
+  const hasDraftImages = React.useRef(false);
+  const pendingImageUploads = React.useRef(0);
+  const saving = React.useRef(false);
+  const [imageUploads, setImageUploads] = React.useState(0);
+  const [discardingDraft, setDiscardingDraft] = React.useState(false);
 
   // ★ 배너 전용: 유형 선택 (라디오 버튼)
   const isBanner = config.menuKey === "BANNER";
@@ -94,7 +101,7 @@ export function ArticleWrite({
         password: "",
         confirmPassword: "",
         secret: article.isSecret ?? false,
-        menuKey: config.menuKey,
+        menuKey: article?.menuKey ?? config.menuKey,
         templateCode: config.templateCode,
         metadata: metadata,
       });
@@ -124,9 +131,42 @@ export function ArticleWrite({
 
   // ★ 에디터 이미지 업로드 핸들러
   const handleImageUpload = async (file: File): Promise<string> => {
-    const refId = articleId || "temp";
-    const result = await attachmentApi.upload(file, "post", refId, "editor");
-    return `/api/common/files/${result.fileId}/download`;
+    if (saving.current || discardingDraft) {
+      throw new Error("저장 또는 취소 처리 중에는 이미지를 업로드할 수 없습니다.");
+    }
+    if (!articleId && !editorDraftRef.current) {
+      const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) =>
+        value.toString(16).padStart(2, "0"),
+      ).join("");
+      editorDraftRef.current = `draft-${random.slice(0, 8)}-${random.slice(8, 12)}-${random.slice(12, 16)}-${random.slice(16, 20)}-${random.slice(20)}`;
+    }
+    const refId = articleId || editorDraftRef.current!;
+    pendingImageUploads.current += 1;
+    setImageUploads(pendingImageUploads.current);
+    try {
+      const result = await attachmentApi.upload(file, "post", refId, "editor");
+      if (!articleId) hasDraftImages.current = true;
+      return `/api/common/files/${result.fileId}/download`;
+    } finally {
+      pendingImageUploads.current -= 1;
+      setImageUploads(pendingImageUploads.current);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (pendingImageUploads.current > 0 || saving.current || discardingDraft) return;
+    setDiscardingDraft(true);
+    try {
+      if (!isEdit && hasDraftImages.current && editorDraftRef.current) {
+        await attachmentApi.discardDraft(editorDraftRef.current);
+      }
+      navigate(basePath);
+    } catch (error) {
+      console.error("임시 이미지 정리 실패:", error);
+      toast.error("임시 이미지 정리에 실패했습니다. 다시 취소해주세요.");
+    } finally {
+      setDiscardingDraft(false);
+    }
   };
 
   const handleAddFiles = (files: File[]) => {
@@ -135,6 +175,11 @@ export function ArticleWrite({
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pendingImageUploads.current > 0) {
+      toast.warning("이미지 업로드 완료 후 저장해주세요.");
+      return;
+    }
+    if (saving.current || discardingDraft) return;
 
     // ★ 배너인 경우 templateCode를 bannerType으로 덮어쓰기
     const finalTemplateCode = isBanner ? bannerType : config.templateCode;
@@ -168,17 +213,24 @@ export function ArticleWrite({
     }
 
     try {
+      saving.current = true;
       const payload: any = {
         title: form.title,
         cont: form.content,
         rqstId: form.author,
-        menuKey: config.menuKey,
+        menuKey: isEdit ? (article?.menuKey ?? config.menuKey) : config.menuKey,
         templateCode: finalTemplateCode,
         secret: form.secret,
         password: form.password,
         metadata: JSON.stringify(form.metadata),
         // ★ 배너용 추가 필드
         popupDismissOption: form.metadata?.popupDismissOption || "DAY",
+        deletedFileIds: attachment.deletedFileIds,
+        editorDraftRef: !isEdit && hasDraftImages.current ? editorDraftRef.current : undefined,
+        attachmentMaxFiles:
+          config.write.features.useAttachment === "single-image"
+            ? 1
+            : config.write.attachmentLimits?.maxFiles,
       };
 
       const formData = new FormData();
@@ -199,20 +251,13 @@ export function ArticleWrite({
 
       await saveArticle(formData, isEdit, payload.postId);
 
-      if (attachment.deletedFileIds.length > 0) {
-        const csrfHeaders = await withCsrfHeaders();
-        await Promise.all(
-          attachment.deletedFileIds.map((id: string | number) =>
-            fetch(`/api/common/files/${id}`, { method: "DELETE", headers: csrfHeaders }),
-          ),
-        );
-      }
-
       toast.success(isEdit ? "수정 완료" : "등록 완료");
       navigate(basePath);
     } catch (error) {
       console.error("저장 실패:", error);
       toast.error("저장 중 오류가 발생했습니다.");
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -226,10 +271,17 @@ export function ArticleWrite({
   return (
     <WriteLayout
       onSubmit={onSubmit}
-      onCancel={() => navigate(basePath)}
+      onCancel={handleCancel}
+      submitDisabled={imageUploads > 0 || discardingDraft}
+      cancelDisabled={imageUploads > 0 || discardingDraft}
       error={writeError}
       loading={isLoading}
     >
+      {imageUploads > 0 && (
+        <p role="status" className="text-sm text-slate-500">
+          이미지 업로드 중입니다. 완료 후 저장하거나 취소할 수 있습니다.
+        </p>
+      )}
       {/* ★ 배너 유형 선택 (라디오 버튼) */}
       {isBanner && (
         <div className="border border-slate-200 rounded-md p-4 bg-slate-50/60">
@@ -308,6 +360,7 @@ export function ArticleWrite({
           onRemoveNew={attachment.removeNew}
           maxFiles={config.write.attachmentLimits?.maxFiles}
           maxFileSize={config.write.attachmentLimits?.maxFileSize}
+          allowedExtensions={config.write.attachmentLimits?.allowedExtensions}
           singleImage={isSingleImage}
         />
       )}

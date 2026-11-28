@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.chatbot.provider.ChatbotGroupMapper">
+    <select id="selectCellGroups" resultType="com.main.app.common.chatbot.provider.ChatbotGroupMapper$Group">
+        SELECT child.dept_cd AS dept_code, child.dept_nm AS title,
+               COALESCE(NULLIF(child.remark, ''), child.dept_nm || ' 셀가족 공동체입니다.') AS description,
+               CASE WHEN parent.dept_cd = 'D000021' THEN '주말 청년 셀 모임'
+                    ELSE '주중 오전/오후 셀 모임' END AS meeting_info
+        FROM hrm_org_dept child
+        JOIN hrm_org_dept parent
+          ON child.tenant_id = parent.tenant_id AND child.branch_id = parent.branch_id
+         AND child.reorg_key = parent.reorg_key AND child.parent_dept_key = parent.dept_key
+         AND parent.dept_cd = ANY (STRING_TO_ARRAY('D000004,D000007,D000021', ','))
+         AND parent.use_yn = 'Y' AND NOT parent.is_deleted
+        LEFT JOIN hrm_person leader
+          ON child.tenant_id = leader.tenant_id AND child.branch_id = leader.branch_id
+         AND child.chef_emp_no = leader.employee_no AND NOT leader.is_deleted
+        WHERE child.tenant_id = #{tenantId} AND child.branch_id = #{branchId}
+          AND child.use_yn = 'Y' AND NOT child.is_deleted
+          AND child.dept_level = parent.dept_level + 1
+          AND child.reorg_key = (
+              SELECT reorg_key FROM hrm_org_reorg
+              WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
+              ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
+          )
+        ORDER BY parent.sort_order, parent.dept_cd, child.sort_order, child.dept_cd
+    </select>
+
+    <select id="selectServiceGroups" resultType="com.main.app.common.chatbot.provider.ChatbotGroupMapper$Group">
+        SELECT child.dept_cd AS dept_code, child.dept_nm AS title,
+               COALESCE(NULLIF(child.remark, ''), child.dept_nm || ' 소개') AS description,
+               leader.name_ko AS leader_name
+        FROM hrm_org_dept child
+        JOIN hrm_org_dept parent
+          ON child.tenant_id = parent.tenant_id AND child.branch_id = parent.branch_id
+         AND child.reorg_key = parent.reorg_key AND child.parent_dept_key = parent.dept_key
+         AND parent.dept_cd = 'D000002'
+         AND parent.use_yn = 'Y' AND NOT parent.is_deleted
+        LEFT JOIN hrm_person leader
+          ON child.tenant_id = leader.tenant_id AND child.branch_id = leader.branch_id
+         AND child.chef_emp_no = leader.employee_no AND NOT leader.is_deleted
+        LEFT JOIN com_code leader_grade
+          ON leader.tenant_id = leader_grade.tenant_id AND leader.branch_id = leader_grade.branch_id
+         AND leader.grade_code = leader_grade.code AND NOT leader_grade.is_deleted
+         AND leader_grade.parent_code = '102' AND leader_grade.use_yn = 'Y'
+        LEFT JOIN com_code leader_position
+          ON leader.tenant_id = leader_position.tenant_id AND leader.branch_id = leader_position.branch_id
+         AND leader.position_code = leader_position.code AND NOT leader_position.is_deleted
+         AND leader_position.parent_code = '103' AND leader_position.use_yn = 'Y'
+        WHERE child.tenant_id = #{tenantId} AND child.branch_id = #{branchId}
+          AND child.use_yn = 'Y' AND NOT child.is_deleted
+          AND child.dept_level = parent.dept_level + 1
+          AND child.reorg_key = (
+              SELECT reorg_key FROM hrm_org_reorg
+              WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
+              ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
+          )
+        ORDER BY child.sort_order, child.dept_cd
+    </select>
+</mapper>

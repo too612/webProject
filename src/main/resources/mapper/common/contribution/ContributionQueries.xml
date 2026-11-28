@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.contribution.ContributionQueries">
+    <sql id="accounts">
+        SELECT 'general' AS accountType,
+               '일반헌금계좌' AS accountLabel,
+               '신한은행' AS bankName,
+               '123-456-789012' AS accountNumber,
+               '다사랑교회' AS accountHolder
+        UNION ALL
+        SELECT 'mission' AS accountType,
+               '선교헌금계좌' AS accountLabel,
+               '국민은행' AS bankName,
+               '987-654-321098' AS accountNumber,
+               '다사랑교회' AS accountHolder
+    </sql>
+    <sql id="rules">
+        SELECT '주정헌금' AS purpose, '주' AS abbreviation
+        UNION ALL SELECT '십일조헌금', '십'
+        UNION ALL SELECT '감사헌금', '감'
+        UNION ALL SELECT '선교헌금', '선'
+    </sql>
+</mapper>

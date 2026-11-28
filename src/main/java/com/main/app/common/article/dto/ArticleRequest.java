@@ -36,4 +36,7 @@ public class ArticleRequest {
     private Integer orderNo;
 
     private List<MultipartFile> files;
+    private List<Long> deletedFileIds;
+    private Integer attachmentMaxFiles;
+    private String editorDraftRef;
 }

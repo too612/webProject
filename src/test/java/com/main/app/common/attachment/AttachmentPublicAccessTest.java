@@ -11,6 +11,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -44,6 +48,30 @@ class AttachmentPublicAccessTest {
     @AfterEach
     void clearRequestScope() {
         RequestContextHolder.resetRequestAttributes();
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void publicAccessChecksPreserveAnonymousAndAuthenticatedBehavior() {
+        postFlags.put("55", Boolean.FALSE);
+        postFlags.put("56", Boolean.TRUE);
+        var publicFile = file("post", "55", "attachment");
+        var secretFile = file("post", "56", "attachment");
+
+        assertThat(attachmentService.isFileBlocked(publicFile)).isFalse();
+        assertThat(attachmentService.isFileBlocked(secretFile)).isTrue();
+        assertThat(attachmentService.isGroupBlocked("post", "56")).isTrue();
+        assertThat(attachmentService.isGroupBlocked("erp", "1")).isTrue();
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken("key", "anonymous", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+        assertThat(attachmentService.isFileBlocked(secretFile)).isTrue();
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated("user", null, List.of()));
+        assertThat(attachmentService.isFileBlocked(secretFile)).isFalse();
+        assertThat(attachmentService.isGroupBlocked("post", "56")).isFalse();
+        assertThat(attachmentService.isGroupBlocked("erp", "1")).isFalse();
     }
 
     @Test
@@ -101,6 +129,16 @@ class AttachmentPublicAccessTest {
         // 게시글 저장 전 업로드된 본문 이미지(refId='temp')는 공개 본문에 노출되므로 허용한다.
         assertThat(attachmentService.isPubliclyDownloadable(file("post", "temp", "editor"))).isTrue();
         assertThat(attachmentService.isPubliclyDownloadable(file("post", "temp", null))).isTrue();
+        assertThat(attachmentService.isPubliclyDownloadable(file("sermon", "temp", "editor"))).isTrue();
+        assertThat(attachmentService.isPubliclyDownloadable(file("sermon", "temp", null))).isTrue();
+    }
+
+    @Test
+    void newDraftImagesAreNotPublic() {
+        String draft = "draft-01234567-89ab-cdef-0123-456789abcdef";
+        assertThat(attachmentService.isPubliclyDownloadable(file("post", draft, "editor"))).isFalse();
+        assertThat(attachmentService.isFileBlocked(file("post", draft, "editor"))).isTrue();
+        assertThat(attachmentService.isGroupBlocked("post", draft)).isTrue();
     }
 
     @Test
@@ -108,6 +146,8 @@ class AttachmentPublicAccessTest {
         // 임시 참조의 일반 첨부는 공개 대상이 아니다.
         assertThat(attachmentService.isPubliclyDownloadable(file("post", "temp", "attachment"))).isFalse();
         assertThat(attachmentService.isPubliclyDownloadableGroup("post", "temp")).isFalse();
+        assertThat(attachmentService.isPubliclyDownloadable(file("sermon", "temp", "attachment"))).isFalse();
+        assertThat(attachmentService.isPubliclyDownloadableGroup("sermon", "temp")).isFalse();
     }
 
     @Test
@@ -166,6 +206,37 @@ class AttachmentPublicAccessTest {
         }
 
         @Override
+        public AttachmentDto selectFileByRelativePath(TenantScope scope, String relativePath) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean existsFileByRelativePath(String relativePath) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean existsPostFileReference(String fileUrl, String relativePath) {
+            return false;
+        }
+
+        @Override
+        public org.apache.ibatis.cursor.Cursor<String> selectPostEditorContents() {
+            throw new UnsupportedOperationException("This fixture only exercises public access.");
+        }
+
+        @Override
+        public List<AttachmentDto> selectDraftEditorFiles(TenantScope scope, String refId, String actor) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int attachDraftEditorFile(TenantScope scope, Long fileId, String draftRef, String refId,
+                String filePath, String relativePath, String actor, String ip) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<AttachmentDto> selectFileList(TenantScope scope, String pgmId, String refId) {
             throw new UnsupportedOperationException();
         }
@@ -178,6 +249,12 @@ class AttachmentPublicAccessTest {
 
         @Override
         public int softDeleteFile(TenantScope scope, Long fileId, String actor, String ip) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int softDeleteFileByRef(TenantScope scope, String pgmId, String refId, Long fileId,
+                String actor, String ip) {
             throw new UnsupportedOperationException();
         }
 

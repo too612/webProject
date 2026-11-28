@@ -1,8 +1,6 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.official.worship.live.LiveService;
-import com.main.app.official.worship.live.dto.LiveDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +12,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LiveProvider implements ChatbotDataProvider {
 
-    private final LiveService liveService;
+    private final ChatbotLiveService liveService;
 
     @Override
     public String intentCode() {
@@ -23,7 +21,7 @@ public class LiveProvider implements ChatbotDataProvider {
 
     @Override
     public Map<String, String> resolve(String message) {
-        List<LiveDto> items = liveService.getLiveItems(null);
+        List<String> items = liveService.getTitles();
         Map<String, String> slots = new LinkedHashMap<>();
         if (items == null || items.isEmpty()) {
             slots.put("live_items", "현재 안내할 온라인 예배 영상이 없습니다.");
@@ -31,8 +29,8 @@ public class LiveProvider implements ChatbotDataProvider {
         }
 
         StringBuilder result = new StringBuilder();
-        for (LiveDto item : items.stream().limit(5).toList()) {
-            result.append("- ").append(item.getTitle()).append("\n");
+        for (String item : items.stream().limit(5).toList()) {
+            result.append("- ").append(item).append("\n");
         }
         slots.put("live_items", result.toString().trim());
         return slots;

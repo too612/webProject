@@ -1,8 +1,7 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.official.news.eventcalendar.EventCalendarService;
-import com.main.app.official.news.eventcalendar.dto.EventCalendarDto;
+import com.main.app.common.chatbot.provider.ChatbotEventCalendarMapper.Event;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +20,7 @@ public class EventCalendarProvider implements ChatbotDataProvider {
         private static final Pattern MONTH_PATTERN =
             Pattern.compile("(?<!\\d)(1[0-2]|[1-9])월", Pattern.CANON_EQ);
 
-    private final EventCalendarService eventCalendarService;
+    private final ChatbotEventCalendarService eventCalendarService;
 
     @Override
     public String intentCode() {
@@ -30,14 +29,14 @@ public class EventCalendarProvider implements ChatbotDataProvider {
 
     @Override
     public Map<String, String> resolve(String message) {
-        List<EventCalendarDto> events = eventCalendarService.getList();
+        List<Event> events = eventCalendarService.getList();
         Map<String, String> slots = new LinkedHashMap<>();
         if (events == null || events.isEmpty()) {
             slots.put("event_items", "등록된 행사 일정이 없습니다.");
             return slots;
         }
 
-        List<EventCalendarDto> filteredEvents = filterEvents(events, message);
+        List<Event> filteredEvents = filterEvents(events, message);
         StringBuilder result = new StringBuilder();
         filteredEvents.stream()
                 .filter(event -> event != null && event.getStartDtm() != null)
@@ -54,7 +53,7 @@ public class EventCalendarProvider implements ChatbotDataProvider {
         return slots;
     }
 
-    private List<EventCalendarDto> filterEvents(List<EventCalendarDto> events, String message) {
+    private List<Event> filterEvents(List<Event> events, String message) {
         Integer month = extractMonth(message);
         String target = message == null ? "" : message;
         return events.stream()
@@ -72,7 +71,7 @@ public class EventCalendarProvider implements ChatbotDataProvider {
         return matcher.find() ? Integer.valueOf(matcher.group(1)) : null;
     }
 
-    private boolean matchesTarget(EventCalendarDto event, String message) {
+    private boolean matchesTarget(Event event, String message) {
         if (!message.contains("주일학교")) {
             return true;
         }

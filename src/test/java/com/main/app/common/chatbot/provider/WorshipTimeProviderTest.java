@@ -106,10 +106,16 @@ class WorshipTimeProviderTest {
         String dbPassword = System.getenv("TENANT_TEST_DB_PASSWORD");
         var source = new UnpooledDataSource("org.postgresql.Driver", url, dbUser, dbPassword);
         var configuration = new Configuration(new Environment("worship-time-test", new JdbcTransactionFactory(), source));
+        configuration.setMapUnderscoreToCamelCase(true);
         String resource = "mapper/official/worship/time/TimeMapper.xml";
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
             assertThat(input).isNotNull();
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        String chatbotResource = "mapper/common/chatbot/provider/ChatbotWorshipTimeMapper.xml";
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(chatbotResource)) {
+            assertThat(input).isNotNull();
+            new XMLMapperBuilder(input, configuration, chatbotResource, configuration.getSqlFragments()).parse();
         }
         var factory = new SqlSessionFactoryBuilder().build(configuration);
         try (var connection = DriverManager.getConnection(url, dbUser, dbPassword)) {
@@ -125,6 +131,7 @@ class WorshipTimeProviderTest {
                                 (102,1,true,false), (103,1,false,false);
                             """);
                     var mapper = session.getMapper(TimeMapper.class);
+                    var chatbotMapper = session.getMapper(ChatbotWorshipTimeMapper.class);
                     var a = new TenantScope(101, 1);
                     var b = new TenantScope(101, 2);
                     var c = new TenantScope(102, 1);
@@ -139,6 +146,11 @@ class WorshipTimeProviderTest {
                     assertThat(mapper.selectTimeItems(a)).isEmpty();
                     assertThat(mapper.selectTimeItems(b)).hasSize(1);
                     assertThat(mapper.selectTimeItems(c)).hasSize(1);
+                    assertThat(chatbotMapper.selectItems(a)).isEmpty();
+                    assertThat(chatbotMapper.selectItems(b))
+                            .extracting(ChatbotWorshipTimeMapper.Item::getTitle).containsExactly("예배");
+                    assertThat(chatbotMapper.selectItems(c))
+                            .extracting(ChatbotWorshipTimeMapper.Item::getTitle).containsExactly("예배");
                     var savepoint = connection.setSavepoint();
                     assertThat(mapper.deleteAllItems(b, "operator", null)).isEqualTo(1);
                     var invalid = item("주일", null, "10시");
@@ -250,10 +262,10 @@ class WorshipTimeProviderTest {
 
     @Test
     void filtersByRequestedHour() {
-        TimeService service = mock(TimeService.class);
+        ChatbotWorshipTimeService service = mock(ChatbotWorshipTimeService.class);
         when(service.getTimeItems()).thenReturn(List.of(
-                item("새벽예배", "새벽기도회", "매일 오전 5시"),
-                item("주일예배", "주일저녁 찬양예배", "주일 오후 7시")));
+                chatbotItem("새벽예배", "새벽기도회", "매일 오전 5시"),
+                chatbotItem("주일예배", "주일저녁 찬양예배", "주일 오후 7시")));
 
         String reply = new WorshipTimeProvider(service).resolve("7시 예배 있어?").get("worship_items");
 
@@ -263,10 +275,10 @@ class WorshipTimeProviderTest {
 
     @Test
     void filtersDawnPrayerByDayCategory() {
-        TimeService service = mock(TimeService.class);
+        ChatbotWorshipTimeService service = mock(ChatbotWorshipTimeService.class);
         when(service.getTimeItems()).thenReturn(List.of(
-                item("새벽예배", "새벽기도회", "매일 오전 5시"),
-                item("주일예배", "주일오전 축제예배", "주일 오전 11시")));
+                chatbotItem("새벽예배", "새벽기도회", "매일 오전 5시"),
+                chatbotItem("주일예배", "주일오전 축제예배", "주일 오전 11시")));
 
         String reply = new WorshipTimeProvider(service).resolve("새벽기도 언제야?").get("worship_items");
 
@@ -276,8 +288,8 @@ class WorshipTimeProviderTest {
 
     @Test
     void reportsWhenRequestedHourDoesNotExist() {
-        TimeService service = mock(TimeService.class);
-        when(service.getTimeItems()).thenReturn(List.of(item("새벽예배", "새벽기도회", "매일 오전 5시")));
+        ChatbotWorshipTimeService service = mock(ChatbotWorshipTimeService.class);
+        when(service.getTimeItems()).thenReturn(List.of(chatbotItem("새벽예배", "새벽기도회", "매일 오전 5시")));
 
         String reply = new WorshipTimeProvider(service).resolve("8시 예배 있어?").get("worship_items");
 
@@ -286,6 +298,14 @@ class WorshipTimeProviderTest {
 
     private TimeDto item(String category, String title, String time) {
         TimeDto item = new TimeDto();
+        item.setCategory(category);
+        item.setTitle(title);
+        item.setTime(time);
+        return item;
+    }
+
+    private ChatbotWorshipTimeMapper.Item chatbotItem(String category, String title, String time) {
+        var item = new ChatbotWorshipTimeMapper.Item();
         item.setCategory(category);
         item.setTitle(title);
         item.setTime(time);

@@ -12,6 +12,8 @@ interface WriteLayoutProps {
   children: ReactNode;
   error?: string | null;
   loading?: boolean;
+  submitDisabled?: boolean;
+  cancelDisabled?: boolean;
 }
 
 export function WriteLayout({
@@ -20,6 +22,8 @@ export function WriteLayout({
   children,
   error,
   loading,
+  submitDisabled,
+  cancelDisabled,
 }: Readonly<WriteLayoutProps>) {
   return (
     <div className="space-y-5">
@@ -34,8 +38,8 @@ export function WriteLayout({
           {children}
 
           <div className="flex gap-2 pt-2">
-            <ActionButton action="save" type="submit" loading={loading} />
-            <Button type="button" variant="outline" onClick={onCancel}>
+            <ActionButton action="save" type="submit" loading={loading} disabled={submitDisabled} />
+            <Button type="button" variant="outline" onClick={onCancel} disabled={cancelDisabled}>
               취소
             </Button>
           </div>

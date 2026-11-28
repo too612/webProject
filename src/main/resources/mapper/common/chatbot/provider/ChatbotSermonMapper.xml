@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.chatbot.provider.ChatbotSermonMapper">
+    <select id="selectSermons" resultType="com.main.app.common.chatbot.provider.ChatbotSermonMapper$Sermon">
+        SELECT post_id, title,
+               COALESCE(NULLIF(metadata -&gt;&gt; 'sermonDate', ''), sermon_date::text) AS sermon_date,
+               COALESCE(NULLIF(scripture_reference, ''), metadata -&gt;&gt; 'scripture') AS scripture_reference,
+               COALESCE(NULLIF(preacher_name, ''), metadata -&gt;&gt; 'preacher') AS preacher_name,
+               CASE WHEN is_secret THEN 'Y' ELSE 'N' END AS secret
+        FROM com_post
+        WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+          AND menu_key = 'SERMON' AND status = 'PUBLISHED' AND NOT is_deleted
+        <if test="keyword != null and keyword != ''">
+          AND (title LIKE CONCAT('%', #{keyword}, '%') OR content_text LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY COALESCE(NULLIF(metadata -&gt;&gt; 'sermonDate', ''), sermon_date::text) DESC LIMIT 5
+    </select>
+</mapper>

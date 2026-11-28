@@ -1,14 +1,13 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.official.nextgen.youth.YouthService;
-import com.main.app.official.nextgen.youth.dto.YouthDto;
+import com.main.app.common.chatbot.provider.ChatbotLegacyBoardService.Item;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -17,7 +16,7 @@ public class YouthProvider implements ChatbotDataProvider {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-    private final YouthService youthService;
+    private final ChatbotLegacyBoardService boardService;
 
     @Override
     public String intentCode() {
@@ -27,10 +26,10 @@ public class YouthProvider implements ChatbotDataProvider {
     @Override
     public Map<String, String> resolve(String message) {
         Map<String, String> slots = new LinkedHashMap<>();
-        var page = youthService.getBoardList(PageRequest.of(0, 5), "all", null);
+        List<Item> items = boardService.getYouth();
         StringBuilder result = new StringBuilder();
-        if (page != null) {
-            for (YouthDto item : page.getContent()) {
+        if (items != null) {
+            for (Item item : items) {
                 if (item == null || "Y".equalsIgnoreCase(item.getSecret())) {
                     continue;
                 }

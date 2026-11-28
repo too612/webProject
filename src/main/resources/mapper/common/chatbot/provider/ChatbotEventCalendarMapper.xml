@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.chatbot.provider.ChatbotEventCalendarMapper">
+    <select id="selectEvents" resultType="com.main.app.common.chatbot.provider.ChatbotEventCalendarMapper$Event">
+        SELECT e.event_key, COALESCE(c.code_name, e.category_cd) AS category_name,
+               e.title, e.description, e.start_dtm, e.location_nm
+        FROM cal_event e
+        LEFT JOIN com_code c ON c.tenant_id = e.tenant_id AND c.branch_id = e.branch_id
+                            AND c.code = e.category_cd AND c.parent_code = '201'
+                            AND c.use_yn = 'Y' AND NOT c.is_deleted
+        WHERE e.tenant_id = #{tenantId} AND e.branch_id = #{branchId}
+          AND e.use_yn = 'Y' AND NOT e.is_deleted
+        ORDER BY e.start_dtm, e.end_dtm
+    </select>
+</mapper>

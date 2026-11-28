@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.chatbot.provider.ChatbotHistoryMapper">
+    <select id="selectHistory" resultType="com.main.app.common.chatbot.provider.ChatbotHistoryMapper$HistoryRow">
+        SELECT y.history_id, y.year_label AS year, e.event_id, e.event_date AS date, e.description
+        FROM org_history_year y
+        LEFT JOIN org_history_event e ON e.tenant_id = y.tenant_id AND e.branch_id = y.branch_id
+                                     AND e.history_id = y.history_id
+                                     AND NOT e.is_deleted AND e.use_yn = 'Y'
+        WHERE y.tenant_id = #{tenantId} AND y.branch_id = #{branchId}
+          AND NOT y.is_deleted AND y.use_yn = 'Y'
+        ORDER BY y.year_no DESC, y.sort_order ASC, y.history_id ASC, e.sort_order ASC, e.event_id ASC
+    </select>
+</mapper>

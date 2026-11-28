@@ -2,15 +2,9 @@ package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
 import com.main.app.common.chatbot.ChatbotTextUtil;
-import com.main.app.common.tenant.TenantDomainService;
-import com.main.app.common.tenant.TenantScope;
-import com.main.app.official.about.pastor.PastorService;
-import com.main.app.official.about.pastor.dto.PastorDto;
-import jakarta.servlet.http.HttpServletRequest;
+import com.main.app.common.chatbot.provider.ChatbotPastorMapper.Profile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,8 +13,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PastorProvider implements ChatbotDataProvider {
 
-    private final PastorService pastorService;
-    private final TenantDomainService tenantDomainService;
+    private final ChatbotPastorService pastorService;
 
     @Override
     public String intentCode() {
@@ -30,14 +23,7 @@ public class PastorProvider implements ChatbotDataProvider {
     @Override
     public Map<String, String> resolve(String message) {
         Map<String, String> slots = new LinkedHashMap<>();
-        ServletRequestAttributes attributes =
-                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        if (attributes == null) {
-            throw new IllegalStateException("담임목사 정보를 요청한 HTTP 범위를 확인할 수 없습니다.");
-        }
-        HttpServletRequest request = attributes.getRequest();
-        TenantScope scope = tenantDomainService.requireRequestScope(request);
-        PastorDto pastor = pastorService.getInfo(scope);
+        Profile pastor = pastorService.getInfo();
         if (pastor == null) {
             slots.put("chief_name", "등록된 담임목사 정보가 없습니다.");
             slots.put("introduction", "");

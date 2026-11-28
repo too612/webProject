@@ -1,9 +1,7 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.official.training.servicegroup.ServiceGroupService;
-import com.main.app.official.training.servicegroup.dto.ServiceGroupDto;
-import com.main.app.official.training.servicegroup.dto.ServiceGroupGroupDto;
+import com.main.app.common.chatbot.provider.ChatbotGroupMapper.Group;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +13,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ServiceGroupProvider implements ChatbotDataProvider {
 
-    private final ServiceGroupService serviceGroupService;
+    private final ChatbotGroupService groupService;
 
     @Override
     public String intentCode() {
@@ -25,19 +23,16 @@ public class ServiceGroupProvider implements ChatbotDataProvider {
     @Override
     public Map<String, String> resolve(String message) {
         Map<String, String> slots = new LinkedHashMap<>();
-        ServiceGroupDto dto = serviceGroupService.getServiceGroup();
-        if (dto == null || dto.getGroups() == null || dto.getGroups().isEmpty()) {
+        List<Group> groups = groupService.getServiceGroups();
+        if (groups == null || groups.isEmpty()) {
             slots.put("group_items", "아직 등록된 부서 정보가 없습니다.");
             return slots;
         }
-        StringBuilder sb = new StringBuilder();
-        if (dto.getSummary() != null && !dto.getSummary().isBlank()) {
-            sb.append(dto.getSummary());
-        }
-        List<ServiceGroupGroupDto> groups = dto.getGroups();
+        StringBuilder sb = new StringBuilder(
+                "각 부서는 예배와 운영, 봉사의 실무를 맡아 공동체가 안정적으로 사역할 수 있도록 섬기고 있습니다.");
         int limit = Math.min(groups.size(), 8);
         for (int i = 0; i < limit; i++) {
-            ServiceGroupGroupDto g = groups.get(i);
+            Group g = groups.get(i);
             sb.append("\n- ").append(g.getTitle());
             if (g.getDescription() != null && !g.getDescription().isBlank()) {
                 sb.append(": ").append(g.getDescription());

@@ -4,6 +4,8 @@
 
 > 이 조사 이후 `com_corp`를 `(tenant_id, branch_id)` 기본키와 도메인 매핑 기준으로 변경하고 기관·사업장 보조 테이블 및 기관 프로필 이관 테이블을 제거했다. 현재 테이블 DDL의 `com_corp` 직접 외래키도 제거했고 `board`는 재생성 대상에서 제외했다. 2026-11-21에는 기준정보 값 참조 및 자기참조 계층 FK도 이관 운영 정책에 따라 제거했다. 아래 카탈로그 수치와 상세 행은 변경 전 스냅샷이므로 현재 DDL 검증 결과로 사용하지 않는다. 최신 카탈로그 조사가 필요하다.
 
+이 문서의 표에는 조사 당시 존재했으나 현재 저장소에서 제거된 DDL 이름도 포함됩니다. 현재 파일이 없는 항목은 역사적 이름으로만 보존하며, 현재 스키마의 링크나 생성 절차로 해석하지 않습니다.
+
 - 별도 루프백 PostgreSQL 16.1의 빈 전용 DB에서 필수 확장·함수와 테스트용 `DEV` 역할을 준비한 다음 `docs/table`의 DDL 78개를 파일별 트랜잭션으로 의존성에 따라 재시도해 모두 생성했다. 이후 `tenant_hrm_assignment_references.sql`도 적용했다. 기존 데이터나 운영·공유 개발 DB는 사용하지 않았다. PostgreSQL 카탈로그에서 78개 테이블의 표준 컬럼, PK·UNIQUE·FK와 인덱스 정의를 추출했다.
 - 기존 후보 10개에 공통 컬럼 11개를 추가했다. 전체 78개에서 범위·삭제·감사 컬럼의 누락이나 타입·널 허용·배치 위반은 나오지 않았다. 카탈로그에서 테이블 78개, 컬럼 1,817개 모두 한글 본문이 있는 코멘트를 확인했다. 일부 역할·프로그램 계열의 표준 감사 컬럼은 여전히 원본 `reg_*`/`upd_*`에서 계산되는 생성 컬럼이다.
 - 전체 구조 검사에는 `board`, `terms_policy`, `user_terms_consent`, `users`의 명명 위반 4건이 남았다. 계정·약관·동의 이력의 원본 사업장 FK는 대상 범위와 의미가 다르므로, 기존 접근 이력과 같이 정확한 테이블·제약명·원본 컬럼·참조 대상이 모두 일치하는 경우만 허용한다.
@@ -26,7 +28,7 @@
 PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽과 참조 대상의 선두 범위 컬럼 및 사업장 FK를 확인했다. 선언되지 않은 논리 관계는 FK 0건으로 표시되므로 무결성이 보장된다는 뜻이 아니다. 선두 인덱스 미확인 FK는 같은 컬럼 순서의 유효한 비부분 btree 인덱스가 없는 경우다. 부분·다른 순서 인덱스의 효용이나 추가 인덱스의 필요성은 실제 쿼리와 쓰기 비용을 보고 판단한다.
 이 결과는 원본 데이터·감사값·권한·격리·배포 가능성을 보증하지 않는다. 모든 기존 테이블과 호출 경로는 보존한다.
 
-## 테이블별 최신 카탈로그 (78개)
+## 이전 테이블별 카탈로그 스냅샷 (78개, 현재 상태 아님)
 
 빈 전용 PostgreSQL에 최신 DDL 78개와 후행 발령 제약을 적용한 결과다. 범위·삭제·감사 컬럼의 이름, 타입/NULL 및 배치와 PK/FK·인덱스를 검사하며 데이터나 애플리케이션 격리를 보증하지 않는다. FK 선두 인덱스는 유효한 비부분 btree의 동일 컬럼 순서만 인정한다. `sys_branch`의 기관 FK는 정의 테이블 예외다.
 
@@ -36,8 +38,8 @@ PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽
 | [`cal_event`](../../table/cal_event.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
 | [`com_chat_knowledge`](../../table/com_chat_knowledge.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
 | [`com_code`](../../table/com_code.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
-| [`com_code_definition`](../../table/com_code_definition.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`com_code_import_history`](../../table/com_code_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `com_code_definition` (`../../table/com_code_definition.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
+| `com_code_import_history` (`../../table/com_code_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`com_comment`](../../table/com_comment.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 7개 |
 | [`com_corp`](../../table/com_corp.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
 | [`com_file`](../../table/com_file.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 7개 |
@@ -49,39 +51,39 @@ PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽
 | [`hrm_assignment`](../../table/hrm_assignment.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 8; 인덱스 11개 |
 | [`hrm_career`](../../table/hrm_career.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 1; 인덱스 6개 |
 | [`hrm_concurrent_person`](../../table/hrm_concurrent_person.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
-| [`hrm_department`](../../table/hrm_department.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
-| [`hrm_department_history`](../../table/hrm_department_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
+| `hrm_department` (`../../table/hrm_department.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
+| `hrm_department_history` (`../../table/hrm_department_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`hrm_education`](../../table/hrm_education.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 2; 인덱스 6개 |
-| [`hrm_employee`](../../table/hrm_employee.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 5개 |
-| [`hrm_employee_import_history`](../../table/hrm_employee_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_employee` (`../../table/hrm_employee.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 5개 |
+| `hrm_employee_import_history` (`../../table/hrm_employee_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_org_dept`](../../table/hrm_org_dept.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 9개 |
 | [`hrm_org_dept_hist`](../../table/hrm_org_dept_hist.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 3; 인덱스 4개 |
 | [`hrm_org_reorg`](../../table/hrm_org_reorg.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`hrm_person`](../../table/hrm_person.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 11개 |
 | [`hrm_person_assignment`](../../table/hrm_person_assignment.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 7개 |
-| [`hrm_person_assignment_import_history`](../../table/hrm_person_assignment_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_assignment_import_history` (`../../table/hrm_person_assignment_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_person_career`](../../table/hrm_person_career.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
-| [`hrm_person_career_import_history`](../../table/hrm_person_career_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_career_import_history` (`../../table/hrm_person_career_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_person_concurrent`](../../table/hrm_person_concurrent.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 5개 |
-| [`hrm_person_concurrent_import_history`](../../table/hrm_person_concurrent_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_concurrent_import_history` (`../../table/hrm_person_concurrent_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_person_education`](../../table/hrm_person_education.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 4; 인덱스 4개 |
-| [`hrm_person_education_import_history`](../../table/hrm_person_education_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_education_import_history` (`../../table/hrm_person_education_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_reorganization`](../../table/hrm_reorganization.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`hrm_reorganization_import_history`](../../table/hrm_reorganization_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_reorganization_import_history` (`../../table/hrm_reorganization_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_worship_time`](../../table/hrm_worship_time.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
 | [`org_history_event`](../../table/org_history_event.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`org_history_import_history`](../../table/org_history_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `org_history_import_history` (`../../table/org_history_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`org_history_year`](../../table/org_history_year.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`org_profile`](../../table/org_profile.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`org_profile_import_history`](../../table/org_profile_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
-| [`sys_access_import_history`](../../table/sys_access_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 3; 인덱스 1개 |
-| [`sys_branch`](../../table/sys_branch.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 정의 테이블 예외; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
-| [`sys_branch_domain`](../../table/sys_branch_domain.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `org_profile` (`../../table/org_profile.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `org_profile_import_history` (`../../table/org_profile_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_access_import_history` (`../../table/sys_access_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 3; 인덱스 1개 |
+| `sys_branch` (`../../table/sys_branch.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 정의 테이블 예외; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_branch_domain` (`../../table/sys_branch_domain.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_country`](../../table/sys_country.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_country_code`](../../table/sys_country_code.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
-| [`sys_country_import_history`](../../table/sys_country_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_country_import_history` (`../../table/sys_country_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`sys_menu`](../../table/sys_menu.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`sys_menu_seed_history`](../../table/sys_menu_seed_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_menu_seed_history` (`../../table/sys_menu_seed_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`sys_program`](../../table/sys_program.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
 | [`sys_program_definition`](../../table/sys_program_definition.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_program_role_permission`](../../table/sys_program_role_permission.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
@@ -93,20 +95,20 @@ PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽
 | [`sys_scheduler_execution`](../../table/sys_scheduler_execution.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
 | [`sys_scheduler_history`](../../table/sys_scheduler_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
 | [`sys_scheduler_hold`](../../table/sys_scheduler_hold.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`sys_scheduler_import_history`](../../table/sys_scheduler_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_scheduler_import_history` (`../../table/sys_scheduler_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_scheduler_job`](../../table/sys_scheduler_job.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`sys_scheduler_pause`](../../table/sys_scheduler_pause.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`sys_scheduler_suspension`](../../table/sys_scheduler_suspension.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
-| [`sys_seed_application`](../../table/sys_seed_application.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
-| [`sys_tenant`](../../table/sys_tenant.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_seed_application` (`../../table/sys_seed_application.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_tenant` (`../../table/sys_tenant.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_terms_policy`](../../table/sys_terms_policy.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`sys_terms_policy_import_history`](../../table/sys_terms_policy_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
+| `sys_terms_policy_import_history` (`../../table/sys_terms_policy_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
 | [`sys_user`](../../table/sys_user.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
-| [`sys_user_import_history`](../../table/sys_user_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
+| `sys_user_import_history` (`../../table/sys_user_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
 | [`sys_user_role`](../../table/sys_user_role.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_user_role_assignment`](../../table/sys_user_role_assignment.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_user_terms_consent`](../../table/sys_user_terms_consent.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`sys_user_terms_consent_import_history`](../../table/sys_user_terms_consent_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
+| `sys_user_terms_consent_import_history` (`../../table/sys_user_terms_consent_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
 | `terms_policy` | 없음 | 없음 | 없음 | 일치 | 복합 PK·사업장 FK; 범위별 약관 유형·버전 UNIQUE; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
 | `user_terms_consent` | 없음 | 없음 | 없음 | 일치 | 복합 PK·사업장 FK; 같은 범위 사용자·약관 FK; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | `users` | 없음 | 없음 | 없음 | 일치 | 복합 PK·사업장 FK; 범위별 로그인 ID·이메일 UNIQUE; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
@@ -121,8 +123,8 @@ PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽
 | [`cal_event`](../../table/cal_event.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`com_chat_knowledge`](../../table/com_chat_knowledge.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`com_code`](../../table/com_code.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
-| [`com_code_definition`](../../table/com_code_definition.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`com_code_import_history`](../../table/com_code_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `com_code_definition` (`../../table/com_code_definition.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
+| `com_code_import_history` (`../../table/com_code_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`com_comment`](../../table/com_comment.sql) | `tenant_id`, `branch_id` | `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 타입/NULL: `is_deleted`; 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 1; 인덱스 4개 |
 | [`com_corp`](../../table/com_corp.sql) | `tenant_id`, `branch_id` | `deleted_at`, `deleted_by` | 없음 | 타입/NULL: `created_by`, `updated_by`, `updated_at`; 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
 | [`com_file`](../../table/com_file.sql) | `tenant_id`, `branch_id` | `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 타입/NULL: `is_deleted`; 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
@@ -134,37 +136,37 @@ PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽
 | [`hrm_assignment`](../../table/hrm_assignment.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 8; 선두 인덱스 미확인 FK 4; 인덱스 11개 |
 | [`hrm_career`](../../table/hrm_career.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
 | [`hrm_concurrent_person`](../../table/hrm_concurrent_person.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
-| [`hrm_department`](../../table/hrm_department.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
-| [`hrm_department_history`](../../table/hrm_department_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
+| `hrm_department` (`../../table/hrm_department.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |
+| `hrm_department_history` (`../../table/hrm_department_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`hrm_education`](../../table/hrm_education.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 2; 선두 인덱스 미확인 FK 1; 인덱스 6개 |
-| [`hrm_employee`](../../table/hrm_employee.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 5개 |
-| [`hrm_employee_import_history`](../../table/hrm_employee_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_employee` (`../../table/hrm_employee.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 5개 |
+| `hrm_employee_import_history` (`../../table/hrm_employee_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_org_dept`](../../table/hrm_org_dept.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 9개 |
 | [`hrm_org_dept_hist`](../../table/hrm_org_dept_hist.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 3; 선두 인덱스 미확인 FK 2; 인덱스 4개 |
 | [`hrm_org_reorg`](../../table/hrm_org_reorg.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
 | [`hrm_person`](../../table/hrm_person.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 11개 |
 | [`hrm_person_assignment`](../../table/hrm_person_assignment.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 7개 |
-| [`hrm_person_assignment_import_history`](../../table/hrm_person_assignment_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_assignment_import_history` (`../../table/hrm_person_assignment_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_person_career`](../../table/hrm_person_career.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
-| [`hrm_person_career_import_history`](../../table/hrm_person_career_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_career_import_history` (`../../table/hrm_person_career_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_person_concurrent`](../../table/hrm_person_concurrent.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 6; 인덱스 5개 |
-| [`hrm_person_concurrent_import_history`](../../table/hrm_person_concurrent_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_concurrent_import_history` (`../../table/hrm_person_concurrent_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_person_education`](../../table/hrm_person_education.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 4; 인덱스 4개 |
-| [`hrm_person_education_import_history`](../../table/hrm_person_education_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_person_education_import_history` (`../../table/hrm_person_education_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_reorganization`](../../table/hrm_reorganization.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`hrm_reorganization_import_history`](../../table/hrm_reorganization_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `hrm_reorganization_import_history` (`../../table/hrm_reorganization_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`hrm_worship_time`](../../table/hrm_worship_time.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`org_history_event`](../../table/org_history_event.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`org_history_import_history`](../../table/org_history_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `org_history_import_history` (`../../table/org_history_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`org_history_year`](../../table/org_history_year.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`org_profile`](../../table/org_profile.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`org_profile_import_history`](../../table/org_profile_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
-| [`sys_access_import_history`](../../table/sys_access_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 2; 인덱스 1개 |
-| [`sys_branch`](../../table/sys_branch.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 정의 테이블 예외; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
-| [`sys_branch_domain`](../../table/sys_branch_domain.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `org_profile` (`../../table/org_profile.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `org_profile_import_history` (`../../table/org_profile_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_access_import_history` (`../../table/sys_access_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 대상·원본 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 2; 인덱스 1개 |
+| `sys_branch` (`../../table/sys_branch.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 정의 테이블 예외; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_branch_domain` (`../../table/sys_branch_domain.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_country`](../../table/sys_country.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_country_code`](../../table/sys_country_code.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
-| [`sys_country_import_history`](../../table/sys_country_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
+| `sys_country_import_history` (`../../table/sys_country_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`sys_menu`](../../table/sys_menu.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`sys_program`](../../table/sys_program.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
 | [`sys_program_definition`](../../table/sys_program_definition.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
@@ -177,19 +179,19 @@ PK는 선두에 두 범위 컬럼이 있는지, 선언된 FK는 참조하는 쪽
 | [`sys_scheduler_execution`](../../table/sys_scheduler_execution.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
 | [`sys_scheduler_history`](../../table/sys_scheduler_history.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_scheduler_hold`](../../table/sys_scheduler_hold.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
-| [`sys_scheduler_import_history`](../../table/sys_scheduler_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_scheduler_import_history` (`../../table/sys_scheduler_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_scheduler_job`](../../table/sys_scheduler_job.sql) | `tenant_id`, `branch_id` | `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 1개 |
 | [`sys_scheduler_pause`](../../table/sys_scheduler_pause.sql) | `tenant_id`, `branch_id` | `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
 | [`sys_scheduler_suspension`](../../table/sys_scheduler_suspension.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 1; 인덱스 2개 |
-| [`sys_tenant`](../../table/sys_tenant.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 정의 테이블 예외; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_tenant` (`../../table/sys_tenant.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 정의 테이블 예외; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_terms_policy`](../../table/sys_terms_policy.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`sys_terms_policy_import_history`](../../table/sys_terms_policy_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_terms_policy_import_history` (`../../table/sys_terms_policy_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_user`](../../table/sys_user.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 4개 |
-| [`sys_user_import_history`](../../table/sys_user_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_user_import_history` (`../../table/sys_user_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_user_role`](../../table/sys_user_role.sql) | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_user_role_assignment`](../../table/sys_user_role_assignment.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | [`sys_user_terms_consent`](../../table/sys_user_terms_consent.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 3개 |
-| [`sys_user_terms_consent_import_history`](../../table/sys_user_terms_consent_import_history.sql) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
+| `sys_user_terms_consent_import_history` (`../../table/sys_user_terms_consent_import_history.sql` ??? ?? ???? ??) | 없음 | 없음 | 없음 | 일치 | PK 범위 포함; 사업장 FK 있음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 2개 |
 | `terms_policy` | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_ip`, `updated_ip` | 타입/NULL: `created_by`, `created_at`, `updated_by`, `updated_at`; 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
 | `user_terms_consent` | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 타입/NULL: `created_at`; 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 1; 선두 인덱스 미확인 FK 0; 인덱스 5개 |
 | `users` | `tenant_id`, `branch_id` | `is_deleted`, `deleted_at`, `deleted_by` | `created_by`, `created_at`, `created_ip`, `updated_by`, `updated_at`, `updated_ip` | 배치 불일치 | PK 누락/범위 미포함; 사업장 FK 없음; 범위 미포함 FK 0; 선두 인덱스 미확인 FK 0; 인덱스 6개 |

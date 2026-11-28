@@ -1,8 +1,13 @@
 package com.main.app.common.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
+
+import com.main.app.common.attachment.AttachmentService;
+import com.main.app.common.attachment.dto.AttachmentDto;
 
 /**
  * /data/** 정적 리소스 노출 규칙 테스트.
@@ -34,5 +39,30 @@ class StaticResourceRuleTest {
         assertThat(StaticResourceConfig.isPublicImageFileName("README")).isFalse();
         assertThat(StaticResourceConfig.isPublicImageFileName(".env")).isFalse();
         assertThat(StaticResourceConfig.isPublicImageFileName(null)).isFalse();
+    }
+
+    @Test
+    void attachmentPathsFollowScopeAndPublicAccess() {
+        var attachments = mock(AttachmentService.class);
+        var config = new StaticResourceConfig(attachments);
+        var file = new AttachmentDto();
+        String path = "post/2026/0101/file.png";
+        when(attachments.getFileByRelativePath(path)).thenReturn(file);
+        when(attachments.isFileBlocked(file)).thenReturn(true, false);
+
+        assertThat(config.isAllowedDataResource(path)).isFalse();
+        assertThat(config.isAllowedDataResource(path)).isTrue();
+        assertThat(config.isAllowedDataResource("tenant-2/branch-1/pgm-post/file.png")).isFalse();
+    }
+
+    @Test
+    void onlyUnregisteredLegacyHistoryAndProfilePathsRemainAccessible() {
+        var attachments = mock(AttachmentService.class);
+        var config = new StaticResourceConfig(attachments);
+        assertThat(config.isAllowedDataResource("history/19870801_1.png")).isTrue();
+        assertThat(config.isAllowedDataResource("profile/12345678-1234-1234-1234-123456789abc.png")).isTrue();
+        assertThat(config.isAllowedDataResource("history/2026/0101/file.png")).isFalse();
+        when(attachments.hasRegisteredRelativePath("history/19870801_1.png")).thenReturn(true);
+        assertThat(config.isAllowedDataResource("history/19870801_1.png")).isFalse();
     }
 }

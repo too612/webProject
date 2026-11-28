@@ -14,7 +14,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
+import com.main.app.common.youtube.YouTubePlaylistService;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -60,8 +63,34 @@ class LiveServiceCredentialLoggingTest {
         assertTrue(output.getAll().contains("IllegalStateException"));
     }
 
+    @Test
+    void playlistFilteringAndScreenMappingArePreserved() {
+        LiveMapper mapper = mock(LiveMapper.class);
+        RestTemplate client = mock(RestTemplate.class);
+        LiveService service = service(mapper, client);
+        when(client.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class),
+                org.mockito.ArgumentMatchers.<ParameterizedTypeReference<Map<String, Object>>>any()))
+                .thenReturn(ResponseEntity.ok(Map.of("items", List.of(
+                        Map.of("snippet", Map.of("title", "Private video")),
+                        Map.of("snippet", Map.of(
+                                "title", "공개 영상", "description", "설명",
+                                "resourceId", Map.of("videoId", "video-id"),
+                                "thumbnails", Map.of("default", Map.of("url", "thumbnail"))))))));
+
+        var videos = service.getLiveItems(null);
+        assertEquals(1, videos.size());
+        var video = videos.getFirst();
+        assertEquals("공개 영상", video.getTitle());
+        assertEquals("설명", video.getDescription());
+        assertEquals("thumbnail", video.getThumbnailUrl());
+        assertEquals("https://www.youtube.com/watch?v=video-id", video.getLinkUrl());
+    }
+
     private static LiveService service(LiveMapper mapper, RestTemplate client) {
-        LiveService service = new LiveService(mapper);
+        var playlist = new YouTubePlaylistService();
+        ReflectionTestUtils.setField(playlist, "restTemplate", client);
+        ReflectionTestUtils.setField(playlist, "youtubeApiKey", TEST_KEY);
+        LiveService service = new LiveService(mapper, playlist);
         ReflectionTestUtils.setField(service, "restTemplate", client);
         ReflectionTestUtils.setField(service, "youtubeApiKey", TEST_KEY);
         ReflectionTestUtils.setField(service, "youtubeChannelId", "test-channel");

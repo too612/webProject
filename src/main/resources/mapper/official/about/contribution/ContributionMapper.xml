@@ -12,24 +12,11 @@
     </select>
 
     <select id="selectAccounts" resultType="com.main.app.official.about.contribution.dto.ContributionAccountDto">
-        SELECT 'general' AS accountType,
-               '일반헌금계좌' AS accountLabel,
-               '신한은행' AS bankName,
-             '123-456-789012' AS accountNumber,
-               '다사랑교회' AS accountHolder
-        UNION ALL
-        SELECT 'mission' AS accountType,
-               '선교헌금계좌' AS accountLabel,
-               '국민은행' AS bankName,
-               '987-654-321098' AS accountNumber,
-               '다사랑교회' AS accountHolder
+        <include refid="com.main.app.common.contribution.ContributionQueries.accounts"/>
     </select>
 
     <select id="selectRules" resultType="com.main.app.official.about.contribution.dto.ContributionRuleDto">
-        SELECT '주정헌금' AS purpose, '주' AS abbreviation
-        UNION ALL SELECT '십일조헌금', '십'
-        UNION ALL SELECT '감사헌금', '감'
-        UNION ALL SELECT '선교헌금', '선'
+        <include refid="com.main.app.common.contribution.ContributionQueries.rules"/>
     </select>
 
 </mapper>

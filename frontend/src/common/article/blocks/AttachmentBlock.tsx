@@ -9,6 +9,7 @@ interface AttachmentBlockProps {
   onRemoveNew: (index: number) => void;
   maxFiles?: number;
   maxFileSize?: number;
+  allowedExtensions?: string[];
   compact?: boolean;
   label?: string;
   singleImage?: boolean;
@@ -23,6 +24,7 @@ export function AttachmentBlock({
   onRemoveNew,
   maxFiles,
   maxFileSize,
+  allowedExtensions,
   compact = false,
   label = "첨부파일",
   singleImage = false,
@@ -51,6 +53,7 @@ export function AttachmentBlock({
         onRemoveNew={onRemoveNew}
         maxFiles={singleImage ? 1 : maxFiles}
         maxFileSize={maxFileSize}
+        accept={allowedExtensions?.map((extension) => `.${extension}`).join(",")}
         compact={compact}
         onError={handleError}
       />

@@ -58,6 +58,10 @@ export const attachmentApi = {
     await client.delete(`${BASE_URL}/${fileId}`);
   },
 
+  async discardDraft(draftRef: string): Promise<void> {
+    await client.delete(`${BASE_URL}/draft/${encodeURIComponent(draftRef)}`);
+  },
+
   /**
    * 다운로드 URL 생성기
    * GET /api/common/files/{fileId}/download

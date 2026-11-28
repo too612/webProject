@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.context.RequestContextMapper">
+    <resultMap id="contextUserResultMap" type="com.main.app.common.context.RequestContextMapper$ContextUser">
+        <constructor>
+            <arg name="userId" column="user_id" javaType="java.lang.String"/>
+            <arg name="employeeNo" column="employee_no" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <select id="selectContextUser" resultMap="contextUserResultMap">
+        SELECT u.user_id, u.employee_no
+        FROM sys_user u
+        WHERE u.tenant_id = #{scope.tenantId} AND u.branch_id = #{scope.branchId}
+          AND u.user_id = #{userId} AND u.use_yn = 'Y' AND NOT u.is_deleted
+          AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
+    </select>
+</mapper>

@@ -85,6 +85,10 @@ class ArticleCommentMapperDatabaseTest {
                 attachments.insertFile(file);
                 assertThat(attachments.selectFile(first, file.getFileId())).isNotNull();
                 assertThat(attachments.selectFile(other, file.getFileId())).isNull();
+                assertThat(attachments.softDeleteFileByRef(other, "post", file.getRefId(), file.getFileId(), "author", "127.0.0.1")).isZero();
+                assertThat(attachments.softDeleteFileByRef(first, "history", file.getRefId(), file.getFileId(), "author", "127.0.0.1")).isZero();
+                assertThat(attachments.softDeleteFileByRef(first, "post", "other", file.getFileId(), "author", "127.0.0.1")).isZero();
+                assertThat(attachments.selectFile(first, file.getFileId())).isNotNull();
 
                 var comment = new CommentDto();
                 comment.setPgmId("post");
@@ -113,7 +117,7 @@ class ArticleCommentMapperDatabaseTest {
                 assertThat(articles.selectList(params).getFirst().getCommentCount()).isEqualTo(2);
                 assertThat(articles.selectList(params).getFirst().getFileCount()).isEqualTo(1);
                 comments.softDeleteCommentsByRef(first, "post", comment.getRefId(), "author", "127.0.0.1");
-                assertThat(attachments.softDeleteFile(first, file.getFileId(), "author", "127.0.0.1")).isEqualTo(1);
+                assertThat(attachments.softDeleteFileByRef(first, "post", file.getRefId(), file.getFileId(), "author", "127.0.0.1")).isEqualTo(1);
                 articles.softDelete(first, post.getArticleId(), "author", "127.0.0.1");
                 assertThat(comments.countComments(first, "post", comment.getRefId())).isZero();
                 assertThat(articles.selectById(first, post.getArticleId())).isNull();

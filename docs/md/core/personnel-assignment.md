@@ -55,12 +55,14 @@
 
 ## DB 적용 및 활성화
 
+아래의 기존 SQL 적용 순서는 과거 기록이며, 목록의 네 SQL 파일은 현재 저장소에 없습니다. 이 순서를 실행 절차로 사용하지 말고 현재 `docs/table`의 DDL과 실제 마이그레이션 산출물을 확인합니다.
+
 기존 인사·조직·공통코드·국가·발령 테이블이 있는 환경에서는 다음 순서로 적용한다.
 
-1. [퇴직 코드 추가](../../table/com_code_retirement.sql)
-2. [스케줄러 테이블](../../table/sys_scheduler.sql)
-3. [발령·겸임 마이그레이션](../../table/hrm_assignment_migration.sql)
-4. [스케줄 작업 등록](../../table/sys_scheduler_seed.sql)
+1. 퇴직 코드 추가 (`../../table/com_code_retirement.sql` ??? ?? ???? ??)
+2. 스케줄러 테이블 (`../../table/sys_scheduler.sql` ??? ?? ???? ??)
+3. 발령·겸임 마이그레이션 (`../../table/hrm_assignment_migration.sql` ??? ?? ???? ??)
+4. 스케줄 작업 등록 (`../../table/sys_scheduler_seed.sql` ??? ?? ???? ??)
 
 신규 환경은 기존 테이블 DDL/seed를 먼저 적용한 후 위 순서를 따른다. 겸임 원장은 마이그레이션에 포함되어 있으며 [독립 DDL](../../table/hrm_concurrent_person.sql)은 정의 참조용으로도 제공한다. 마이그레이션 재실행 시 기존 발령순서와 겸임사번을 재발급하지 않는다.
 

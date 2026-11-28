@@ -4,6 +4,8 @@
 > GitHub Copilot 환경에 맞게 재구성한 교육용 배포본입니다.
 > 학습용(Phase 2-9)부터 상업용(Phase 0-15)까지 단계적으로 확장할 수 있습니다.
 
+> **적용 범위:** 이 문서는 Harness Lab의 설치·확장 참고안이며, 이 저장소에 아래 예시 구조가 모두 활성화되어 있다는 뜻은 아닙니다. Cline과 Copilot의 공통 저장소 지침은 루트 [`AGENTS.md`](../AGENTS.md)에 둡니다. 도구별 지침 파일은 실제 로딩 경로에 맞춰 별도로 연결하고, 응답의 참조 목록이나 도구의 Rules 화면에서 적용 여부를 확인합니다.
+
 ---
 
 ## 설치
@@ -169,6 +171,8 @@ docs/
 | `CLAUDE.md`                 | `AGENTS.md`                 | `.github/copilot-instructions.md`        |
 | `.claude/skills/*.SKILL.md` | `.agents/skills/*.SKILL.md` | `.github/instructions/*.instructions.md` |
 | 실행 Skill                  | 실행 Skill                  | `.github/prompts/*.prompt.md`            |
+
+저장소 공통 규칙의 경우 Cline은 `AGENTS.md`를 포함한 여러 규칙 경로를 지원하고 Copilot 에이전트도 `AGENTS.md`를 지원합니다. Copilot 전용 설정이 필요한 경우 `.github/copilot-instructions.md`를 짧은 연결·특화 지침으로 유지합니다. 각 제품과 IDE의 버전·설정에 따라 적용 범위가 달라질 수 있으므로, 이 표만으로 자동 로딩을 가정하지 않습니다.
 
 ---
 

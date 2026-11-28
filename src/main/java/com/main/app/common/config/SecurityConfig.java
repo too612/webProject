@@ -79,7 +79,7 @@ public class SecurityConfig {
      * - /api/common/article/**: official 게시판이 공용으로 사용하는 게시글 조회(비밀글은 서버가 비밀번호 검증)
      * - /api/common/files/**: 첨부 다운로드·파일 목록.
      *   파일 ID 열거로 비공개 첨부가 내려가지 않도록 AttachmentController 가
-     *   {@link com.main.app.common.attachment.PublicContentAccessGuard} 로 공개 도메인/비밀글 여부를 확인한다.
+     *   {@link com.main.app.common.attachment.AttachmentService} 에서 공개 도메인/비밀글 여부를 확인한다.
      * - /api/common/comment/**: 댓글 조회(등록·추천은 POST 이므로 인증 필요). 비공개 그룹은 빈 목록으로 응답한다.
      * - /api/common/corp/getInfo: 공개 사이트 헤더·푸터·오시는 길에 표기하는 교회 정보
      * - /api/menu/**: 공개 사이트 헤더·브레드크럼용 메뉴 트리
@@ -242,7 +242,7 @@ public class SecurityConfig {
                 // 작성/답글 폼은 원본 게시글(비밀번호 포함)을 반환하므로 로그인 세션을 요구한다.
                 auth.requestMatchers(HttpMethod.GET, OFFICIAL_FORM_PATHS).authenticated();
                 // 공개 홈페이지 조회: 로그인 없이 official 콘텐츠·첨부·댓글·메뉴를 볼 수 있다.
-                // 첨부는 PublicContentAccessGuard 검사를 통과한 파일만 실제로 내려간다.
+                // 첨부는 AttachmentService 공개 접근 검사를 통과한 파일만 실제로 내려간다.
                 auth.requestMatchers(HttpMethod.GET, PUBLIC_READ_PATHS).permitAll();
                 auth.requestMatchers("/api/**").authenticated();
                 // 허용 목록에 없는 경로는 전부 차단한다 (fail-closed)

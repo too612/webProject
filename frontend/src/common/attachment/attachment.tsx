@@ -116,6 +116,18 @@ function toAcceptObj(accept?: string): Record<string, string[]> | undefined {
   return Object.keys(result).length ? result : undefined;
 }
 
+function matchesAccept(file: File, accept?: string): boolean {
+  if (!accept) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return accept.split(",").some((part) => {
+    const rule = part.trim().toLowerCase();
+    if (rule.startsWith(".")) return name.endsWith(rule);
+    if (rule.endsWith("/*")) return type.startsWith(rule.slice(0, -1));
+    return type === rule;
+  });
+}
+
 function FileRow({
   icon,
   name,
@@ -276,6 +288,14 @@ export default function Attachment({
         return;
       }
 
+      const rejected = candidates.filter((file) => !matchesAccept(file, accept));
+      if (rejected.length > 0) {
+        const msg = `허용되지 않은 파일 형식: ${rejected.map((file) => file.name).join(", ")}`;
+        setErrorMessage(msg);
+        onError?.(msg);
+        return;
+      }
+
       // ★ 파일 크기 초과 체크
       const oversized = candidates.filter(
         (f) => maxFileSize && f.size > maxFileSize,
@@ -345,6 +365,7 @@ export default function Attachment({
     [
       maxFiles,
       maxFileSize,
+      accept,
       totalCount,
       onAdd,
       onUploadFile,

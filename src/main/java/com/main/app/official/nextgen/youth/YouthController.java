@@ -26,7 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.main.app.common.dto.ApiResponse;
 import com.main.app.common.dto.CommentDto;
-import com.main.app.common.attachment.PublicContentAccessGuard;
+import com.main.app.common.attachment.AttachmentService;
 import com.main.app.common.attachment.dto.AttachmentDto;
 import com.main.app.official.nextgen.youth.dto.YouthDto;
 import com.main.app.official.nextgen.youth.dto.YouthRequest;
@@ -40,11 +40,11 @@ public class YouthController {
     private static final String BASE_PATH = "/nextgen/youth";
 
     private final YouthService youthService;
-    private final PublicContentAccessGuard publicContentAccessGuard;
+    private final AttachmentService attachmentService;
 
-    public YouthController(YouthService youthService, PublicContentAccessGuard publicContentAccessGuard) {
+    public YouthController(YouthService youthService, AttachmentService attachmentService) {
         this.youthService = youthService;
-        this.publicContentAccessGuard = publicContentAccessGuard;
+        this.attachmentService = attachmentService;
     }
 
     @GetMapping
@@ -157,7 +157,7 @@ public class YouthController {
     public ResponseEntity<Resource> download(@RequestParam("fileId") Long fileId) throws MalformedURLException {
         AttachmentDto file = youthService.getFile(fileId);
         // 비공개 첨부는 존재 여부를 노출하지 않도록 404 로 응답한다.
-        if (publicContentAccessGuard.isFileBlocked(file) || file == null) {
+        if (attachmentService.isFileBlocked(file) || file == null) {
             return ResponseEntity.notFound().build();
         }
         UrlResource resource = new UrlResource("file:" + file.getFilePath());

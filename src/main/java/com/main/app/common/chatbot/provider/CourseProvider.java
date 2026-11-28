@@ -2,8 +2,7 @@ package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
 import com.main.app.common.chatbot.ChatbotTextUtil;
-import com.main.app.official.training.course.CourseService;
-import com.main.app.official.training.course.dto.CourseDto;
+import com.main.app.common.chatbot.provider.ChatbotCourseMapper.Course;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +13,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CourseProvider implements ChatbotDataProvider {
 
-    private final CourseService courseService;
+    private final ChatbotCourseService courseService;
 
     @Override
     public String intentCode() {
@@ -23,7 +22,7 @@ public class CourseProvider implements ChatbotDataProvider {
 
     @Override
     public Map<String, String> resolve(String message) {
-        CourseDto course = courseService.getCourse();
+        Course course = courseService.getCourse();
         Map<String, String> slots = new LinkedHashMap<>();
         if (course == null) {
             slots.put("course_items", "아직 등록된 양육과정 정보가 없습니다.");

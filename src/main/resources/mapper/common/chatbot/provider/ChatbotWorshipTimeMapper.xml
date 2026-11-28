@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.chatbot.provider.ChatbotWorshipTimeMapper">
+    <select id="selectItems" resultType="com.main.app.common.chatbot.provider.ChatbotWorshipTimeMapper$Item">
+        SELECT time_id, category, title, time, location
+        FROM hrm_worship_time
+        WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+          AND use_yn = 'Y' AND NOT is_deleted
+        ORDER BY order_no ASC, sort_order ASC
+    </select>
+</mapper>

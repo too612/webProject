@@ -1,25 +1,30 @@
-# Getting Started
+# 프로젝트 도움말
 
-### Reference Documentation
-For further reference, please consider the following sections:
+## 문서와 저장소 지침
 
-* [Official Gradle documentation](https://docs.gradle.org)
-* [Spring Boot Gradle Plugin Reference Guide](https://docs.spring.io/spring-boot/3.4.3/gradle-plugin)
-* [Create an OCI image](https://docs.spring.io/spring-boot/3.4.3/gradle-plugin/packaging-oci-image.html)
-* [Spring Boot DevTools](https://docs.spring.io/spring-boot/3.4.3/reference/using/devtools.html)
-* [Thymeleaf](https://docs.spring.io/spring-boot/3.4.3/reference/web/servlet.html#web.servlet.spring-mvc.template-engines)
-* [Spring Web](https://docs.spring.io/spring-boot/3.4.3/reference/web/servlet.html)
+- 문서 탐색은 [문서 인덱스](docs/md/README.md)에서 시작합니다.
+- Cline과 Copilot이 공유하는 저장소 지침은 [AGENTS.md](AGENTS.md)에 있습니다.
+- Copilot 전용 안내는 [.github/copilot-instructions.md](.github/copilot-instructions.md)에서 확인합니다.
 
-### Guides
-The following guides illustrate how to use some features concretely:
+## 기술 구성
 
-* [Handling Form Submission](https://spring.io/guides/gs/handling-form-submission/)
-* [Building a RESTful Web Service](https://spring.io/guides/gs/rest-service/)
-* [Serving Web Content with Spring MVC](https://spring.io/guides/gs/serving-web-content/)
-* [Building REST services with Spring](https://spring.io/guides/tutorials/rest/)
+- 백엔드: Java 25, Spring Boot, PostgreSQL, MyBatis
+- 프론트엔드: React 18, TypeScript, Vite
 
-### Additional Links
-These additional references should also help you:
+## 주요 검증 명령
 
-* [Gradle Build Scans – insights for your project's build](https://scans.gradle.com#gradle)
+저장소 루트에서 백엔드를 검증합니다.
 
+```powershell
+.\gradlew.bat compileJava
+.\gradlew.bat test
+```
+
+프론트엔드 빌드와 개발 서버는 `frontend` 폴더에서 실행합니다.
+
+```powershell
+Set-Location frontend; npm run build
+Set-Location frontend; npm run dev
+```
+
+도메인별 테스트 및 데이터베이스 테스트의 안전 조건은 [AGENTS.md](AGENTS.md)와 관련 기능 문서를 먼저 확인합니다. 운영 데이터베이스를 테스트 대상으로 사용하지 않습니다.

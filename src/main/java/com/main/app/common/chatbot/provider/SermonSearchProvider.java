@@ -1,10 +1,8 @@
 package com.main.app.common.chatbot.provider;
 
 import com.main.app.common.chatbot.ChatbotDataProvider;
-import com.main.app.official.worship.sermons.SermonService;
-import com.main.app.official.worship.sermons.dto.SermonDto;
+import com.main.app.common.chatbot.provider.ChatbotSermonMapper.Sermon;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -27,7 +25,7 @@ public class SermonSearchProvider implements ChatbotDataProvider {
             "말씀", List.of("말씀", "성경", "묵상")
     );
 
-    private final SermonService sermonService;
+    private final ChatbotSermonService sermonService;
 
     @Override
     public String intentCode() {
@@ -38,16 +36,11 @@ public class SermonSearchProvider implements ChatbotDataProvider {
     public Map<String, String> resolve(String message) {
         Map<String, String> slots = new LinkedHashMap<>();
         String topic = extractTopic(message);
-        Page<SermonDto> page;
-        if (topic != null) {
-            page = sermonService.getBoardList(0, 5, "sermon_date", "DESC", "all", topic, null);
-        } else {
-            page = sermonService.getBoardList(0, 5, "sermon_date", "DESC", null, null, null);
-        }
+        List<Sermon> page = sermonService.getList(topic);
 
-        List<SermonDto> sermons = new ArrayList<>();
-        if (page != null && page.getContent() != null) {
-            for (SermonDto s : page.getContent()) {
+        List<Sermon> sermons = new ArrayList<>();
+        if (page != null) {
+            for (Sermon s : page) {
                 if (s != null && !"Y".equalsIgnoreCase(s.getSecret())) {
                     sermons.add(s);
                 }
@@ -64,7 +57,7 @@ public class SermonSearchProvider implements ChatbotDataProvider {
         } else {
             sb.append("최근 설교입니다.");
         }
-        for (SermonDto s : sermons) {
+        for (Sermon s : sermons) {
             sb.append("\n- ");
             if (s.getSermonDate() != null) {
                 sb.append(s.getSermonDate()).append(" ");

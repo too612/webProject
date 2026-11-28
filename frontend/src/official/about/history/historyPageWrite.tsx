@@ -97,7 +97,7 @@ function EventImageManager({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept=".jpg,.jpeg,.png,.gif,.webp"
         multiple
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}

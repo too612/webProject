@@ -1,6 +1,7 @@
 package com.main.app.common.tenant;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -85,6 +86,14 @@ class TenantDomainServiceTest {
     void scopeRequiresValidTenantAndBranchIdentifiers() {
         assertThatThrownBy(() -> new TenantScope(0, 1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new TenantScope(1, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void scopeMapperAccessorsDoNotChangeItsJsonRepresentation() {
+        var json = new ObjectMapper().readTree(new ObjectMapper().writeValueAsString(new TenantScope(1, 2)));
+        assertThat(json.size()).isEqualTo(2);
+        assertThat(json.get("tenantId").asLong()).isEqualTo(1);
+        assertThat(json.get("branchId").asLong()).isEqualTo(2);
     }
 
     @Test

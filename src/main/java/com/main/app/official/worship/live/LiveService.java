@@ -2,6 +2,8 @@ package com.main.app.official.worship.live;
 
 import com.main.app.official.worship.live.dto.LiveDto;
 import com.main.app.official.worship.live.dto.LiveStreamStatusDto;
+import com.main.app.common.youtube.YouTubePlaylistService;
+import com.main.app.common.youtube.YouTubePlaylistService.Video;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -23,14 +24,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class LiveService {
 
-    private static final String YOUTUBE_ITEMS_URL =
-            "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=%s&key=%s";
     private static final String YOUTUBE_LIVE_SEARCH_URL =
             "https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=%s&eventType=live&type=video&maxResults=1&key=%s";
-    private static final int MAX_LIVE_ITEMS = 10;
-    private static final String[] THUMBNAIL_PRIORITY = { "high", "standard", "default" };
 
     private final LiveMapper liveMapper;
+    private final YouTubePlaylistService playlistService;
     private final RestTemplate restTemplate = new RestTemplate(); // 빈 등록 대신 필드 인스턴스화 (Warning 방지)
 
     @Value("${youtube.api-key:}")
@@ -40,49 +38,10 @@ public class LiveService {
     private String youtubeChannelId;
 
     @Transactional(readOnly = true)
-    @SuppressWarnings("unchecked") // Unchecked cast 경고 제거
     public List<LiveDto> getLiveItems(String category) {
-        // API 키가 설정되지 않았으면 DB(XML) 폴백 데이터를 바로 반환한다.
-        if (youtubeApiKey.isBlank()) {
-            return liveMapper.selectLiveItems();
-        }
-
-        try {
-            String url = String.format(YOUTUBE_ITEMS_URL, resolvePlaylistId(category), youtubeApiKey);
-            log.info("[YouTube API] 재생목록 조회 요청");
-
-            // 2. 외부 API 호출
-            // API 키가 리퍼러 제한(localhost:5173)이 걸려 있으므로 헤더를 수동으로 설정합니다.
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Referer", "http://localhost:5173/");
-            HttpEntity<String> entity = new HttpEntity<>(headers);
-
-            ParameterizedTypeReference<Map<String, Object>> typeReference =
-                    new ParameterizedTypeReference<>() {
-                    };
-            ResponseEntity<Map<String, Object>> responseEntity =
-                    restTemplate.exchange(url, HttpMethod.GET, entity, typeReference);
-            Map<String, Object> response = responseEntity.getBody();
-            log.info("[YouTube API] 응답 상태 코드: {}", responseEntity.getStatusCode());
-
-            if (response == null || response.get("items") == null) {
-                log.warn("[YouTube API] 응답에 'items' 데이터가 포함되어 있지 않습니다.");
-                return new ArrayList<>();
-            }
-
-            List<Map<String, Object>> items = (List<Map<String, Object>>) response.get("items");
-            log.info("[YouTube API] 파싱된 아이템 개수: {}", items.size());
-
-            return items.stream()
-                    .filter(LiveService::isPublicVideo)
-                    .map(LiveService::toLiveDto)
-                    .limit(MAX_LIVE_ITEMS) // 필터링 후 최신순으로 10개만 유지
-                    .toList();
-        } catch (Exception e) {
-            log.error("[YouTube API] 연동 중 예외 발생 - 유형: {}", e.getClass().getSimpleName());
-            log.info("[YouTube API] API 실패로 인해 DB(XML) 폴백 데이터를 반환합니다.");
-            return liveMapper.selectLiveItems();
-        }
+        return playlistService.getItems(category)
+                .map(items -> items.stream().map(LiveService::toLiveDto).toList())
+                .orElseGet(liveMapper::selectLiveItems);
     }
 
     /**
@@ -151,82 +110,17 @@ public class LiveService {
         return status;
     }
 
-    /**
-     * 카테고리별 재생목록 ID 매핑
-     */
-    private static String resolvePlaylistId(String category) {
-        if ("sunday_evening".equals(category)) {
-            return "PLC_CvPDsdtIU3meLfrT21TKpptIIF4ijp";
-        }
-        if ("wednesday".equals(category)) {
-            return "PLC_CvPDsdtIUDVdT443IlBkvkmXvLAUXc";
-        }
-        if ("friday".equals(category)) {
-            return "PLC_CvPDsdtIV8zeL2tKYdJv0TPpWzM6Rw";
-        }
-        return "PLC_CvPDsdtIVIxa3lbU-nnTClQk4fJnF2"; // sunday_day
-    }
-
-    /**
-     * 비공개(Private video), 삭제된(Deleted video) 영상 제외
-     */
-    private static boolean isPublicVideo(Map<String, Object> item) {
-        Map<String, Object> snippet = (Map<String, Object>) item.get("snippet");
-        if (snippet == null) {
-            return false;
-        }
-        String title = (String) snippet.get("title");
-        return title != null
-                && !"Private video".equalsIgnoreCase(title)
-                && !"Deleted video".equalsIgnoreCase(title)
-                && !"This video is private.".equalsIgnoreCase(title);
-    }
-
-    private static LiveDto toLiveDto(Map<String, Object> item) {
-        Map<String, Object> snippet = (Map<String, Object>) item.get("snippet");
-        Map<String, Object> thumbnails = snippet != null
-                ? (Map<String, Object>) snippet.get("thumbnails")
-                : null;
-        Map<String, Object> resourceId = snippet != null
-                ? (Map<String, Object>) snippet.get("resourceId")
-                : null;
-
+    private static LiveDto toLiveDto(Video video) {
         LiveDto dto = new LiveDto();
         dto.setTabType("videos");
-        dto.setTitle(
-                snippet != null ? String.valueOf(snippet.getOrDefault("title", "제목 없음")) : "제목 없음");
-        dto.setDescription(
-                snippet != null ? String.valueOf(snippet.getOrDefault("description", "")) : "");
-        dto.setThumbnailUrl(extractThumbnailUrl(thumbnails));
-
-        if (resourceId != null && resourceId.containsKey("videoId")) {
-            dto.setVideoId((String) resourceId.get("videoId"));
+        dto.setTitle(video.title());
+        dto.setDescription(video.description());
+        dto.setThumbnailUrl(video.thumbnailUrl());
+        if (video.videoIdPresent()) {
+            dto.setVideoId(video.videoId());
             dto.setLinkUrl("https://www.youtube.com/watch?v=" + dto.getVideoId());
         }
         dto.setCta("영상 시청");
         return dto;
-    }
-
-    /**
-     * 썸네일 안전하게 추출 (high -> standard -> default 순)
-     */
-    private static String extractThumbnailUrl(Map<String, Object> thumbnails) {
-        if (thumbnails == null) {
-            return "";
-        }
-        for (String key : THUMBNAIL_PRIORITY) {
-            String url = thumbnailUrlOf(thumbnails, key);
-            if (url != null) {
-                return url;
-            }
-        }
-        return "";
-    }
-
-    private static String thumbnailUrlOf(Map<String, Object> thumbnails, String key) {
-        Object thumbnail = thumbnails.get(key);
-        return thumbnail instanceof Map
-                ? (String) ((Map<?, ?>) thumbnail).get("url")
-                : null;
     }
 }

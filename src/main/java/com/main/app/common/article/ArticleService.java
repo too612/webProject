@@ -5,6 +5,7 @@ import com.main.app.common.article.dto.ArticleRequest;
 import com.main.app.common.article.dto.PrevNextDto;
 import com.main.app.common.article.strategy.BoardTemplateStrategy;
 import com.main.app.common.attachment.AttachmentService;
+import com.main.app.common.attachment.AttachmentFilePolicy;
 import com.main.app.common.attachment.dto.AttachmentDto;
 import com.main.app.common.comment.CommentService;
 import com.main.app.common.auth.UserService;
@@ -15,10 +16,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -32,6 +35,18 @@ public class ArticleService {
 
     private static final Set<String> SORT_FIELDS = Set.of(
             "post_id", "title", "created_at", "updated_at", "order_no", "view_count", "sermon_date");
+    private static final Map<String, Integer> ATTACHMENT_LIMITS = Map.ofEntries(
+            Map.entry("DEFAULT", 5),
+            Map.entry("SERMON", 5),
+            Map.entry("MEMBER_NEWS", 5),
+            Map.entry("PINNABLE", 3),
+            Map.entry("GALLERY", 10),
+            Map.entry("MISSION_GALLERY", 10),
+            Map.entry("SCHOOL_GALLERY", 10),
+            Map.entry("YOUTH_GALLERY", 10),
+            Map.entry("SINGLE_IMAGE", 1),
+            Map.entry("POPUP", 1),
+            Map.entry("SLIDE", 1));
     private final ArticleMapper articleMapper;
     private final PasswordEncoder passwordEncoder;
     private final AttachmentService attachmentService;
@@ -154,6 +169,7 @@ public class ArticleService {
         TenantScope scope = tenantDomains.requireCurrentScope();
         String actor = userService.requireCurrentUser(httpRequest).userId();
         String ip = httpRequest.getRemoteAddr();
+        int attachmentLimit = attachmentLimit(request);
         BoardTemplateStrategy strategy = strategyMap.get(request.getTemplateCode());
         if (strategy != null) {
             strategy.validate(request);
@@ -194,18 +210,18 @@ public class ArticleService {
             articleMapper.updateGroupId(scope, request.getArticleId());
         }
 
-        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
-            List<AttachmentDto> uploadedFiles = attachmentService.uploadFiles(
-                    "post", String.valueOf(request.getArticleId()),
-                    request.getFiles(), null, ip, "attachment");
+        attachmentService.attachDraftEditorFiles(request.getEditorDraftRef(), request.getArticleId(), request.getCont());
 
-            // ★ SINGLE_IMAGE/POPUP/SLIDE 템플릿이고 파일이 1개 이상이면 썸네일로 설정
-            if (("SINGLE_IMAGE".equals(request.getTemplateCode()) ||
-                 "POPUP".equals(request.getTemplateCode()) ||
-                 "SLIDE".equals(request.getTemplateCode())) &&
-                uploadedFiles != null && !uploadedFiles.isEmpty()) {
-                articleMapper.updateThumbnail(scope, request.getArticleId(), uploadedFiles.get(0).getFileId(), actor, ip);
-            }
+        List<AttachmentDto> uploadedFiles = attachmentService.saveFiles(
+                "post", String.valueOf(request.getArticleId()),
+                request.getFiles(), request.getDeletedFileIds(), attachmentLimit, allowedAttachments(request));
+
+        // ★ SINGLE_IMAGE/POPUP/SLIDE 템플릿이고 파일이 1개 이상이면 썸네일로 설정
+        if (("SINGLE_IMAGE".equals(request.getTemplateCode()) ||
+             "POPUP".equals(request.getTemplateCode()) ||
+             "SLIDE".equals(request.getTemplateCode())) &&
+            uploadedFiles != null && !uploadedFiles.isEmpty()) {
+            articleMapper.updateThumbnail(scope, request.getArticleId(), uploadedFiles.get(0).getFileId(), actor, ip);
         }
 
         return articleMapper.selectById(scope, request.getArticleId());
@@ -220,6 +236,12 @@ public class ArticleService {
         if (existing == null) {
             throw new RuntimeException("존재하지 않는 게시글입니다.");
         }
+        int attachmentLimit = attachmentLimit(request);
+        if (!request.getMenuKey().equals(existing.getMenuKey())
+                || (!"BANNER".equals(existing.getMenuKey())
+                    && !request.getTemplateCode().equals(existing.getTemplateCode()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "게시글의 게시판 유형을 변경할 수 없습니다.");
+        }
 
         if (StringUtils.hasText(request.getPassword()) && !request.getPassword().equals(existing.getPasswordHash())) {
             request.setPasswordHash(passwordEncoder.encode(request.getPassword()));
@@ -232,20 +254,47 @@ public class ArticleService {
 
         articleMapper.update(scope, request, actor, ip);
 
-        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
-            List<AttachmentDto> uploadedFiles = attachmentService.uploadFiles(
-                    "post", String.valueOf(request.getArticleId()),
-                    request.getFiles(), null, ip, "attachment");
+        List<AttachmentDto> uploadedFiles = attachmentService.saveFiles(
+                "post", String.valueOf(request.getArticleId()),
+                request.getFiles(), request.getDeletedFileIds(), attachmentLimit, allowedAttachments(request));
 
-            if (("SINGLE_IMAGE".equals(request.getTemplateCode()) ||
-                 "POPUP".equals(request.getTemplateCode()) ||
-                 "SLIDE".equals(request.getTemplateCode())) &&
-                uploadedFiles != null && !uploadedFiles.isEmpty()) {
-                articleMapper.updateThumbnail(scope, request.getArticleId(), uploadedFiles.get(0).getFileId(), actor, ip);
-            }
+        attachmentService.reconcilePostEditorFiles(request.getArticleId(), request.getCont());
+
+        if (("SINGLE_IMAGE".equals(request.getTemplateCode()) ||
+             "POPUP".equals(request.getTemplateCode()) ||
+             "SLIDE".equals(request.getTemplateCode())) &&
+            uploadedFiles != null && !uploadedFiles.isEmpty()) {
+            articleMapper.updateThumbnail(scope, request.getArticleId(), uploadedFiles.get(0).getFileId(), actor, ip);
         }
 
         return articleMapper.selectById(scope, request.getArticleId());
+    }
+
+    private Set<String> allowedAttachments(ArticleRequest request) {
+        return switch (request.getTemplateCode()) {
+            case "DEFAULT", "SERMON", "MEMBER_NEWS" -> AttachmentFilePolicy.DOCUMENTS_AND_IMAGES;
+            case "PINNABLE" -> AttachmentFilePolicy.NOTICE_FILES;
+            default -> AttachmentFilePolicy.IMAGES;
+        };
+    }
+
+    private static int attachmentLimit(ArticleRequest request) {
+        String template = request.getTemplateCode();
+        String menu = request.getMenuKey();
+        if (!StringUtils.hasText(template) || !StringUtils.hasText(menu)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "게시판 유형이 필요합니다.");
+        }
+        Integer maximum = ATTACHMENT_LIMITS.get(template);
+        String expectedMenu = ("POPUP".equals(template) || "SLIDE".equals(template)) ? "BANNER" : template;
+        if (maximum == null || (!expectedMenu.equals(menu)
+                && !("DEFAULT".equals(template) && "SERMON".equals(menu)))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 게시판 유형입니다.");
+        }
+        Integer requested = request.getAttachmentMaxFiles();
+        if (requested != null && requested < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "첨부파일 개수 제한이 올바르지 않습니다.");
+        }
+        return requested == null ? maximum : Math.min(maximum, requested);
     }
 
     @Transactional

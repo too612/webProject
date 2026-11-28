@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import com.main.app.common.tenant.TenantScope;
+import com.main.app.common.chatbot.provider.ChatbotHistoryMapper;
 import com.main.app.official.about.history.dto.HistoryEventDto;
 import com.main.app.official.about.history.dto.HistoryYearDto;
 
@@ -36,13 +37,17 @@ class ScopedHistoryMapperDatabaseTest {
             assertThat(input).isNotNull();
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
+        String chatbotResource = "mapper/common/chatbot/provider/ChatbotHistoryMapper.xml";
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(chatbotResource)) {
+            assertThat(input).isNotNull();
+            new XMLMapperBuilder(input, configuration, chatbotResource, configuration.getSqlFragments()).parse();
+        }
         var factory = new SqlSessionFactoryBuilder().build(configuration);
 
         try (var connection = DriverManager.getConnection(url, user, password)) {
             connection.setAutoCommit(false);
             try (var session = factory.openSession(connection); var statement = connection.createStatement()) {
                 try {
-                    statement.execute(Files.readString(Path.of("docs", "table_prerequisites.sql")));
                     for (String file : new String[] { "com_corp.sql", "org_history_year.sql", "org_history_event.sql" }) {
                         statement.execute(Files.readString(Path.of("docs", "table", file)));
                     }
@@ -61,12 +66,19 @@ class ScopedHistoryMapperDatabaseTest {
                                    (102, 1, 99, 42, '01.01', 'B1', 'test');
                             """);
                     var mapper = session.getMapper(ScopedHistoryMapper.class);
+                    var chatbotMapper = session.getMapper(ChatbotHistoryMapper.class);
                     var a1 = new TenantScope(101, 1);
                     var a2 = new TenantScope(101, 2);
                     var b1 = new TenantScope(102, 1);
 
                     assertThat(mapper.selectYears(a1)).extracting(HistoryYearDto::getYearLabel).containsExactly("A1");
                     assertThat(mapper.selectEvents(a2)).extracting(HistoryEventDto::getDescription).containsExactly("A2");
+                    assertThat(chatbotMapper.selectHistory(a1))
+                            .extracting(ChatbotHistoryMapper.HistoryRow::getDescription).containsExactly("A1");
+                    assertThat(chatbotMapper.selectHistory(a2))
+                            .extracting(ChatbotHistoryMapper.HistoryRow::getDescription).containsExactly("A2");
+                    assertThat(chatbotMapper.selectHistory(b1))
+                            .extracting(ChatbotHistoryMapper.HistoryRow::getDescription).containsExactly("B1");
                     var year = mapper.selectYears(a1).getFirst();
                     year.setYearLabel("Changed");
                     assertThat(mapper.updateYear(a1, year, "operator", "127.0.0.1")).isEqualTo(1);

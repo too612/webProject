@@ -670,6 +670,7 @@ export default function Editor({
       lastEmittedHtmlRef.current = incoming;
 
       requestAnimationFrame(() => {
+        if (editor.isDestroyed) return;
         const root = editor.view.dom as HTMLElement;
         root.querySelectorAll("img").forEach((imageNode) => {
           const imageElement = imageNode as HTMLImageElement;
@@ -756,7 +757,7 @@ export default function Editor({
       return;
     }
 
-    const root = editor.view.dom;
+    let root: HTMLElement | null = null;
 
     const markDragging = (event: Event) => {
       const target = event.target as HTMLElement | null;
@@ -768,15 +769,11 @@ export default function Editor({
 
     const clearDragging = () => {
       root
-        .querySelectorAll('img[data-dragging-image="true"]')
+        ?.querySelectorAll('img[data-dragging-image="true"]')
         .forEach((node) => {
           node.removeAttribute("data-dragging-image");
         });
     };
-
-    root.addEventListener("dragstart", markDragging, true);
-    root.addEventListener("dragend", clearDragging, true);
-    root.addEventListener("drop", clearDragging, true);
 
     const trackImageSelection = (event: Event) => {
       const target = event.target as HTMLElement | null;
@@ -803,15 +800,33 @@ export default function Editor({
       }
     };
 
-    root.addEventListener("pointerdown", trackImageSelection, true);
-    root.addEventListener("click", trackImageSelection, true);
-
-    return () => {
+    const detachListeners = () => {
+      if (!root) return;
       root.removeEventListener("dragstart", markDragging, true);
       root.removeEventListener("dragend", clearDragging, true);
       root.removeEventListener("drop", clearDragging, true);
       root.removeEventListener("pointerdown", trackImageSelection, true);
       root.removeEventListener("click", trackImageSelection, true);
+      root = null;
+    };
+    const attachListeners = () => {
+      detachListeners();
+      if (editor.isDestroyed) return;
+      root = editor.view.dom;
+      root.addEventListener("dragstart", markDragging, true);
+      root.addEventListener("dragend", clearDragging, true);
+      root.addEventListener("drop", clearDragging, true);
+      root.addEventListener("pointerdown", trackImageSelection, true);
+      root.addEventListener("click", trackImageSelection, true);
+    };
+    editor.on("mount", attachListeners);
+    editor.on("unmount", detachListeners);
+    attachListeners();
+
+    return () => {
+      editor.off("mount", attachListeners);
+      editor.off("unmount", detachListeners);
+      detachListeners();
     };
   }, [editor]);
 

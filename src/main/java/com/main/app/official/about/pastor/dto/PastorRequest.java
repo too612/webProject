@@ -14,9 +14,7 @@ public class PastorRequest {
     private String addressLine1;
     private String addressLine2;
     private String introduction;
+    private String displayMode;
     private List<Long> deletedFileIds;
-    private String createdBy;
-    private String createdIp;
-    private String updatedBy;
-    private String updatedIp;
+    private Integer attachmentMaxFiles;
 }

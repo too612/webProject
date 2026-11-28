@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.common.chatbot.provider.ChatbotPastorMapper">
+
+    <resultMap id="profileResultMap" type="com.main.app.common.chatbot.provider.ChatbotPastorMapper$Profile">
+        <id property="tenantId" column="tenant_id"/>
+        <id property="branchId" column="branch_id"/>
+        <result property="chiefName" column="chief_name"/>
+        <result property="introduction" column="introduction"/>
+    </resultMap>
+
+    <select id="selectProfile" resultMap="profileResultMap">
+        SELECT tenant_id, branch_id, chief_name, introduction
+          FROM com_corp
+         WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+           AND NOT is_deleted AND is_active
+           AND NOT pastor_profile_deleted
+    </select>
+
+</mapper>
