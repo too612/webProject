@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
 class HistoryIdentifierTest {
     @Test
     void responsePreservesIdentifiersAndRequestAcceptsFullWidthValues() throws Exception {
-        var mapper = mock(ScopedHistoryMapper.class);
+        var mapper = mock(HistoryMapper.class);
         var scope = new TenantScope(101, 2);
         var year = new HistoryYearDto();
         year.setHistoryId(Long.MAX_VALUE);

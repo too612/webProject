@@ -102,7 +102,7 @@ Mapper의 `scope` 파라미터를 `@Param("scope")`로 선언하고 XML에는 �
 | 구분 | 현재 호출·역할 | 정리 시 확인 사항 |
 |---|---|---|
 | 인사 발령·겸직 | `PersonnelMoveService`와 발령 적용은 기존 `PersonnelMoveMapper`를 사용합니다. `ScopedAssignmentMapper`, `ScopedConcurrentMapper`는 현재 운영 Java 호출처 없이 별도 DB 테스트가 있습니다. | 번호 발급, 버전·잠금, 적용과 감사 동작이 달라 단순 대체하지 않습니다. |
-| 연혁 | `HistoryService`는 `ScopedHistoryMapper`를 사용합니다. 기존 `HistoryMapper`는 레거시 원본 테이블용입니다. | 원본 이관·감사 보존과 신규 테이블의 잠금·차이 저장을 유지해야 합니다. |
+| 연혁 | `HistoryService`는 `HistoryMapper`를 사용해 요청 범위의 신규 연혁 테이블을 처리합니다. | 기존 `com_history` 원본과 이관·감사 데이터는 보존하고, 신규 테이블의 범위 지정·잠금·차이 저장을 유지해야 합니다. |
 | 권한 | `PermissionService`는 `PermissionMapper`와 기존 역할 테이블을 사용합니다. `ScopedPermissionMapper`는 다른 권한 테이블에 대한 별도 테스트 구현입니다. | 역할 데이터 기준과 합산 규칙이 달라 운영 데이터 확인 없이 합치지 않습니다. |
 | 코드 | `CodeMapper`는 고정 예시 목록이고 `ScopedCodeMapper`는 사업장별 `com_code` CRUD입니다. | 응답 모델과 데이터 원천이 달라 서로 바꿔 쓸 수 없습니다. |
 | 스케줄러 | `SchedulerManager`는 기존 스케줄러입니다. `ScopedSchedulerRegistrar`·`ScopedSchedulerExecutor`는 자동 등록되지 않은 별도 구현입니다. | HTTP 세션이 없는 작업의 범위, 등록·잠금·이력·권한과 이관 방식을 결정한 뒤 전환합니다. |

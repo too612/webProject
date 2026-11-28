@@ -34,7 +34,7 @@
 - [기존 연도](../../table/com_history.sql)와 [기존 사건](../../table/com_history_event.sql)도 기관·사업장 컬럼과 복합 PK를 사용하고 사건은 같은 사업장의 연도를 참조합니다. `(1, 1)` 기관·사업장과 이 두 테이블을 먼저 만들고 [연도 기준 seed](../../table_seed/com_history_seed.sql), [사건 기준 seed](../../table_seed/com_history_event_seed.sql) 순으로 실행합니다.
 - 위 seed는 운영 데이터 백업이 아닙니다. `reg_*`/`upd_*` 원본 컬럼을 보존하면서 표준 감사 컬럼에는 기준 초기값을 넣습니다. 두 종류의 컬럼은 자동 동기화되지 않습니다. 시퀀스는 트랜잭션 롤백 대상이 아니므로 seed 실행 중 쓰기 및 ID 발급을 중지해야 합니다.
 - [연혁 기준 seed 테스트](../../../src/test/resources/sql/history_rebuild_seed_test.sql)는 원본 복원용 seed를 빈 임시 DB에서 검증합니다. 이 seed는 새 테이블을 직접 채우지 않습니다. 기준 데이터를 재생성할 때도 seed 적재 후 아래의 범위 지정 이관을 별도로 실행합니다.
-- [연혁 서비스](../../../src/main/java/com/main/app/official/about/history/HistoryService.java)는 [범위 지정 매퍼](../../../src/main/java/com/main/app/official/about/history/ScopedHistoryMapper.java)를 사용하며, 챗봇은 [전용 조회 서비스](../../../src/main/java/com/main/app/common/chatbot/provider/ChatbotHistoryService.java)에서 별도로 조회합니다. API와 챗봇 모두 요청 도메인을 `com_corp`의 범위로 해석합니다. 쓰기 작업자는 요청 본문이 아닌 인증 세션의 `userId`, IP는 서버 요청의 원격 주소를 사용합니다.
+- [연혁 서비스](../../../src/main/java/com/main/app/official/about/history/HistoryService.java)는 [HistoryMapper](../../../src/main/java/com/main/app/official/about/history/HistoryMapper.java)로 요청 사업장 범위를 적용하며, 챗봇은 [전용 조회 서비스](../../../src/main/java/com/main/app/common/chatbot/provider/ChatbotHistoryService.java)에서 별도로 조회합니다. API와 챗봇 모두 요청 도메인을 `com_corp`의 범위로 해석합니다. 쓰기 작업자는 요청 본문이 아닌 인증 세션의 `userId`, IP는 서버 요청의 원격 주소를 사용합니다.
 - 저장은 기존 연도·사건 ID를 유지하는 차이 반영 방식이며, 빠진 공개 항목은 표준 감사값과 함께 소프트 삭제합니다. 비공개(`use_yn='N'`) 항목은 일반 저장에서 유지하되, 해당 연도 삭제나 전체 삭제에서는 같이 소프트 삭제합니다. 타 사업장·다른 부모·삭제된 ID 및 중복 ID는 거부합니다. 응답 ID는 bigint 정밀도 손실을 막는 문자열입니다.
 - 모든 쓰기는 활성 `com_corp` 행을 `FOR UPDATE`로 잠그므로 빈 연혁도 같은 사업장의 다른 저장과 직렬화됩니다. 별도 버전 기반 낙관적 잠금은 아니며, 여전히 유효한 ID를 사용하는 동시 편집은 나중에 완료된 저장이 우선합니다.
 - 미삭제 연도만 `live_year_no` 생성 컬럼으로 유일성을 검사합니다. 유일성 제약을 트랜잭션 종료 시 검사하므로 삭제한 연도의 재등록과 기존 두 연도의 연도값 교환을 지원합니다. 실제 배포 전 반드시 최신 연도 DDL 또는 아래 이관 SQL의 제약 업그레이드를 적용합니다.
@@ -49,8 +49,8 @@
 3. 과거 절차에는 저장소 루트에서 사업장별 `psql` 명령으로 이관 SQL을 실행하는 단계가 있었으나, 해당 SQL은 현재 저장소에 없습니다. 이 기록만으로 이관을 실행하지 않습니다.
 4. 이관은 원본 ID·이미지 JSON·사용 여부·정렬·표준 감사·삭제 메타데이터를 그대로 복사하고 건수와 각 행을 대조합니다. 고아 사건, 삭제 연도 밑의 미삭제 사건, 잘못된 이미지 배열, 빈 원본, 잘못된 범위, 재실행은 거부합니다. 시퀀스는 전체 신규 데이터와 기존 발급 상한보다 커지며 `ALTER SEQUENCE RESTART`를 사용해 실패 시 함께 롤백합니다.
 5. 각 도메인에서 조회·저장·삭제와 첨부 접근을 확인한 뒤 쓰기를 엽니다. 이 작업에서는 운영 DB에 이관이나 DROP을 실행하지 않았습니다.
-6. **기존 `com_history`·`com_history_event`는 아직 제거하지 않습니다.** 런타임 서비스에서는 사용하지 않지만 이관 원본·기준 seed 복원 및 원본 `reg_*`/`upd_*` 보존에 필요합니다. 신규 테이블에는 표준 감사값만 옮기므로 레거시 원본 컬럼은 백업과 기존 테이블에 남습니다. 기존 Java/XML도 미연결 레거시로 보존합니다.
-7. 실제 이관 대조, 새 경로의 운영 확인, 외부 참조 조사, 레거시 감사 보존 승인과 백업 복원 연습까지 완료한 후에만 기존 테이블·seed·레거시 매퍼 제거를 별도로 결정합니다. 새 테이블에 쓰기가 시작되면 원본은 최신 사본이 아니므로 앱만 되돌리는 롤백은 금지합니다. 쓰기 중지 후 검증된 역이관 또는 신규 변경분을 포함한 복구 절차가 필요합니다.
+6. **기존 `com_history`·`com_history_event`와 원본 seed는 아직 제거하지 않습니다.** 런타임 서비스에서는 사용하지 않지만 이관 원본·기준 seed 복원 및 원본 `reg_*`/`upd_*` 보존에 필요합니다. 신규 테이블에는 표준 감사값만 옮기므로 레거시 원본 컬럼은 백업과 기존 테이블에 남습니다. 사용하지 않는 구형 History Java/XML Mapper는 제거했으며, 현재 화면은 신규 `HistoryMapper`를 사용합니다.
+7. 실제 이관 대조, 새 경로의 운영 확인, 외부 참조 조사, 레거시 감사 보존 승인과 백업 복원 연습까지 완료한 후에만 기존 테이블·seed 제거를 별도로 결정합니다. 새 테이블에 쓰기가 시작되면 원본은 최신 사본이 아니므로 앱만 되돌리는 롤백은 금지합니다. 쓰기 중지 후 검증된 역이관 또는 신규 변경분을 포함한 복구 절차가 필요합니다.
 
 - [서비스 DB 테스트](../../../src/test/java/com/main/app/official/about/history/HistoryServiceDatabaseTest.java)는 기존 테이블 없이 실제 신규 DDL·매퍼·서비스 트랜잭션을 검증합니다. 별도 빈 임시 PostgreSQL DB에 `TENANT_TEST_JDBC_URL`, `TENANT_TEST_DB_USER`, `TENANT_TEST_DB_PASSWORD`를 설정하고 `.\gradlew.bat test --tests "com.main.app.official.about.history.*"`를 실행합니다. 실패와 skip이 모두 0인지 확인합니다.
 - 과거 이관 SQL fixture는 기존·신규 연혁 DDL을 모두 설치한 빈 임시 DB에서 3개 범위의 동일 bigint ID, 감사값·삭제 상태·이미지 JSON, 시퀀스 비역행과 원본 유지 여부를 검사하도록 작성됐습니다. fixture 파일은 현재 저장소에 없습니다.

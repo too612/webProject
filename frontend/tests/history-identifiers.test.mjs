@@ -103,7 +103,7 @@ test("조회 실패 시 저장을 막고 재조회하며 저장 실패에도 편
       if (path === "/api/official/about/history/getInfo") {
         return route.fulfill({ json: { success: true, statusCode: 200, data: {
           timeline: [{ historyId: badRead ? "bad-id" : "9223372036854775807", year: "2020",
-            events: [{ eventId: "9223372036854775806", date: "01.01", description: "Original", images: [], imageIds: [] }] }],
+            events: [{ eventId: "9223372036854775806", date: "01.01", description: "Original", images: [], imageIds: ["9007199254740993"] }] }],
         } } });
       }
       if (path === "/api/official/about/history/setUpdate") {
@@ -126,12 +126,14 @@ test("조회 실패 시 저장을 막고 재조회하며 저장 실패에도 편
     await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
     await page.getByText("연도 1", { exact: true }).click();
     await page.getByPlaceholder("이벤트 내용").fill("Edited");
+    await page.getByRole("button", { name: "이미지 삭제" }).click();
     await page.getByRole("button", { name: "저장", exact: true }).click();
     await expect(page.getByText("저장 실패")).toBeVisible();
     await expect(page.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
     await expect(page.getByPlaceholder("이벤트 내용")).toHaveValue("Edited");
     assert.equal(savedRequest.timeline[0].historyId, "9223372036854775807");
     assert.equal(savedRequest.timeline[0].events[0].eventId, "9223372036854775806");
+    assert.deepEqual(savedRequest.deletedFileIds, ["9007199254740993"]);
     await page.getByRole("button", { name: "다시 불러오기" }).click();
     await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
   } finally {

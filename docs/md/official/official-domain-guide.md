@@ -155,6 +155,9 @@ frontend/src/official/about/pastor/
 - `SaveCommand`처럼 일반 클래스로 구현한 Mapper 입력은 MyBatis 바인딩을 위해 `MapperContext`의 공통값을 JavaBean getter로 노출한다. 공통값은 별도로 설정하지 않고 검증된 `context`에서만 파생한다.
 - `ctx` 접근자는 서버가 확인한 컨텍스트 전용이다. 업무 입력에서 재정의하거나 클라이언트 입력으로 대체하지 않는다. 변경 대상 직급 등 업무값은 별도 필드로 구분하며, 공통 인터페이스가 직급·권한을 자동 검증한다고 가정하지 않는다.
 - 범용 Map이나 요청 DTO 상속 대신 명시적인 필드의 입력 객체를 사용한다. pastor의 등록·수정 입력은 각 메서드에서 구성하므로 기본값과 필드가 일치하도록 유지하고 Mapper 프록시 전달 및 실제 JDBC 파라미터 바인딩을 테스트한다.
+- Mapper 입력을 한 객체로 감싸는 것만으로 Pastor 패턴을 적용한 것이 아니다. 변경 command는 업무 필드를 루트 속성으로 노출하고, 대응 XML도 `#{yearLabel}`, `#{eventDate}`처럼 루트 속성을 바인딩한다. DTO를 command 안에 중첩해 `#{year.yearLabel}`처럼 다시 여러 단계로 참조하지 않는다.
+- Mapper 인터페이스를 바꾸면 XML도 같은 변경에서 함께 수정한다. namespace와 statement id, 입력 속성, 결과 DTO 매핑, 생성 키 `keyProperty`가 실제 Java 타입과 맞아야 한다. 조회 결과는 필요에 따라 명시적 `resultMap`으로 필드 대응을 드러내고, SQL 컬럼·SET·WHERE 정렬은 [PastorMapper.xml](../../../src/main/resources/mapper/official/about/pastor/PastorMapper.xml)을 비교 기준으로 삼는다. 주석 추가만으로 구조 변경을 대체하지 않는다.
+- Mapper 검증은 프록시 호출 여부에 그치지 않고 MyBatis `ParameterHandler`로 조회 범위와 각 command의 실제 바인딩 값·순서를 확인한다. DB 환경변수가 없어 통합 테스트가 건너뛰어도 이 바인딩 검증과 XML statement 파싱은 실행 가능한 테스트로 유지한다.
 
 ### 첨부파일
 
@@ -201,6 +204,7 @@ frontend/src/official/about/pastor/
 ## 기존 기능을 기준 구현처럼 개선할 때
 
 - 사용자가 “기존 기능을 Pastor처럼” 또는 “Pastor와 같은 형식으로” 개편해 달라고 하면, 기본 범위는 Pastor의 역할 분리와 개발자 친화적인 작성 방식을 참고해 구조를 개선하는 것이다. 이를 Pastor의 업무 모델, 화면 흐름, API·저장 계약까지 동일하게 바꾸라는 뜻으로 해석하지 않는다.
-- 먼저 기존 기능과 Pastor의 파일 역할 및 요청 흐름을 비교하고, 이미 같은 책임 분리가 되어 있는 부분은 불필요하게 다시 나누거나 이름을 바꾸지 않는다. 필요한 차이만 좁혀 수정하고, 업무 동작이나 계약을 바꿀 필요가 있다면 그 변경을 별도 요구사항으로 다룬다.
+- 먼저 대상의 Controller, Service, Mapper 인터페이스, Mapper XML을 각각 Pastor 대응 파일과 직접 비교한다. 요청한 계층마다 실제 구현 구조를 적용하고, 주석만 추가하거나 Java 변경으로 XML 변경을 대신하지 않는다. 이미 같은 책임 분리가 되어 있는 부분은 불필요하게 다시 나누거나 이름을 바꾸지 않는다. 필요한 차이만 좁혀 수정하고, 업무 동작이나 계약을 바꿀 필요가 있다면 그 변경을 별도 요구사항으로 다룬다.
 - 예를 들어 `official/about/history`를 Pastor처럼 개선하더라도 연도-사건 구조, `/about/history` 조회와 보호된 `/about/history/write` 화면, 기존 API·저장 방식, 첨부 ID와 레거시 이미지 경로, 기관·사업장 범위, 잠금·소프트 삭제 동작을 유지한다. History를 Pastor의 단일 프로필 화면이나 멀티파트 저장 구조로 바꾸거나 별도 소비자인 챗봇 연혁 조회와 합치지 않는다.
+- History 변경 command는 `HistoryDto`의 루트 필드로 업무값과 `MapperContext`를 제공한다. `HistoryMapper.xml`도 해당 루트 필드와 루트 `keyProperty`를 사용하고, 조회 DTO는 명시적 resultMap으로 매핑한다. History의 XML 검증은 `HistoryMapperDatabaseTest`의 전체 statement 확인 및 MyBatis 파라미터 바인딩 테스트를 포함한다.
 - 개선 후에는 보존할 계약과 실제 변경점을 함께 요약하고, 대상 기능의 관련 테스트 및 빌드로 회귀를 확인한다.

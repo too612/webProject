@@ -48,7 +48,7 @@ class HistoryServiceDatabaseTest {
     private String password;
     private HistoryService service;
     private TransactionTemplate transaction;
-    private ScopedHistoryMapper mapper;
+    private HistoryMapper mapper;
 
     @BeforeEach
     void prepare() throws Exception {
@@ -84,11 +84,11 @@ class HistoryServiceDatabaseTest {
         }
         var config = new Configuration(new Environment("history-service", new SpringManagedTransactionFactory(), source));
         config.setMapUnderscoreToCamelCase(true);
-        String resource = "mapper/official/about/history/ScopedHistoryMapper.xml";
+        String resource = "mapper/official/about/history/HistoryMapper.xml";
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
             new XMLMapperBuilder(input, config, resource, config.getSqlFragments()).parse();
         }
-        mapper = new SqlSessionTemplate(new SqlSessionFactoryBuilder().build(config)).getMapper(ScopedHistoryMapper.class);
+        mapper = new SqlSessionTemplate(new SqlSessionFactoryBuilder().build(config)).getMapper(HistoryMapper.class);
         var manager = new DataSourceTransactionManager(source);
         transaction = new TransactionTemplate(manager);
         var proxy = new ProxyFactory(new HistoryService(mapper, attachments, json));

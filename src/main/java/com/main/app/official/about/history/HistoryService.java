@@ -1,26 +1,32 @@
 package com.main.app.official.about.history;
 
-import com.main.app.common.attachment.AttachmentService;
-import com.main.app.common.attachment.dto.AttachmentDto;
-import com.main.app.common.tenant.TenantScope;
-import com.main.app.official.about.history.dto.HistoryDto;
-import com.main.app.official.about.history.dto.HistoryEventDto;
-import com.main.app.official.about.history.dto.HistoryRequest;
-import com.main.app.official.about.history.dto.HistoryYearDto;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Isolation;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Objects;
+import java.util.Set;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.main.app.common.attachment.AttachmentService;
+import com.main.app.common.attachment.dto.AttachmentDto;
+import com.main.app.common.context.RequestContext;
+import com.main.app.common.tenant.TenantScope;
+import com.main.app.official.about.history.dto.HistoryDto;
+import com.main.app.official.about.history.dto.HistoryDto.DeleteEventCommand;
+import com.main.app.official.about.history.dto.HistoryDto.DeleteYearCommand;
+import com.main.app.official.about.history.dto.HistoryDto.SaveEventCommand;
+import com.main.app.official.about.history.dto.HistoryDto.SaveYearCommand;
+import com.main.app.official.about.history.dto.HistoryEventDto;
+import com.main.app.official.about.history.dto.HistoryRequest;
+import com.main.app.official.about.history.dto.HistoryYearDto;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -28,10 +34,15 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 public class HistoryService {
 
-    private final ScopedHistoryMapper historyMapper;
+    private final HistoryMapper historyMapper;
     private final AttachmentService attachmentService;
     private final ObjectMapper objectMapper;
 
+    /**
+     * 현재 사업장의 공개 연도와 사건을 조회하고 첨부 ID를 화면용 URL과 분리한다.
+     * @param scope 요청에서 확인한 기관·사업장 범위
+     * @return 공개 가능한 연혁 목록
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public HistoryDto getHistory(TenantScope scope) {
         HistoryDto dto = new HistoryDto();
@@ -75,6 +86,7 @@ public class HistoryService {
         return dto;
     }
 
+    /** JSONB 이미지 목록을 타입과 배열 구조를 확인해 문자열 목록으로 변환한다. */
     private List<String> parseImages(String imagesJson) {
         if (imagesJson == null || imagesJson.isBlank()) {
             return Collections.emptyList();
@@ -93,19 +105,36 @@ public class HistoryService {
         return images;
     }
 
+    /**
+     * 새 연혁을 등록한다.
+     * @param scope 요청에서 확인한 기관·사업장 범위
+     * @param request 저장할 연혁 목록
+     * @param actor 인증 세션의 작업자 ID
+     * @param ip 요청 원격 주소
+     */
     @Transactional
     public void setCreate(TenantScope scope, HistoryRequest request, String actor, String ip) {
         saveInternal(scope, request, actor, ip);
     }
 
+    /**
+     * 기존 연혁을 요청 내용과 동기화한다.
+     * @param scope 요청에서 확인한 기관·사업장 범위
+     * @param request 저장할 연혁 목록
+     * @param actor 인증 세션의 작업자 ID
+     * @param ip 요청 원격 주소
+     */
     @Transactional
     public void setUpdate(TenantScope scope, HistoryRequest request, String actor, String ip) {
         saveInternal(scope, request, actor, ip);
     }
 
+    /** 연도·사건의 범위, 식별자, 첨부 소유권을 확인한 뒤 차이를 저장한다. */
     private void saveInternal(TenantScope scope, HistoryRequest request, String actor, String ip) {
         validateRequest(request);
         lock(scope, actor);
+        RequestContext context = mapperContext(scope, actor, ip);
+        // Include hidden rows so submitted identifiers cannot revive or overwrite them.
         List<HistoryYearDto> years = historyMapper.selectStoredYears(scope);
         List<HistoryEventDto> events = historyMapper.selectStoredEvents(scope);
         Map<Long, HistoryYearDto> yearsById = new HashMap<>();
@@ -118,6 +147,7 @@ public class HistoryService {
         }
         Set<Long> retainedYears = new HashSet<>();
         Set<Long> retainedEvents = new HashSet<>();
+        // Validate every submitted ID and parent relationship before issuing mutations.
         for (var year : request.getTimeline()) {
             if (years.stream().anyMatch(existing -> !"Y".equals(existing.getUseYn())
                     && Objects.equals(existing.getYearNo(), parseYear(year.getYear())))) {
@@ -144,33 +174,38 @@ public class HistoryService {
         for (String fileId : collectRequestImageIds(request)) {
             requireHistoryFile(scope, fileId);
         }
+        // Remove events before years because a year can be deleted only after its events.
         for (var event : events) {
             var parent = yearsById.get(event.getHistoryId());
             if (parent != null && "Y".equals(parent.getUseYn())
                     && (!retainedYears.contains(parent.getHistoryId())
                         || ("Y".equals(event.getUseYn()) && !retainedEvents.contains(event.getEventId())))) {
-                requireChanged(historyMapper.deleteEvent(scope, event.getEventId(), actor, ip));
+                requireChanged(historyMapper.deleteEvent(new DeleteEventCommand(context, event.getEventId())));
             }
         }
         for (var year : years) {
             if ("Y".equals(year.getUseYn()) && !retainedYears.contains(year.getHistoryId())) {
-                requireChanged(historyMapper.deleteYear(scope, year.getHistoryId(), actor, ip));
+                requireChanged(historyMapper.deleteYear(new DeleteYearCommand(context, year.getHistoryId())));
             }
         }
         int yearOrder = 0;
+        // Recreate mapper rows from the request rather than mutating client DTOs.
         for (var yearItem : request.getTimeline()) {
             HistoryYearDto year = new HistoryYearDto();
             year.setHistoryId(yearItem.getHistoryId());
             year.setYearLabel(yearItem.getYear());
             year.setYearNo(parseYear(yearItem.getYear()));
             year.setSortOrder(++yearOrder);
+            SaveYearCommand yearCommand = new SaveYearCommand(
+                    context, year.getHistoryId(), year.getYearLabel(), year.getYearNo(), year.getSortOrder());
             if (year.getHistoryId() == null) {
-                requireChanged(historyMapper.insertYear(scope, year, actor, ip));
-                if (year.getHistoryId() == null) {
+                requireChanged(historyMapper.insertYear(yearCommand));
+                if (yearCommand.getHistoryId() == null) {
                     throw new IllegalStateException("연혁 연도 식별자를 생성하지 못했습니다.");
                 }
+                year.setHistoryId(yearCommand.getHistoryId());
             } else {
-                requireChanged(historyMapper.updateYear(scope, year, actor, ip));
+                requireChanged(historyMapper.updateYear(yearCommand));
             }
             int eventOrder = 0;
             for (var eventItem : yearItem.getEvents()) {
@@ -182,13 +217,17 @@ public class HistoryService {
                 event.setImages(objectMapper.writeValueAsString(
                         eventItem.getImages() == null ? List.of() : eventItem.getImages()));
                 event.setSortOrder(++eventOrder);
+                SaveEventCommand eventCommand = new SaveEventCommand(
+                        context, event.getEventId(), event.getHistoryId(), event.getEventDate(),
+                        event.getDescription(), event.getImages(), event.getSortOrder());
                 if (event.getEventId() == null) {
-                    requireChanged(historyMapper.insertEvent(scope, event, actor, ip));
+                    requireChanged(historyMapper.insertEvent(eventCommand));
                 } else {
-                    requireChanged(historyMapper.updateEvent(scope, event, actor, ip));
+                    requireChanged(historyMapper.updateEvent(eventCommand));
                 }
             }
         }
+        // Delete only attachments no longer referenced by any stored event.
         Set<String> remainingImageIds = collectImageIds(historyMapper.selectStoredEvents(scope));
         oldImageIds.removeAll(remainingImageIds);
         if (request.getDeletedFileIds() != null) {
@@ -203,17 +242,30 @@ public class HistoryService {
         deleteImages(scope, oldImageIds);
     }
 
+    /**
+     * 현재 사업장의 공개 연혁과 첨부를 모두 소프트 삭제한다.
+     * @param scope 요청에서 확인한 기관·사업장 범위
+     * @param actor 인증 세션의 작업자 ID
+     * @param ip 요청 원격 주소
+     */
     @Transactional
     public void delRemove(TenantScope scope, String actor, String ip) {
         lock(scope, actor);
+        RequestContext context = mapperContext(scope, actor, ip);
         Set<String> images = collectImageIds(historyMapper.selectStoredEvents(scope));
         for (var year : historyMapper.selectStoredYears(scope)) {
-            historyMapper.deleteEventsForYear(scope, year.getHistoryId(), actor, ip);
-            requireChanged(historyMapper.deleteYear(scope, year.getHistoryId(), actor, ip));
+            historyMapper.deleteEventsForYear(new DeleteYearCommand(context, year.getHistoryId()));
+            requireChanged(historyMapper.deleteYear(new DeleteYearCommand(context, year.getHistoryId())));
         }
         deleteImages(scope, images);
     }
 
+    /** Mapper 변경 입력에 사용할 검증된 범위와 감사값을 묶는다. */
+    private RequestContext mapperContext(TenantScope scope, String actor, String ip) {
+        return new RequestContext(scope, actor, ip, null);
+    }
+
+    /** 사업장 행 잠금으로 동시에 수행되는 연혁 저장을 직렬화한다. */
     private void lock(TenantScope scope, String actor) {
         if (actor == null || actor.isBlank() || actor.length() > 100) {
             throw new IllegalArgumentException("연혁 변경 작업자를 확인할 수 없습니다.");
@@ -223,12 +275,14 @@ public class HistoryService {
         }
     }
 
+    /** Mapper가 정확히 한 행을 변경했는지 확인한다. */
     private static void requireChanged(int rows) {
         if (rows != 1) {
             throw new IllegalStateException("연혁 정보가 변경되었습니다. 다시 조회해 주세요.");
         }
     }
 
+    /** 저장된 JSON 이미지 값에서 첨부 파일 ID만 모은다. */
     private Set<String> collectImageIds(List<HistoryEventDto> events) {
         Set<String> ids = new HashSet<>();
         for (HistoryEventDto event : events) {
@@ -237,6 +291,7 @@ public class HistoryService {
         return ids;
     }
 
+    /** 요청에 포함된 첨부 ID를 모아 현재 사업장의 소유권 검증에 사용한다. */
     private Set<String> collectRequestImageIds(HistoryRequest request) {
         Set<String> ids = new HashSet<>();
         if (request.getTimeline() != null) {
@@ -254,6 +309,7 @@ public class HistoryService {
         return ids;
     }
 
+    /** 첨부가 현재 사업장의 연혁에 속하는 파일인지 확인한다. */
     private AttachmentDto requireHistoryFile(TenantScope scope, String fileId) {
         var file = attachmentService.getFile(Long.parseLong(fileId));
         if (file == null || Boolean.TRUE.equals(file.getIsDeleted()) || !"history".equals(file.getPgmId())
@@ -264,6 +320,7 @@ public class HistoryService {
         return file;
     }
 
+    /** 연혁에서 더 이상 참조하지 않는 이미지를 소프트 삭제한다. */
     private void deleteImages(TenantScope scope, Set<String> imageIds) {
         for (String fileId : imageIds) {
             var file = attachmentService.getFile(Long.parseLong(fileId));
