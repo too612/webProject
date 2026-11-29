@@ -14,10 +14,10 @@ import {
   Phone,
   Train,
 } from "lucide-react";
+import { DetailPageShell } from "@/common/ui";
+import { useCorpInfo } from "@/common/corp/corpHook";
 import { useLocationInfo } from "./useLocationInfo";
-import { useCorpInfo } from "../../../common/corp/corpHook";
 import { DEFAULT_LOCATION_PAGE_CONTENT } from "./LocationModel";
-import { DetailPageShell } from "../../../common/ui";
 
 // 네이버 지도 SDK 타입 선언
 declare global {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { DetailPageShell } from "../../../common/ui";
+import { Button, DetailPageShell } from "@/common/ui";
 import { usePeopleContent } from "./peopleHook";
 import { DEFAULT_PEOPLE_CONTENT } from "./peopleModel";
 import PeoplePageWrite from "./peoplePageWrite";
@@ -119,6 +119,9 @@ export default function PeoplePageView() {
       {error && (
         <div className="text-sm text-red-700 bg-red-50 border border-red-100 px-4 py-3">
           {error}
+          <Button variant="outline" size="sm" onClick={loadPeopleContent} className="ml-3">
+            다시 불러오기
+          </Button>
         </div>
       )}
 

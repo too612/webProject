@@ -3,7 +3,20 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.main.app.official.about.location.LocationMapper">
 
-    <select id="selectLocationInfo" resultType="com.main.app.official.about.location.dto.LocationDto">
+    <resultMap id="locationResult" type="com.main.app.official.about.location.dto.LocationDto">
+        <result property="title" column="title"/>
+        <result property="subtitle" column="subtitle"/>
+        <result property="address" column="address"/>
+        <result property="phone" column="phone"/>
+        <result property="hours" column="hours"/>
+        <result property="notice" column="notice"/>
+        <result property="naverMapUrl" column="naverMapUrl"/>
+        <result property="kakaoMapUrl" column="kakaoMapUrl"/>
+        <result property="lat" column="lat"/>
+        <result property="lng" column="lng"/>
+    </resultMap>
+
+    <select id="selectLocationInfo" resultMap="locationResult">
         SELECT
             '다사랑교회 오시는 길' AS title,
             '교회 위치와 교통 안내를 확인하세요.' AS subtitle,

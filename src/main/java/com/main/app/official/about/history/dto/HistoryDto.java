@@ -31,6 +31,28 @@ public class HistoryDto {
         private List<String> imageIds;
     }
 
+    /** DB 조회용 연도 행이며 공개 응답과 식별자 타입이 다르다. */
+    @Data
+    public static class YearRow {
+        private Long historyId;
+        private String yearLabel;
+        private Integer yearNo;
+        private Integer sortOrder;
+        private String useYn;
+    }
+
+    /** DB 조회용 사건 행이며 images는 JSONB를 변환한 JSON 배열 문자열이다. */
+    @Data
+    public static class EventRow {
+        private Long eventId;
+        private Long historyId;
+        private String eventDate;
+        private String description;
+        private String images;
+        private Integer sortOrder;
+        private String useYn;
+    }
+
     /**
      * Service가 검증한 요청 컨텍스트와 연도 필드를 결합한 Mapper 입력이다.
      * SQL에서 컨텍스트와 업무 필드를 모두 루트 속성으로 참조한다.

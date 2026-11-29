@@ -12,7 +12,7 @@
 - 기능 단위 파일은 아래 형식을 따른다.
 - 다른 대분류 도메인은 구조와 역할 분리를 참고하되, 화면·API 계약은 업무에 맞게 설계한다. 기준 기능을 그대로 복제하지 않는다.
 - 프론트 기능 경로와 API, Controller, Service, Mapper, XML은 동일한 도메인/기능 이름으로 연결한다.
-- 조회 SQL이 같더라도 기능 간 API/Service/Mapper를 공유하지 않고 각 기능의 XML에서 독립 관리한다.
+- 조회 SQL이 같더라도 기능 간 API/Service/Mapper를 공유하지 않고 각 기능의 XML에서 독립 관리한다. 다른 Mapper XML의 `<sql>` 조각을 `<include>`로 참조하지 말고 각 Mapper XML에 SQL을 직접 작성한다. 내용이 중복되더라도 파일 간 참조보다 각 Mapper의 독립성을 우선한다.
 - Mapper Java는 XML 연결 인터페이스로 사용하며 SQL은 어노테이션에 작성하지 않는다.
 
 ### 선교 화면 조회 흐름
@@ -151,12 +151,14 @@ frontend/src/official/about/pastor/
 
 - Service는 기본값을 보정한 업무 필드와 검증된 서버 컨텍스트를 타입 객체로 합쳐 Mapper에 전달한다. 클라이언트의 `PastorRequest`에 기관·사업장·감사 필드를 추가하지 않는다.
 - pastor의 Mapper 입력 타입은 별도 파일 대신 기존 `PastorDto` 내부에 둔다. 등록·수정은 생성 후 setter로 값을 설정하는 `PastorDto.SaveCommand`, 삭제는 범위와 감사정보만 담는 record `PastorDto.DeleteCommand`를 사용한다. 내부 타입 선언은 응답 필드를 추가하지 않으며 클라이언트 요청 DTO와도 별개다. 첨부 삭제 ID는 공통 첨부 서비스에 전달하고 프로필 SQL 입력에는 포함하지 않는다.
+- 같은 업무의 응답 구성요소와 DB 조회 행은 대표 DTO의 내부 타입으로 모은다. Contribution은 `ContributionDto.Account`·`Rule`, History는 `HistoryDto.YearRow`·`EventRow`, People은 `PeopleDto.MemberRow`·`EducationRow`·`CareerRow`를 사용한다. 요청은 별도 Request로 유지하며 DB 조회 타입과 화면 응답 타입의 식별자·날짜·JSON 계약을 합치지 않는다.
 - pastor Mapper는 단일 객체를 `@Param` 래핑 없이 직접 받는다. 조회는 `TenantScope`, 변경은 `MapperContext`를 구현한 입력을 전달한다. XML은 필요한 공통값 예를 들어 `#{ctxTenantId}`, `#{ctxBranchId}`, `#{ctxActorId}`, `#{ctxClientIp}`와 업무값 `#{chiefName}`을 루트에서 참조한다. `ctxEmployeeNo`도 제공되지만 pastor XML에서는 사용하지 않는다. 공통값 이름은 출처 표시일 뿐 SQL 범위 조건이나 업무 권한 검사를 대신하지 않는다.
 - `SaveCommand`처럼 일반 클래스로 구현한 Mapper 입력은 MyBatis 바인딩을 위해 `MapperContext`의 공통값을 JavaBean getter로 노출한다. 공통값은 별도로 설정하지 않고 검증된 `context`에서만 파생한다.
 - `ctx` 접근자는 서버가 확인한 컨텍스트 전용이다. 업무 입력에서 재정의하거나 클라이언트 입력으로 대체하지 않는다. 변경 대상 직급 등 업무값은 별도 필드로 구분하며, 공통 인터페이스가 직급·권한을 자동 검증한다고 가정하지 않는다.
 - 범용 Map이나 요청 DTO 상속 대신 명시적인 필드의 입력 객체를 사용한다. pastor의 등록·수정 입력은 각 메서드에서 구성하므로 기본값과 필드가 일치하도록 유지하고 Mapper 프록시 전달 및 실제 JDBC 파라미터 바인딩을 테스트한다.
 - Mapper 입력을 한 객체로 감싸는 것만으로 Pastor 패턴을 적용한 것이 아니다. 변경 command는 업무 필드를 루트 속성으로 노출하고, 대응 XML도 `#{yearLabel}`, `#{eventDate}`처럼 루트 속성을 바인딩한다. DTO를 command 안에 중첩해 `#{year.yearLabel}`처럼 다시 여러 단계로 참조하지 않는다.
 - Mapper 인터페이스를 바꾸면 XML도 같은 변경에서 함께 수정한다. namespace와 statement id, 입력 속성, 결과 DTO 매핑, 생성 키 `keyProperty`가 실제 Java 타입과 맞아야 한다. 조회 결과는 필요에 따라 명시적 `resultMap`으로 필드 대응을 드러내고, SQL 컬럼·SET·WHERE 정렬은 [PastorMapper.xml](../../../src/main/resources/mapper/official/about/pastor/PastorMapper.xml)을 비교 기준으로 삼는다. 주석 추가만으로 구조 변경을 대체하지 않는다.
+- `resultMap`은 이를 사용하는 `select` 바로 위에 둔다. 여러 `select`가 같은 `resultMap`을 공유하면 중복 정의하지 않고 첫 사용 `select` 바로 위에 한 번만 선언한다.
 - Mapper 검증은 프록시 호출 여부에 그치지 않고 MyBatis `ParameterHandler`로 조회 범위와 각 command의 실제 바인딩 값·순서를 확인한다. DB 환경변수가 없어 통합 테스트가 건너뛰어도 이 바인딩 검증과 XML statement 파싱은 실행 가능한 테스트로 유지한다.
 
 ### 첨부파일
@@ -180,6 +182,7 @@ frontend/src/official/about/pastor/
 - pastor는 조회 결과 `info`, 편집 상태 `form`, 저장 요청 `request`를 구분하고 각 타입을 `PastorInfo`, `PastorForm`, `PastorRequest`로 정의한다. `toSaveRequest`는 편집값에 첨부 제한과 기관 필드 기본값을 반영한다. 화면에 없는 기관 필드도 기존 저장 계약에 맞춰 유지한다.
 - 공통 첨부 URL 생성은 `attachmentApi.buildDownloadUrl`을 사용한다.
 - 화면 검증은 사용자 경험을 위한 것이며, 권한과 업무 규칙은 서버에서도 검증한다. 반복되는 폼에는 선언형 검증 규칙이나 공통 helper를 고려하되, 한 화면만을 위해 과도한 추상화를 만들지 않는다.
+- 입력값만으로 판단 가능한 검증은 기존 Model의 명시적인 필수 체크 함수로 모으고 Page는 결과 표시와 저장 요청 차단을 담당한다. 필수 체크 함수는 개별 필드만이 아니라 전체 저장 요청을 받아 필드별 검증을 함수 안에서 구분하며, 다른 필수 체크도 같은 진입점에 추가한다. 기존 `common/ui/form`의 검증·오류 표시 기능을 우선 재사용한다. History는 `validateHistoryRequiredFields(request)` 안에서 현재 연도 필수값·원문 10자 제한·숫자 4자리·1900~3000 범위·편집 목록의 중복을 확인하고 `HistoryValidationErrors.timeline`으로 연도별 오류를 반환한다. `2020`과 `2020년`은 같은 연도로 판단하지만 요청 라벨은 변경하지 않는다. 표시용 `toYearNumber`의 4자리 절단 규칙으로 저장 입력을 검증하지 않는다. 빈 목록 저장은 유지하며, DB의 비공개 연도·사업장·첨부 소유권과 저장 시점의 최종 검증은 서버에 남긴다.
 - 저장·삭제·결재처럼 목적이 다른 동작은 명시적인 작업으로 표현한다. 문자열 상태값 하나에 여러 업무 단계를 숨기지 않는다.
 - 비동기 오류 시 성공 후속 처리를 실행하지 않고, 로딩 상태는 성공·실패 모두에서 복구한다. 여러 단계의 작업은 각 단계의 실패와 재시도 조건을 분명히 한다.
 
@@ -207,4 +210,12 @@ frontend/src/official/about/pastor/
 - 먼저 대상의 Controller, Service, Mapper 인터페이스, Mapper XML을 각각 Pastor 대응 파일과 직접 비교한다. 요청한 계층마다 실제 구현 구조를 적용하고, 주석만 추가하거나 Java 변경으로 XML 변경을 대신하지 않는다. 이미 같은 책임 분리가 되어 있는 부분은 불필요하게 다시 나누거나 이름을 바꾸지 않는다. 필요한 차이만 좁혀 수정하고, 업무 동작이나 계약을 바꿀 필요가 있다면 그 변경을 별도 요구사항으로 다룬다.
 - 예를 들어 `official/about/history`를 Pastor처럼 개선하더라도 연도-사건 구조, `/about/history` 조회와 보호된 `/about/history/write` 화면, 기존 API·저장 방식, 첨부 ID와 레거시 이미지 경로, 기관·사업장 범위, 잠금·소프트 삭제 동작을 유지한다. History를 Pastor의 단일 프로필 화면이나 멀티파트 저장 구조로 바꾸거나 별도 소비자인 챗봇 연혁 조회와 합치지 않는다.
 - History 변경 command는 `HistoryDto`의 루트 필드로 업무값과 `MapperContext`를 제공한다. `HistoryMapper.xml`도 해당 루트 필드와 루트 `keyProperty`를 사용하고, 조회 DTO는 명시적 resultMap으로 매핑한다. History의 XML 검증은 `HistoryMapperDatabaseTest`의 전체 statement 확인 및 MyBatis 파라미터 바인딩 테스트를 포함한다.
+- History는 `HistoryDto`와 `HistoryRequest` 두 파일에서 조회 행·응답·요청의 책임을 구분한다. Controller가 기존 요청 범위·세션 작업자·원격 IP를 `RequestContext`로 전달하며, Service가 컨텍스트를 다시 구성하지 않는다. 이는 공통 `RequestContextService.current()`의 사용자 DB 조회와 인증 정책으로 전환한 것이 아니다.
+- History 저장은 요청·기존 식별자 검증, 연도·사건 동기화, 첨부 정리 단계로 구분한다. 비공개 연도 번호는 집합으로 확인하며, 이미 검증한 요청의 중복 null 검사는 반복하지 않는다. 사건 삭제 후 연도 삭제, 생성 키 전달, 요청 순서와 입력 객체 보존, 저장 후 비공개 사건을 포함한 첨부 참조 재조회는 유지한다. 첨부 삭제에서는 이미 조회한 파일을 소유권 검증에 전달해 재조회를 피한다.
+- History의 공개 등록·수정 진입점과 잠금·트랜잭션은 유지한다. 전체 삭제는 공개·비공개 연혁 모두를 소프트 삭제하며, 목록 저장에서 비공개 행을 보호하는 동작과 구분한다. Service는 공개 진입점을 먼저 배치하고 저장 흐름, 검증, 첨부 처리와 응답 변환을 업무 단위로 묶는다. 단순 생성자 래퍼나 단계별 새 Service·DTO는 추가하지 않는다.
+- History의 ID 집합은 `...Ids`로 명명하고, 존재·공개 여부 검증과 중복 ID 등록을 별도 조건으로 표현한다. 사건 삭제는 부모 연도 제거와 공개 사건 제거를 지역 boolean 변수로 구분하며, 첨부 삭제 후보는 기존 이미지 ID 집합을 변경하지 않고 별도 집합으로 계산한다. 작업자 검증과 잠금은 `validateActorAndLockScope`에 함께 둔다. 기본값으로 파싱 오류를 숨기는 `NumberUtil`이나 전달 헤더를 우선하는 `ClientIpUtil`로 기존 검증·원격 IP 계약을 대체하지 않는다.
+- People 조회는 한 번 확인한 기관·사업장 범위를 인사와 학력·경력 조회에 전달한다. 상세 조회 입력은 `PeopleDto.DetailQuery`의 루트 범위와 사번을 사용한다. 기존 POST·PUT·DELETE 경로는 Controller와 Service에서 호출되지만 Mapper SQL이 `SELECT 1`인 자리표시자이므로 실제 인사 변경 기능으로 간주하지 않는다. 대상 식별자, 권한, 입력·감사 및 삭제 계약을 확정하기 전에는 구현하거나 제거하지 않는다. `peoplePageWrite`는 이름과 달리 조회 화면의 상세 컴포넌트다.
+- People은 `PeopleDto`와 `PeopleRequest` 두 파일을 유지한다. 같은 본문의 프로필별 상세 설정 오버로드 대신 각 프로필 구성부에서 학력·경력을 설정한다. DB의 `LocalDate`를 화면 날짜 문자열로 변환하는 함수는 별도 책임이므로 유지한다.
+- Location의 고정 안내와 Contribution의 고정 안내·계좌·규칙은 기존 값을 유지한다. 화면과 챗봇은 각각의 Mapper XML에 SQL을 직접 두므로 값 변경 시 두 소비자의 내용과 동작을 함께 검증한다. DTO 파일을 단순히 줄이기 위한 병합이나 레거시 제거는 하지 않는다.
+- Contribution의 계좌·규칙은 응답 구성요소이므로 `ContributionDto` 한 파일의 내부 타입으로 관리한다. 챗봇의 별도 DTO와 업무 간 DTO는 합치지 않으며 Location과 비교 기준 Pastor는 이번 통합 대상이 아니다.
 - 개선 후에는 보존할 계약과 실제 변경점을 함께 요약하고, 대상 기능의 관련 테스트 및 빌드로 회귀를 확인한다.

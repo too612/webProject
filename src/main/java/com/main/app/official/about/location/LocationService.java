@@ -11,8 +11,13 @@ public class LocationService {
 
     private final LocationMapper locationMapper;
 
+    /**
+     * 현재 등록된 오시는 길 정보를 조회한다.
+     *
+     * @return 위치 안내 정보
+     */
     @Transactional(readOnly = true)
-    public LocationDto getLocationInfo() {
+    public LocationDto getInfo() {
         return locationMapper.selectLocationInfo();
     }
 }

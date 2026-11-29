@@ -24,8 +24,8 @@ import com.main.app.official.about.history.dto.HistoryDto.DeleteEventCommand;
 import com.main.app.official.about.history.dto.HistoryDto.DeleteYearCommand;
 import com.main.app.official.about.history.dto.HistoryDto.SaveEventCommand;
 import com.main.app.official.about.history.dto.HistoryDto.SaveYearCommand;
-import com.main.app.official.about.history.dto.HistoryEventDto;
-import com.main.app.official.about.history.dto.HistoryYearDto;
+import com.main.app.official.about.history.dto.HistoryDto.EventRow;
+import com.main.app.official.about.history.dto.HistoryDto.YearRow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -37,12 +37,12 @@ class HistoryMapperDatabaseTest {
         return new RequestContext(scope, actor, ip, null);
     }
 
-    private static SaveYearCommand saveYearCommand(RequestContext context, HistoryYearDto year) {
+    private static SaveYearCommand saveYearCommand(RequestContext context, YearRow year) {
         return new SaveYearCommand(
                 context, year.getHistoryId(), year.getYearLabel(), year.getYearNo(), year.getSortOrder());
     }
 
-    private static SaveEventCommand saveEventCommand(RequestContext context, HistoryEventDto event) {
+    private static SaveEventCommand saveEventCommand(RequestContext context, EventRow event) {
         return new SaveEventCommand(context, event.getEventId(), event.getHistoryId(), event.getEventDate(),
                 event.getDescription(), event.getImages(), event.getSortOrder());
     }
@@ -186,8 +186,8 @@ class HistoryMapperDatabaseTest {
                     var a2 = new TenantScope(101, 2);
                     var b1 = new TenantScope(102, 1);
 
-                    assertThat(mapper.selectYears(a1)).extracting(HistoryYearDto::getYearLabel).containsExactly("A1");
-                    assertThat(mapper.selectEvents(a2)).extracting(HistoryEventDto::getDescription).containsExactly("A2");
+                    assertThat(mapper.selectYears(a1)).extracting(YearRow::getYearLabel).containsExactly("A1");
+                    assertThat(mapper.selectEvents(a2)).extracting(EventRow::getDescription).containsExactly("A2");
                     assertThat(chatbotMapper.selectHistory(a1))
                             .extracting(ChatbotHistoryMapper.HistoryRow::getDescription).containsExactly("A1");
                     assertThat(chatbotMapper.selectHistory(a2))
@@ -203,8 +203,8 @@ class HistoryMapperDatabaseTest {
                     event.setDescription("Changed");
                     assertThat(mapper.updateEvent(saveEventCommand(context(a1, "operator", null), event)))
                             .isEqualTo(1);
-                    assertThat(mapper.selectYears(a2)).extracting(HistoryYearDto::getYearLabel).containsExactly("A2");
-                    assertThat(mapper.selectEvents(b1)).extracting(HistoryEventDto::getDescription).containsExactly("B1");
+                    assertThat(mapper.selectYears(a2)).extracting(YearRow::getYearLabel).containsExactly("A2");
+                    assertThat(mapper.selectEvents(b1)).extracting(EventRow::getDescription).containsExactly("B1");
 
                     var b1Context = context(b1, "operator", null);
                     assertThat(mapper.deleteYear(new DeleteYearCommand(b1Context, 42))).isZero();
@@ -225,7 +225,7 @@ class HistoryMapperDatabaseTest {
                         assertThat(result.getInt(1)).isEqualTo(1);
                     }
 
-                    var newYear = new HistoryYearDto();
+                    var newYear = new YearRow();
                     newYear.setYearLabel("2021");
                     newYear.setYearNo(2021);
                     newYear.setSortOrder(1);
@@ -233,7 +233,7 @@ class HistoryMapperDatabaseTest {
                     assertThat(mapper.insertYear(newYearCommand)).isEqualTo(1);
                     assertThat(newYearCommand.getHistoryId()).isNotNull();
                     newYear.setHistoryId(newYearCommand.getHistoryId());
-                    var newEvent = new HistoryEventDto();
+                    var newEvent = new EventRow();
                     newEvent.setHistoryId(newYear.getHistoryId());
                     newEvent.setEventDate("01.02");
                     newEvent.setDescription("New");

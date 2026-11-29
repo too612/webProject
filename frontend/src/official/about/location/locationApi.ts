@@ -1,15 +1,27 @@
-import client from '../../../common/api/api.client';
-import { getApiErrorMessage } from '../../../common/api/apiError';
-import type { ApiResponse } from '../../../common/api/api.types';
+import client from '@/common/api/api.client';
+import type { ApiResponse } from '@/common/api/api.types';
 import type { LocationInfo } from './LocationModel';
 
 export const locationApi = {
   async getLocationInfo(): Promise<LocationInfo | null> {
-    try {
-      const response = await client.get<ApiResponse<LocationInfo>>('/official/about/location');
-      return response.data.data ?? null;
-    } catch (error) {
-      throw new Error(getApiErrorMessage(error, '요청 처리 중 오류가 발생했습니다.'));
-    }
+    const response = await client.get<ApiResponse<LocationInfo>>(
+      '/official/about/location',
+    );
+    const apiResponse = response.data;
+    checkResponse(apiResponse);
+    return apiResponse.data ?? null;
   },
 };
+
+/**
+ * HTTP 응답이 정상이어도 업무 응답이 실패이면 오류를 던진다.
+ */
+function checkResponse(response: ApiResponse<unknown>): void {
+  if (response?.success === true) {
+    return;
+  }
+  if (typeof response?.message === 'string' && response.message.trim()) {
+    throw new Error(response.message);
+  }
+  throw new Error();
+}

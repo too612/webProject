@@ -14,8 +14,13 @@ public class ContributionController {
 
     private final ContributionService contributionService;
 
+    /**
+     * 헌금 안내를 조회해 표준 API 응답으로 반환한다.
+     *
+     * @return 헌금 안내와 계정·작성 규칙 목록
+     */
     @GetMapping
-    public ApiResponse<ContributionDto> getContributionInfo() {
+    public ApiResponse<ContributionDto> getInfo() {
         return ApiResponse.ok(contributionService.getInfo());
     }
 }

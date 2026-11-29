@@ -3,6 +3,8 @@
  * Description : 연혁 API·편집 상태 타입과 표시 변환
  */
 
+import { requiredText, validateForm, type FieldErrors } from "@/common/ui/form/formValidation";
+
 /****************************************************************************************************
  * type method (조회 응답, 편집 입력 및 저장 요청 계약)
  ****************************************************************************************************/
@@ -45,10 +47,49 @@ export type HistoryRequest = {
   deletedFileIds?: (string | number)[];
 };
 
+export type HistoryValidationErrors = {
+  timeline: FieldErrors<HistoryYearRequest>[];
+};
+
 export type HistoryEditState = {
   timeline: HistoryYearRequest[];
   deletedFileIds: (string | number)[];
 };
+
+/****************************************************************************************************
+ * validation method (저장 요청의 필수 체크)
+ ****************************************************************************************************/
+
+/**
+ * 연혁 저장 요청의 필수 입력과 저장 조건을 검증한다.
+ * 연도는 서버와 동일하게 숫자를 추출해 범위·길이·중복을 확인한다.
+ * 비공개 연도 등 DB 상태 검증은 저장 시 서버가 담당한다.
+ */
+export function validateHistoryRequiredFields(request: HistoryRequest): HistoryValidationErrors {
+  const errors: FieldErrors<HistoryYearRequest>[] = [];
+  const firstIndexByYear = new Map<number, number>();
+  for (const [index, item] of request.timeline.entries()) {
+    const fieldErrors = validateForm(item, { year: [requiredText("연도")] });
+    errors.push(fieldErrors);
+    if (fieldErrors.year) continue;
+
+    const digits = item.year.replace(/[^0-9]/g, "");
+    const yearNumber = Number(digits);
+    if (item.year.length > 10 || digits.length !== 4 || yearNumber < 1900 || yearNumber > 3000) {
+      fieldErrors.year = "연도를 1900~3000 범위로 입력해 주세요.";
+      continue;
+    }
+    const firstIndex = firstIndexByYear.get(yearNumber);
+    if (firstIndex !== undefined) {
+      const message = "같은 연도를 중복해서 입력할 수 없습니다.";
+      fieldErrors.year = message;
+      errors[firstIndex].year = message;
+    } else {
+      firstIndexByYear.set(yearNumber, index);
+    }
+  }
+  return { timeline: errors };
+}
 
 /****************************************************************************************************
  * tran/data method (조회 결과를 편집 상태로 변환)

@@ -52,6 +52,24 @@ test("편집 상태에 연도·사건 bigint 식별자와 첨부 참조를 보�
   assert.deepEqual(model.toHistoryEditState(null), { timeline: [], deletedFileIds: [] });
 });
 
+test("필수 체크 함수에서 저장 요청의 연도를 검증하고 입력값은 보존한다", () => {
+  const item = (year) => ({ year, events: [] });
+  for (const year of ["1900", "3000년", "2020년", "      2020"]) {
+    assert.deepEqual(model.validateHistoryRequiredFields({ timeline: [item(year)] }), { timeline: [{}] }, year);
+  }
+  for (const year of ["", "   ", "1899", "3001", "20201", "202", "       2020"]) {
+    assert.ok(model.validateHistoryRequiredFields({ timeline: [item(year)] }).timeline[0].year, year);
+  }
+  const request = { timeline: [item("2020"), item("2020년"), item("2021")], deletedFileIds: ["123"] };
+  const original = structuredClone(request);
+  const errors = model.validateHistoryRequiredFields(request).timeline;
+  assert.match(errors[0].year, /중복/);
+  assert.match(errors[1].year, /중복/);
+  assert.deepEqual(errors[2], {});
+  assert.deepEqual(request, original);
+  assert.deepEqual(model.validateHistoryRequiredFields({ timeline: [] }), { timeline: [] });
+});
+
 test("조회 응답의 잘못된 식별자를 빈 데이터로 처리하지 않는다", async () => {
   const originalGet = client.default.get;
   try {
@@ -124,7 +142,27 @@ test("조회 실패 시 저장을 막고 재조회하며 저장 실패에도 편
     badRead = false;
     await page.getByRole("button", { name: "다시 불러오기" }).click();
     await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
-    await page.getByText("연도 1", { exact: true }).click();
+    const yearInput = page.getByRole("textbox", { name: "연도 1", exact: true });
+    await yearInput.fill("1899");
+    await page.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(page.getByText("연도를 1900~3000 범위로 입력해 주세요.")).toBeVisible();
+    await expect(yearInput).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
+    assert.equal(savedRequest, undefined);
+    await yearInput.fill("2020년");
+    await expect(yearInput).toHaveAttribute("aria-invalid", "false");
+    await page.getByRole("button", { name: "+ 연도 추가", exact: true }).click();
+    const secondYearInput = page.getByRole("textbox", { name: "연도 2", exact: true });
+    await secondYearInput.fill("2020");
+    await page.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(page.getByText("같은 연도를 중복해서 입력할 수 없습니다.")).toHaveCount(2);
+    await expect(yearInput).toHaveAttribute("aria-invalid", "true");
+    await expect(secondYearInput).toHaveAttribute("aria-invalid", "true");
+    assert.equal(savedRequest, undefined);
+    await page.getByRole("button", { name: "연도 삭제", exact: true }).last().click();
+    await expect(yearInput).toHaveAttribute("aria-invalid", "false");
+    await expect(page.getByText("같은 연도를 중복해서 입력할 수 없습니다.")).toHaveCount(0);
+    await page.getByRole("button", { name: "연도 1", exact: true }).click();
     await page.getByPlaceholder("이벤트 내용").fill("Edited");
     await page.getByRole("button", { name: "이미지 삭제" }).click();
     await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -132,6 +170,7 @@ test("조회 실패 시 저장을 막고 재조회하며 저장 실패에도 편
     await expect(page.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
     await expect(page.getByPlaceholder("이벤트 내용")).toHaveValue("Edited");
     assert.equal(savedRequest.timeline[0].historyId, "9223372036854775807");
+    assert.equal(savedRequest.timeline[0].year, "2020년");
     assert.equal(savedRequest.timeline[0].events[0].eventId, "9223372036854775806");
     assert.deepEqual(savedRequest.deletedFileIds, ["9007199254740993"]);
     await page.getByRole("button", { name: "다시 불러오기" }).click();

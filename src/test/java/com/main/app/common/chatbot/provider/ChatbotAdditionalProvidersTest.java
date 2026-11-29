@@ -22,7 +22,7 @@ import com.main.app.common.youtube.YouTubePlaylistService.Video;
 
 class ChatbotAdditionalProvidersTest {
     @Test
-    void contributionUsesSharedSqlAndKeepsFormatting() throws Exception {
+    void contributionUsesMapperSqlAndKeepsFormatting() throws Exception {
         var mapper = mock(ChatbotContributionMapper.class);
         var account = new ChatbotContributionMapper.Account();
         account.setAccountLabel("헌금");
@@ -40,8 +40,7 @@ class ChatbotAdditionalProvidersTest {
         var configuration = new Configuration();
         for (String resource : List.of(
                 "mapper/official/about/contribution/ContributionMapper.xml",
-                "mapper/common/chatbot/provider/ChatbotContributionMapper.xml",
-                "mapper/common/contribution/ContributionQueries.xml")) {
+                "mapper/common/chatbot/provider/ChatbotContributionMapper.xml")) {
             try (var input = Resources.getResourceAsStream(resource)) {
                 new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
             }
@@ -51,7 +50,8 @@ class ChatbotAdditionalProvidersTest {
                     "com.main.app.official.about.contribution.ContributionMapper." + id).getBoundSql(null).getSql();
             String chatbotSql = configuration.getMappedStatement(
                     ChatbotContributionMapper.class.getName() + "." + id).getBoundSql(null).getSql();
-            assertThat(chatbotSql).isEqualTo(screenSql);
+            assertThat(chatbotSql.replaceAll("\\s+", " ").trim())
+                    .isEqualTo(screenSql.replaceAll("\\s+", " ").trim());
         }
     }
 
@@ -73,8 +73,7 @@ class ChatbotAdditionalProvidersTest {
         var configuration = new Configuration();
         for (String resource : List.of(
                 "mapper/official/worship/live/LiveMapper.xml",
-                "mapper/common/chatbot/provider/ChatbotLiveMapper.xml",
-                "mapper/common/youtube/LiveFallbackQueries.xml")) {
+                "mapper/common/chatbot/provider/ChatbotLiveMapper.xml")) {
             try (var input = Resources.getResourceAsStream(resource)) {
                 new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
             }
@@ -83,7 +82,8 @@ class ChatbotAdditionalProvidersTest {
                 "com.main.app.official.worship.live.LiveMapper.selectLiveItems").getBoundSql(null).getSql();
         String chatbotSql = configuration.getMappedStatement(
                 ChatbotLiveMapper.class.getName() + ".selectFallbackItems").getBoundSql(null).getSql();
-        assertThat(chatbotSql).isEqualTo(screenSql);
+        assertThat(chatbotSql.replaceAll("\\s+", " ").trim())
+                .isEqualTo(screenSql.replaceAll("\\s+", " ").trim());
     }
 
     @Test

@@ -14,8 +14,13 @@ public class LocationController {
 
     private final LocationService locationService;
 
+    /**
+     * 오시는 길 정보를 조회해 표준 API 응답으로 반환한다.
+     *
+     * @return 위치 안내 정보
+     */
     @GetMapping
-    public ApiResponse<LocationDto> getLocationInfo() {
-        return ApiResponse.ok(locationService.getLocationInfo());
+    public ApiResponse<LocationDto> getInfo() {
+        return ApiResponse.ok(locationService.getInfo());
     }
 }

@@ -37,10 +37,8 @@ class ChatbotScopedQueriesDatabaseTest {
         for (String resource : new String[] {
                 "mapper/official/about/contribution/ContributionMapper.xml",
                 "mapper/common/chatbot/provider/ChatbotContributionMapper.xml",
-                "mapper/common/contribution/ContributionQueries.xml",
                 "mapper/official/worship/live/LiveMapper.xml",
-                "mapper/common/chatbot/provider/ChatbotLiveMapper.xml",
-                "mapper/common/youtube/LiveFallbackQueries.xml"}) {
+                "mapper/common/chatbot/provider/ChatbotLiveMapper.xml"}) {
             try (var input = Resources.getResourceAsStream(resource)) {
                 new XMLMapperBuilder(input, config, resource, config.getSqlFragments()).parse();
             }

@@ -369,8 +369,9 @@ class PersonnelMoveDatabaseTest {
             assertThat(profile.selectProfileByUserId(tenant, "profile").getEmployeeLinked()).isFalse();
             assertThat(profile.selectPersonKeyByUserId(tenant, "profile")).isNull();
             assertThat(people.selectPeopleMembers(tenant)).hasSize(1);
-            assertThat(people.selectPeopleCareers(tenant, "EMP001").getFirst().getCompanyName()).isEqualTo("Career-" + suffix);
-            assertThat(people.selectPeopleEducations(tenant, "EMP001").getFirst().getSchoolName()).isEqualTo("School-" + suffix);
+            var detailQuery = new com.main.app.official.about.people.dto.PeopleDto.DetailQuery(tenant, "EMP001");
+            assertThat(people.selectPeopleCareers(detailQuery).getFirst().getCompanyName()).isEqualTo("Career-" + suffix);
+            assertThat(people.selectPeopleEducations(detailQuery).getFirst().getSchoolName()).isEqualTo("School-" + suffix);
             assertThat(mission.getInfo(tenant)).hasSize(1);
             assertThat(mission.getInfo(tenant).getFirst().getAssignmentContent()).isEqualTo("Dispatch-" + suffix);
             assertThat(outreach.getInfo(tenant).getFirst().getAssignmentContent()).isEqualTo("Dispatch-" + suffix);

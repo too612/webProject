@@ -5,12 +5,12 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 
 import com.main.app.common.tenant.TenantScope;
-import com.main.app.official.about.history.dto.HistoryEventDto;
 import com.main.app.official.about.history.dto.HistoryDto.DeleteEventCommand;
 import com.main.app.official.about.history.dto.HistoryDto.DeleteYearCommand;
+import com.main.app.official.about.history.dto.HistoryDto.EventRow;
 import com.main.app.official.about.history.dto.HistoryDto.SaveEventCommand;
 import com.main.app.official.about.history.dto.HistoryDto.SaveYearCommand;
-import com.main.app.official.about.history.dto.HistoryYearDto;
+import com.main.app.official.about.history.dto.HistoryDto.YearRow;
 
 /** 요청 사업장 범위의 연혁 연도와 사건을 조회·변경한다. */
 @Mapper
@@ -20,25 +20,25 @@ public interface HistoryMapper {
      * 공개 화면에 표시할 연도를 조회한다.
      * @param scope 요청에서 확인한 기관·사업장 범위
      */
-    List<HistoryYearDto> selectYears(TenantScope scope);
+    List<YearRow> selectYears(TenantScope scope);
 
     /**
      * 공개 화면에 표시할 연도에 속한 사건을 조회한다.
      * @param scope 요청에서 확인한 기관·사업장 범위
      */
-    List<HistoryEventDto> selectEvents(TenantScope scope);
+    List<EventRow> selectEvents(TenantScope scope);
 
     /**
      * 삭제되지 않은 연도를 사용 여부와 관계없이 조회한다.
      * @param scope 요청에서 확인한 기관·사업장 범위
      */
-    List<HistoryYearDto> selectStoredYears(TenantScope scope);
+    List<YearRow> selectStoredYears(TenantScope scope);
 
     /**
      * 삭제되지 않은 사건을 사용 여부와 관계없이 조회한다.
      * @param scope 요청에서 확인한 기관·사업장 범위
      */
-    List<HistoryEventDto> selectStoredEvents(TenantScope scope);
+    List<EventRow> selectStoredEvents(TenantScope scope);
 
     /**
      * 해당 사업장 행을 잠가 연혁 변경의 동시 실행을 직렬화한다.

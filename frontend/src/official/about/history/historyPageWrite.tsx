@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AsyncFeedback, Button, DetailPageShell } from "../../../common/ui";
+import { AsyncFeedback, Button, DetailPageShell, FormField } from "../../../common/ui";
 import { useAuthPermission } from "../../../common/auth/authPermission";
 import { attachmentApi } from "../../../common/attachment";
 import { getApiErrorMessage } from "../../../common/api/apiError";
@@ -26,7 +26,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { toHistoryEditState } from "./historyModel";
+import { toHistoryEditState, validateHistoryRequiredFields } from "./historyModel";
 import {
   SortableContext,
   useSortable,
@@ -187,6 +187,7 @@ function HistoryYearEditor({
   year,
   index,
   sortableId,
+  yearError,
   onYearChange,
   onRemove,
   onDeleteFile,
@@ -194,6 +195,7 @@ function HistoryYearEditor({
   year: HistoryYearRequest;
   index: number;
   sortableId: string;
+  yearError?: string;
   onYearChange: (next: HistoryYearRequest) => void;
   onRemove: () => void;
   onDeleteFile: (fileId: string | number) => void;
@@ -237,13 +239,19 @@ function HistoryYearEditor({
                 연도 {index + 1}
               </span>
             </AccordionTrigger>
-            <Input
-              aria-label={`연도 ${index + 1}`}
-              value={year.year}
-              onChange={(e) => onYearChange({ ...year, year: e.target.value })}
-              placeholder="연도 (예: 2026년)"
-              className="w-full max-w-xs border border-slate-300 px-2 py-1.5 text-sm md:w-52"
-            />
+            <div className="w-full max-w-xs md:w-52">
+              <FormField label={`연도 ${index + 1}`} required error={yearError}>
+                {(controlProps) => (
+                  <Input
+                    {...controlProps}
+                    value={year.year}
+                    onChange={(e) => onYearChange({ ...year, year: e.target.value })}
+                    placeholder="연도 (예: 2026년)"
+                    className="w-full border border-slate-300 px-2 py-1.5 text-sm"
+                  />
+                )}
+              </FormField>
+            </div>
             <button
               type="button"
               onClick={onRemove}
@@ -376,6 +384,9 @@ export default function HistoryPageWrite() {
     timeline: [],
     deletedFileIds: [],
   });
+  const [hasValidated, setHasValidated] = useState(false);
+  const yearErrors = hasValidated ? validateHistoryRequiredFields(editState).timeline : [];
+  const hasYearErrors = yearErrors.some((fields) => Boolean(fields.year));
   const nextEditorKey = useRef(0);
 
   /**************************************************************************************************
@@ -412,6 +423,7 @@ export default function HistoryPageWrite() {
 
   useEffect(() => {
     setEditState(toWriteState(historyContent));
+    setHasValidated(false);
   }, [historyContent, toWriteState]);
 
   /**************************************************************************************************
@@ -483,12 +495,15 @@ export default function HistoryPageWrite() {
   };
 
   /**
-   * 편집 상태를 기존 요청 형식으로 저장하고 성공하면 조회 화면으로 이동한다.
+   * 연도 입력을 검증한 뒤 기존 요청 형식으로 저장하고 성공하면 조회 화면으로 이동한다.
    */
   const handleSave = async () => {
     if (!isHistoryReady || loading) return;
+    const request = buildRequest();
+    setHasValidated(true);
+    if (validateHistoryRequiredFields(request).timeline.some((fields) => fields.year)) return;
     try {
-      await saveHistoryContent(buildRequest());
+      await saveHistoryContent(request);
       navigate(HISTORY_LIST_PATH);
     } catch {
       // 저장 오류는 useHistoryContent.error로 표시하고 편집 상태는 유지한다.
@@ -559,6 +574,11 @@ export default function HistoryPageWrite() {
           {error ?? successMessage}
         </div>
       )}
+      {isHistoryReady && hasYearErrors && (
+        <div role="alert" className="border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
+          연도 입력값을 확인해 주세요.
+        </div>
+      )}
 
       {(isHistoryReady || hasHistorySnapshot) && (
         <>
@@ -578,6 +598,7 @@ export default function HistoryPageWrite() {
                     year={year}
                     index={index}
                     sortableId={year.editorKey}
+                    yearError={yearErrors[index]?.year}
                     onYearChange={(next) => updateYear(index, next)}
                     onRemove={() => handleYearRemove(index)}
                     onDeleteFile={handleFileDelete}

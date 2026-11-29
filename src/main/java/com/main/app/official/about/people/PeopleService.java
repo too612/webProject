@@ -1,10 +1,12 @@
 package com.main.app.official.about.people;
 
 import com.main.app.common.tenant.TenantDomainService;
+import com.main.app.common.tenant.TenantScope;
 import com.main.app.official.about.people.dto.PeopleDto;
-import com.main.app.official.about.people.dto.PeopleCareerRowDto;
-import com.main.app.official.about.people.dto.PeopleEducationRowDto;
-import com.main.app.official.about.people.dto.PeopleMemberRowDto;
+import com.main.app.official.about.people.dto.PeopleDto.CareerRow;
+import com.main.app.official.about.people.dto.PeopleDto.DetailQuery;
+import com.main.app.official.about.people.dto.PeopleDto.EducationRow;
+import com.main.app.official.about.people.dto.PeopleDto.MemberRow;
 import com.main.app.official.about.people.dto.PeopleRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,9 +24,11 @@ public class PeopleService {
     private final TenantDomainService tenantDomains;
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy.MM.dd");
 
+    /** 요청 사업장의 인사와 학력·경력을 화면 응답으로 조합한다. */
     @Transactional(readOnly = true)
     public PeopleDto getPeople() {
-        List<PeopleMemberRowDto> rows = peopleMapper.selectPeopleMembers(tenantDomains.requireCurrentScope());
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        List<MemberRow> rows = peopleMapper.selectPeopleMembers(scope);
         rows.removeIf(row -> "원로목사".equals(row.getGradeName()));
 
         PeopleDto response = new PeopleDto();
@@ -42,7 +46,7 @@ public class PeopleService {
         }
 
         int pastorIndex = findMainPastorIndex(rows);
-        PeopleMemberRowDto pastorRow = rows.get(pastorIndex);
+        MemberRow pastorRow = rows.get(pastorIndex);
 
         PeopleDto.PastorProfile pastor = new PeopleDto.PastorProfile();
         pastor.setName(firstNonBlank(pastorRow.getNameKo(), "이름 미정"));
@@ -51,7 +55,9 @@ public class PeopleService {
                 pastorRow.getAiSummary(),
                 firstNonBlank(pastorRow.getPositionName(), "섬기는 분") + "으로 함께 섬기고 있습니다."
         ));
-        applyDetails(pastor, pastorRow);
+        DetailQuery pastorDetails = new DetailQuery(scope, pastorRow.getEmployeeNo());
+        pastor.setEducations(mapEducations(pastorDetails));
+        pastor.setCareers(mapCareers(pastorDetails));
         pastor.setImageUrl(normalizeImageUrl(pastorRow.getProfilePhotoUrl()));
         response.setPastor(pastor);
 
@@ -60,7 +66,7 @@ public class PeopleService {
             if (i == pastorIndex) {
                 continue;
             }
-            PeopleMemberRowDto row = rows.get(i);
+            MemberRow row = rows.get(i);
             PeopleDto.LeaderCard card = new PeopleDto.LeaderCard();
             card.setName(firstNonBlank(row.getNameKo(), "이름 미정"));
             card.setRole(firstNonBlank(row.getGradeName(), "직급 미정"));
@@ -69,7 +75,9 @@ public class PeopleService {
                     row.getAiSummary(),
                     firstNonBlank(row.getServiceStatusName(), "재직") + " 상태로 섬기고 있습니다."
             ));
-            applyDetails(card, row);
+            DetailQuery leaderDetails = new DetailQuery(scope, row.getEmployeeNo());
+            card.setEducations(mapEducations(leaderDetails));
+            card.setCareers(mapCareers(leaderDetails));
             card.setImageUrl(normalizeImageUrl(row.getProfilePhotoUrl()));
             leaders.add(card);
         }
@@ -77,6 +85,7 @@ public class PeopleService {
         return response;
     }
 
+    /** 기존 생성 경로를 유지한다. Mapper는 아직 실제 저장을 수행하지 않는다. */
     @Transactional
     public void createPeople(PeopleRequest request) throws Exception {
         int result = peopleMapper.insertPeople(request);
@@ -85,6 +94,7 @@ public class PeopleService {
         }
     }
 
+    /** 기존 수정 경로를 유지한다. Mapper는 아직 실제 수정을 수행하지 않는다. */
     @Transactional
     public void updatePeople(Long id, PeopleRequest request) throws Exception {
         int result = peopleMapper.updatePeople(id, request);
@@ -93,6 +103,7 @@ public class PeopleService {
         }
     }
 
+    /** 기존 삭제 경로를 유지한다. Mapper는 아직 실제 삭제를 수행하지 않는다. */
     @Transactional
     public void deletePeople(Long id) throws Exception {
         int result = peopleMapper.deletePeople(id);
@@ -101,7 +112,7 @@ public class PeopleService {
         }
     }
 
-    private int findMainPastorIndex(List<PeopleMemberRowDto> rows) {
+    private int findMainPastorIndex(List<MemberRow> rows) {
         for (int i = 0; i < rows.size(); i++) {
             if (rows.get(i).getGradeName() != null
                     && rows.get(i).getGradeName().contains("담임목사")) {
@@ -111,26 +122,16 @@ public class PeopleService {
         return 0;
     }
 
-    private String buildMinistry(PeopleMemberRowDto row) {
+    private String buildMinistry(MemberRow row) {
         String positionName = firstNonBlank(row.getPositionName(), "직위 미정");
         String dept = firstNonBlank(row.getDeptName(), "부서 미정");
         return positionName + " / " + dept;
     }
 
-    private void applyDetails(PeopleDto.PastorProfile profile, PeopleMemberRowDto row) {
-        profile.setEducations(mapEducations(row.getEmployeeNo()));
-        profile.setCareers(mapCareers(row.getEmployeeNo()));
-    }
-
-    private void applyDetails(PeopleDto.LeaderCard profile, PeopleMemberRowDto row) {
-        profile.setEducations(mapEducations(row.getEmployeeNo()));
-        profile.setCareers(mapCareers(row.getEmployeeNo()));
-    }
-
-    private List<PeopleDto.Education> mapEducations(String employeeNo) {
-        List<PeopleEducationRowDto> rows = peopleMapper.selectPeopleEducations(tenantDomains.requireCurrentScope(), employeeNo);
+    private List<PeopleDto.Education> mapEducations(DetailQuery query) {
+        List<EducationRow> rows = peopleMapper.selectPeopleEducations(query);
         List<PeopleDto.Education> educations = new ArrayList<>();
-        for (PeopleEducationRowDto row : rows) {
+        for (EducationRow row : rows) {
             PeopleDto.Education education = new PeopleDto.Education();
             education.setSchoolTypeName(firstNonBlank(row.getSchoolTypeName(), "학교"));
             education.setSchoolName(row.getSchoolName());
@@ -145,10 +146,10 @@ public class PeopleService {
         return educations;
     }
 
-    private List<PeopleDto.Career> mapCareers(String employeeNo) {
-        List<PeopleCareerRowDto> rows = peopleMapper.selectPeopleCareers(tenantDomains.requireCurrentScope(), employeeNo);
+    private List<PeopleDto.Career> mapCareers(DetailQuery query) {
+        List<CareerRow> rows = peopleMapper.selectPeopleCareers(query);
         List<PeopleDto.Career> careers = new ArrayList<>();
-        for (PeopleCareerRowDto row : rows) {
+        for (CareerRow row : rows) {
             PeopleDto.Career career = new PeopleDto.Career();
             career.setCompanyName(row.getCompanyName());
             career.setHireDate(formatDate(row.getHireDate()));

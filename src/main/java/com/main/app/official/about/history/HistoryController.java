@@ -14,11 +14,15 @@ import org.springframework.web.server.ResponseStatusException;
 import lombok.RequiredArgsConstructor;
 
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.context.RequestContext;
 import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.official.about.history.dto.HistoryDto;
 import com.main.app.official.about.history.dto.HistoryRequest;
 
-/** 연혁 API 입력과 표준 응답을 HistoryService에 연결한다. */
+/**
+ * 연혁 API 입력과 표준 응답을 HistoryService에 연결한다.
+ * 변경 컨텍스트는 범위·작업자·IP만 사용하므로 사번은 null로 전달한다.
+ */
 @RestController
 @RequestMapping("/api/official/about/history")
 @RequiredArgsConstructor
@@ -37,32 +41,36 @@ public class HistoryController {
     /** 인증된 사용자를 작업자로 기록해 연혁을 등록한다. */
     @PostMapping("/setCreate")
     public ApiResponse<Void> setCreate(HttpServletRequest servletRequest, @RequestBody HistoryRequest request) {
-        historyService.setCreate(
+        RequestContext context = new RequestContext(
                 tenantDomainService.requireRequestScope(servletRequest),
-                request,
                 requireActor(servletRequest),
-                servletRequest.getRemoteAddr());
+                servletRequest.getRemoteAddr(),
+                null);
+        historyService.setCreate(context, request);
         return ApiResponse.ok(null, "연혁 정보를 등록했습니다.");
     }
 
     /** 인증된 사용자를 작업자로 기록해 연혁을 수정한다. */
     @PutMapping("/setUpdate")
     public ApiResponse<Void> setUpdate(HttpServletRequest servletRequest, @RequestBody HistoryRequest request) {
-        historyService.setUpdate(
+        RequestContext context = new RequestContext(
                 tenantDomainService.requireRequestScope(servletRequest),
-                request,
                 requireActor(servletRequest),
-                servletRequest.getRemoteAddr());
+                servletRequest.getRemoteAddr(),
+                null);
+        historyService.setUpdate(context, request);
         return ApiResponse.ok(null, "연혁 정보를 수정했습니다.");
     }
 
     /** 현재 요청 사업장의 연혁을 소프트 삭제한다. */
     @DeleteMapping("/delRemove")
     public ApiResponse<Void> delRemove(HttpServletRequest servletRequest) {
-        historyService.delRemove(
+        RequestContext context = new RequestContext(
                 tenantDomainService.requireRequestScope(servletRequest),
                 requireActor(servletRequest),
-                servletRequest.getRemoteAddr());
+                servletRequest.getRemoteAddr(),
+                null);
+        historyService.delRemove(context);
         return ApiResponse.ok(null, "연혁 정보를 삭제했습니다.");
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Landmark } from "lucide-react";
-import { Badge, Button, DetailPageShell } from "../../../common/ui";
+import { Badge, Button, DetailPageShell } from "@/common/ui";
 import { useContributionInfo } from "./contributionHook";
 
 export default function ContributionPage() {

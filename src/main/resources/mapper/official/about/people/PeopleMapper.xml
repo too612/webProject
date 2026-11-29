@@ -4,7 +4,22 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.main.app.official.about.people.PeopleMapper">
 
-    <select id="selectPeopleMembers" resultType="com.main.app.official.about.people.dto.PeopleMemberRowDto">
+    <resultMap id="memberResult" type="com.main.app.official.about.people.dto.PeopleDto$MemberRow">
+        <result property="employeeNo" column="employeeNo"/>
+        <result property="nameKo" column="nameKo"/>
+        <result property="gradeCode" column="gradeCode"/>
+        <result property="gradeName" column="gradeName"/>
+        <result property="positionCode" column="positionCode"/>
+        <result property="positionName" column="positionName"/>
+        <result property="employmentTypeName" column="employmentTypeName"/>
+        <result property="serviceStatusName" column="serviceStatusName"/>
+        <result property="profilePhotoUrl" column="profilePhotoUrl"/>
+        <result property="aiSummary" column="aiSummary"/>
+        <result property="deptName" column="deptName"/>
+        <result property="dutyName" column="dutyName"/>
+        <result property="hireDate" column="hireDate"/>
+    </resultMap>
+    <select id="selectPeopleMembers" resultMap="memberResult">
         SELECT
             hp.employee_no AS employeeNo,
             hp.name_ko AS nameKo,
@@ -20,34 +35,73 @@
             COALESCE(hp.extra_attributes ->> 'role', cp.code_name, cg.code_name) AS dutyName,
             hp.hire_date AS hireDate
         FROM hrm_person hp
-        LEFT JOIN com_code cg ON cg.tenant_id=hp.tenant_id AND cg.branch_id=hp.branch_id AND NOT cg.is_deleted AND hp.grade_code = cg.code
+        LEFT JOIN com_code cg
+               ON cg.tenant_id = hp.tenant_id
+              AND cg.branch_id = hp.branch_id
+              AND NOT cg.is_deleted
+              AND hp.grade_code = cg.code
               AND cg.parent_code = '102'
               AND cg.use_yn = 'Y'
-        LEFT JOIN com_code cp ON cp.tenant_id=hp.tenant_id AND cp.branch_id=hp.branch_id AND NOT cp.is_deleted AND hp.position_code = cp.code
+        LEFT JOIN com_code cp
+               ON cp.tenant_id = hp.tenant_id
+              AND cp.branch_id = hp.branch_id
+              AND NOT cp.is_deleted
+              AND hp.position_code = cp.code
               AND cp.parent_code = '103'
               AND cp.use_yn = 'Y'
-        LEFT JOIN com_code ce ON ce.tenant_id=hp.tenant_id AND ce.branch_id=hp.branch_id AND NOT ce.is_deleted AND hp.employment_type_code = ce.code
+        LEFT JOIN com_code ce
+               ON ce.tenant_id = hp.tenant_id
+              AND ce.branch_id = hp.branch_id
+              AND NOT ce.is_deleted
+              AND hp.employment_type_code = ce.code
               AND ce.parent_code = '104'
               AND ce.use_yn = 'Y'
-        LEFT JOIN com_code cs ON cs.tenant_id=hp.tenant_id AND cs.branch_id=hp.branch_id AND NOT cs.is_deleted AND hp.service_status_code = cs.code
+        LEFT JOIN com_code cs
+               ON cs.tenant_id = hp.tenant_id
+              AND cs.branch_id = hp.branch_id
+              AND NOT cs.is_deleted
+              AND hp.service_status_code = cs.code
               AND cs.parent_code = '101'
               AND cs.use_yn = 'Y'
-          LEFT JOIN hrm_org_dept hd
-               ON hd.tenant_id=hp.tenant_id AND hd.branch_id=hp.branch_id AND NOT hd.is_deleted AND hp.dept_cd = hd.dept_cd
+        LEFT JOIN hrm_org_dept hd
+               ON hd.tenant_id = hp.tenant_id
+              AND hd.branch_id = hp.branch_id
+              AND NOT hd.is_deleted
+              AND hp.dept_cd = hd.dept_cd
               AND hd.use_yn = 'Y'
               AND hd.reorg_key = (
-                  SELECT reorg_key FROM hrm_org_reorg
-                  WHERE tenant_id=#{tenant.tenantId} AND branch_id=#{tenant.branchId} AND NOT is_deleted AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y'
-                  ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
+                  SELECT reorg_key
+                    FROM hrm_org_reorg
+                   WHERE tenant_id = #{ctxTenantId}
+                     AND branch_id = #{ctxBranchId}
+                     AND NOT is_deleted
+                     AND reorg_dt &lt;= CURRENT_DATE
+                     AND conf_yn = 'Y'
+                     AND use_yn = 'Y'
+                   ORDER BY reorg_dt DESC, reg_dtm DESC
+                   LIMIT 1
               )
-          WHERE hp.tenant_id=#{tenant.tenantId} AND hp.branch_id=#{tenant.branchId} AND NOT hp.is_deleted AND hp.grade_code IS NOT NULL
+        WHERE hp.tenant_id = #{ctxTenantId}
+          AND hp.branch_id = #{ctxBranchId}
+          AND NOT hp.is_deleted
+          AND hp.grade_code IS NOT NULL
           AND hp.service_status_code = '101-010'
         ORDER BY
             COALESCE(cg.sort_order, 9999),
             hp.employee_no
     </select>
 
-    <select id="selectPeopleEducations" resultType="com.main.app.official.about.people.dto.PeopleEducationRowDto">
+    <resultMap id="educationResult" type="com.main.app.official.about.people.dto.PeopleDto$EducationRow">
+        <result property="schoolTypeName" column="schoolTypeName"/>
+        <result property="schoolName" column="schoolName"/>
+        <result property="degreeName" column="degreeName"/>
+        <result property="major" column="major"/>
+        <result property="graduationStatusName" column="graduationStatusName"/>
+        <result property="admissionDate" column="admissionDate"/>
+        <result property="graduationDate" column="graduationDate"/>
+        <result property="finalEducation" column="finalEducation"/>
+    </resultMap>
+    <select id="selectPeopleEducations" resultMap="educationResult">
         SELECT
             COALESCE(cst.code_name, he.school_type_code) AS schoolTypeName,
             he.school_name AS schoolName,
@@ -58,22 +112,48 @@
             he.graduation_date AS graduationDate,
             he.is_final_education AS finalEducation
         FROM hrm_person_education he
-        JOIN hrm_person owner ON owner.person_key=he.person_key AND owner.tenant_id=he.tenant_id AND owner.branch_id=he.branch_id AND NOT owner.is_deleted
-        LEFT JOIN com_code cst ON cst.tenant_id=he.tenant_id AND cst.branch_id=he.branch_id AND NOT cst.is_deleted AND he.school_type_code = cst.code
+        JOIN hrm_person owner
+          ON owner.person_key = he.person_key
+         AND owner.tenant_id = he.tenant_id
+         AND owner.branch_id = he.branch_id
+         AND NOT owner.is_deleted
+        LEFT JOIN com_code cst
+               ON cst.tenant_id = he.tenant_id
+              AND cst.branch_id = he.branch_id
+              AND NOT cst.is_deleted
+              AND he.school_type_code = cst.code
               AND cst.parent_code = '110'
               AND cst.use_yn = 'Y'
-        LEFT JOIN com_code cgs ON cgs.tenant_id=he.tenant_id AND cgs.branch_id=he.branch_id AND NOT cgs.is_deleted AND he.graduation_status_code = cgs.code
+        LEFT JOIN com_code cgs
+               ON cgs.tenant_id = he.tenant_id
+              AND cgs.branch_id = he.branch_id
+              AND NOT cgs.is_deleted
+              AND he.graduation_status_code = cgs.code
               AND cgs.parent_code = '120'
               AND cgs.use_yn = 'Y'
-        LEFT JOIN com_code cd ON cd.tenant_id=he.tenant_id AND cd.branch_id=he.branch_id AND NOT cd.is_deleted AND he.degree_code = cd.code
+        LEFT JOIN com_code cd
+               ON cd.tenant_id = he.tenant_id
+              AND cd.branch_id = he.branch_id
+              AND NOT cd.is_deleted
+              AND he.degree_code = cd.code
               AND cd.parent_code = '130'
               AND cd.use_yn = 'Y'
-        WHERE he.tenant_id=#{tenant.tenantId} AND he.branch_id=#{tenant.branchId} AND owner.employee_no = #{employeeNo}
+        WHERE he.tenant_id = #{ctxTenantId}
+          AND he.branch_id = #{ctxBranchId}
+          AND owner.employee_no = #{employeeNo}
           AND NOT he.is_deleted
         ORDER BY he.admission_date NULLS LAST, he.graduation_date NULLS LAST
     </select>
 
-    <select id="selectPeopleCareers" resultType="com.main.app.official.about.people.dto.PeopleCareerRowDto">
+    <resultMap id="careerResult" type="com.main.app.official.about.people.dto.PeopleDto$CareerRow">
+        <result property="companyName" column="companyName"/>
+        <result property="hireDate" column="hireDate"/>
+        <result property="retireDate" column="retireDate"/>
+        <result property="employmentTypeName" column="employmentTypeName"/>
+        <result property="jobTitle" column="jobTitle"/>
+        <result property="jobResponsibility" column="jobResponsibility"/>
+    </resultMap>
+    <select id="selectPeopleCareers" resultMap="careerResult">
         SELECT
             hc.organization_name AS companyName,
             hc.hire_date AS hireDate,
@@ -82,11 +162,21 @@
             hc.job_title AS jobTitle,
             hc.job_responsibility AS jobResponsibility
         FROM hrm_person_career hc
-        JOIN hrm_person owner ON owner.person_key=hc.person_key AND owner.tenant_id=hc.tenant_id AND owner.branch_id=hc.branch_id AND NOT owner.is_deleted
-        LEFT JOIN com_code ce ON ce.tenant_id=hc.tenant_id AND ce.branch_id=hc.branch_id AND NOT ce.is_deleted AND hc.employment_type_code = ce.code
+        JOIN hrm_person owner
+          ON owner.person_key = hc.person_key
+         AND owner.tenant_id = hc.tenant_id
+         AND owner.branch_id = hc.branch_id
+         AND NOT owner.is_deleted
+        LEFT JOIN com_code ce
+               ON ce.tenant_id = hc.tenant_id
+              AND ce.branch_id = hc.branch_id
+              AND NOT ce.is_deleted
+              AND hc.employment_type_code = ce.code
               AND ce.parent_code = '104'
               AND ce.use_yn = 'Y'
-        WHERE hc.tenant_id=#{tenant.tenantId} AND hc.branch_id=#{tenant.branchId} AND owner.employee_no = #{employeeNo}
+        WHERE hc.tenant_id = #{ctxTenantId}
+          AND hc.branch_id = #{ctxBranchId}
+          AND owner.employee_no = #{employeeNo}
           AND NOT hc.is_deleted
         ORDER BY hc.hire_date DESC, hc.career_key
     </select>

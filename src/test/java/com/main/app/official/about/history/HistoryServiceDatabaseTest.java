@@ -29,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.main.app.common.attachment.AttachmentService;
 import com.main.app.common.attachment.dto.AttachmentDto;
+import com.main.app.common.context.RequestContext;
 import com.main.app.common.tenant.TenantScope;
 import com.main.app.official.about.history.dto.HistoryRequest;
 import tools.jackson.databind.ObjectMapper;
@@ -120,7 +121,7 @@ class HistoryServiceDatabaseTest {
 
     @Test
     void preservesIdsImagesAuditAndOtherBranchWithoutLegacyTables() throws Exception {
-        service.setUpdate(A, existing("Edited"), "operator", "127.0.0.1");
+        service.setUpdate(new RequestContext(A, "operator", "127.0.0.1", null), existing("Edited"));
         var actual = service.getHistory(A).getTimeline().getFirst();
         assertThat(actual.getHistoryId()).isEqualTo("9007199254740993");
         assertThat(actual.getEvents().getFirst().getEventId()).isEqualTo("9007199254740994");
@@ -147,16 +148,16 @@ class HistoryServiceDatabaseTest {
                     VALUES (101, 1, 88, 9007199254740993, '01.01', 'hidden', 'N', 'fixture');
                     """);
         }
-        service.setUpdate(A, existing("Edited"), "operator", null);
+        service.setUpdate(new RequestContext(A, "operator", null, null), existing("Edited"));
         assertThat(mapper.selectStoredEvents(A)).hasSize(2);
-        service.setUpdate(A, request("{\"timeline\":[]}"), "operator", null);
+        service.setUpdate(new RequestContext(A, "operator", null, null), request("{\"timeline\":[]}"));
         assertThat(mapper.selectStoredYears(A)).extracting(y -> y.getHistoryId()).containsExactly(77L);
-        service.setCreate(A, request("""
+        service.setCreate(new RequestContext(A, "operator", null, null), request("""
                 {"timeline":[{"year":"2020","events":[{"date":"01.01","description":"New"}]}]}
-                """), "operator", null);
+                """));
         assertThat(service.getHistory(A).getTimeline()).hasSize(1);
         assertThat(service.getHistory(A).getTimeline().getFirst().getHistoryId()).isNotEqualTo("9007199254740993");
-        service.delRemove(A, "operator", null);
+        service.delRemove(new RequestContext(A, "operator", null, null));
         assertThat(mapper.selectStoredYears(A)).isEmpty();
         assertThat(mapper.selectStoredEvents(A)).isEmpty();
         assertThat(service.getHistory(B).getTimeline()).hasSize(1);
@@ -186,11 +187,11 @@ class HistoryServiceDatabaseTest {
                 """
                 {"timeline":[{"year":"2020","events":[]},{"year":"2020","events":[]}]}
                 """)) {
-            assertThatThrownBy(() -> service.setUpdate(A, request(body), "operator", null))
+            assertThatThrownBy(() -> service.setUpdate(new RequestContext(A, "operator", null, null), request(body)))
                     .isInstanceOf(IllegalArgumentException.class);
         }
-        service.delRemove(A, "operator", null);
-        assertThatThrownBy(() -> service.setUpdate(A, existing("Stale"), "operator", null))
+        service.delRemove(new RequestContext(A, "operator", null, null));
+        assertThatThrownBy(() -> service.setUpdate(new RequestContext(A, "operator", null, null), existing("Stale")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(service.getHistory(A).getTimeline()).isEmpty();
         assertThat(service.getHistory(B).getTimeline()).hasSize(2);
@@ -215,14 +216,14 @@ class HistoryServiceDatabaseTest {
         }
         var retained = existing("Retained");
         retained.getTimeline().getFirst().getEvents().getFirst().setImages(List.of("00123", "/legacy,a.png"));
-        service.setUpdate(A, retained, "operator", null);
+        service.setUpdate(new RequestContext(A, "operator", null, null), retained);
         assertThat(mapper.selectStoredEvents(A)).hasSize(1);
         verify(attachments, never()).softDeleteFile(anyLong());
         retained.setDeletedFileIds(List.of(123L));
-        assertThatThrownBy(() -> service.setUpdate(A, retained, "operator", null))
+        assertThatThrownBy(() -> service.setUpdate(new RequestContext(A, "operator", null, null), retained))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(attachments, never()).softDeleteFile(anyLong());
-        service.setUpdate(A, existing("Removed"), "operator", null);
+        service.setUpdate(new RequestContext(A, "operator", null, null), existing("Removed"));
         verify(attachments).softDeleteFile(123L);
         assertThat(service.getHistory(A).getTimeline().getFirst().getEvents().getFirst().getImages())
                 .containsExactly("/legacy,a.png");
@@ -230,16 +231,16 @@ class HistoryServiceDatabaseTest {
 
     @Test
     void swapsYearsAndRollsBackWhenImageDeletionFails() {
-        service.setUpdate(A, request("""
+        service.setUpdate(new RequestContext(A, "operator", null, null), request("""
                 {"timeline":[{"historyId":"9007199254740993","year":"2021","events":[]},
                              {"year":"2020","events":[]}]}
-                """), "operator", null);
+                """));
         var years = service.getHistory(A).getTimeline();
         var swap = request("""
                 {"timeline":[{"historyId":"9007199254740993","year":"2020","events":[]},
                              {"historyId":"%s","year":"2021","events":[]}]}
                 """.formatted(years.get(1).getHistoryId()));
-        service.setUpdate(A, swap, "operator", null);
+        service.setUpdate(new RequestContext(A, "operator", null, null), swap);
         var file = new AttachmentDto();
         file.setTenantId(101L);
         file.setBranchId(1L);
@@ -256,7 +257,7 @@ class HistoryServiceDatabaseTest {
             throw new AssertionError(exception);
         }
         when(attachments.softDeleteFile(123L)).thenThrow(new IllegalStateException("File failure"));
-        assertThatThrownBy(() -> service.delRemove(A, "operator", null)).hasMessage("File failure");
+        assertThatThrownBy(() -> service.delRemove(new RequestContext(A, "operator", null, null))).hasMessage("File failure");
         assertThat(service.getHistory(A).getTimeline()).hasSize(2);
         assertThat(mapper.selectStoredEvents(A)).hasSize(1);
     }
@@ -271,17 +272,18 @@ class HistoryServiceDatabaseTest {
         when(attachments.getFile(123L)).thenReturn(file);
         var invalid = existing("Invalid image");
         invalid.getTimeline().getFirst().getEvents().getFirst().setImages(List.of("123"));
-        assertThatThrownBy(() -> service.setUpdate(A, invalid, "operator", null))
+        assertThatThrownBy(() -> service.setUpdate(new RequestContext(A, "operator", null, null), invalid))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(attachments, never()).softDeleteFile(anyLong());
-        service.delRemove(A, "operator", null);
+        service.delRemove(new RequestContext(A, "operator", null, null));
         var started = new CountDownLatch(1);
         try (var executor = Executors.newSingleThreadExecutor()) {
             var result = transaction.execute(status -> {
                 assertThat(mapper.lockScope(A)).isEqualTo(1L);
                 var pending = executor.submit(() -> {
                     started.countDown();
-                    service.setCreate(A, request("{\"timeline\":[{\"year\":\"2022\",\"events\":[]}]}"), "writer", null);
+                    service.setCreate(new RequestContext(A, "writer", null, null),
+                            request("{\"timeline\":[{\"year\":\"2022\",\"events\":[]}]}"));
                 });
                 try {
                     assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();

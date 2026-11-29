@@ -6,6 +6,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.main.app.common.tenant.TenantDomainService;
 import com.main.app.common.tenant.TenantScope;
+import com.main.app.common.context.RequestContext;
 import com.main.app.official.about.history.dto.HistoryRequest;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,9 +32,10 @@ class HistoryControllerTest {
         controller.delRemove(request);
 
         verify(service).getHistory(scope);
-        verify(service).setCreate(scope, body, "operator", "192.0.2.1");
-        verify(service).setUpdate(scope, body, "operator", "192.0.2.1");
-        verify(service).delRemove(scope, "operator", "192.0.2.1");
+        var context = new RequestContext(scope, "operator", "192.0.2.1", null);
+        verify(service).setCreate(context, body);
+        verify(service).setUpdate(context, body);
+        verify(service).delRemove(context);
     }
 
     @Test
