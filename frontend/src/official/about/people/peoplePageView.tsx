@@ -37,40 +37,30 @@ function PeopleListView({ people, onSelect }: PeoplePageViewProps) {
     }
 
     return (
-      <img
-        src={person.imageUrl}
-        alt={person.name}
-        className="w-full h-full object-contain"
-        onError={() =>
-          setImageErrorMap((prev) => ({ ...prev, [person.key]: true }))
-        }
-      />
+      <img src={person.imageUrl} alt={person.name} className="w-full h-full object-contain" onError={() => setImageErrorMap((previousMap) => ({ ...previousMap, [person.key]: true })) } />
     );
   };
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-      {people.map((person, index) => (
-        <button
-          key={person.key}
-          type="button"
-          onClick={() => onSelect(person.key)}
-          className={`text-left border border-slate-200 bg-white overflow-hidden hover:shadow-md transition-all duration-500 ${isGridVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-3 scale-95"}`}
-          style={{ transitionDelay: `${index * 120}ms` }}
-        >
-          <div className="w-full aspect-[4/5] bg-slate-100 overflow-hidden">
-            {renderAvatar(person)}
-          </div>
-          <div className="min-w-0 p-4 space-y-1.5">
-            <h4 className="font-bold text-brand-dark text-base leading-tight">
-              {person.name} {person.role}
-            </h4>
-            <p className="text-sm text-gray-600 leading-snug">
-              {person.ministry}
-            </p>
-          </div>
-        </button>
-      ))}
+      {people.map((person, index) => {
+        const cardClassName = `text-left border border-slate-200 bg-white overflow-hidden hover:shadow-md transition-all duration-500 ${isGridVisible ? "opacity-100 translate-y-0 scale-100" : "opacity-0 translate-y-3 scale-95"}`;
+        return (
+          <button key={person.key} type="button" onClick={() => onSelect(person.key)} className={cardClassName} style={{ transitionDelay: `${index * 120}ms` }}>
+            <div className="w-full aspect-[4/5] bg-slate-100 overflow-hidden">
+              {renderAvatar(person)}
+            </div>
+            <div className="min-w-0 p-4 space-y-1.5">
+              <h4 className="font-bold text-brand-dark text-base leading-tight">
+                {person.name} {person.role}
+              </h4>
+              <p className="text-sm text-gray-600 leading-snug">
+                {person.ministry}
+              </p>
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -128,10 +118,7 @@ export default function PeoplePageView() {
       {!loading && !error && (
         <div className="space-y-8">
           {selectedPerson ? (
-            <PeoplePageWrite
-              person={selectedPerson}
-              onBack={() => setSelectedKey(null)}
-            />
+            <PeoplePageWrite person={selectedPerson} onBack={() => setSelectedKey(null)} />
           ) : (
             <PeopleListView people={staffCards} onSelect={setSelectedKey} />
           )}

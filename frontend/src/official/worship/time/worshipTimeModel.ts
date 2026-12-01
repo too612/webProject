@@ -10,7 +10,6 @@ export type WorshipTimeItem = {
 
 export type WorshipTimeRequest = WorshipTimeItem[];
 
-
 export const WORSHIP_TIME_PAGE_TITLE = '예배시간';
 export const WORSHIP_TIME_PAGE_DESCRIPTION =
   '하나님께 드리는 거룩한 예배와 모임의 시간을 안내드립니다.';
@@ -46,3 +45,19 @@ export const WORSHIP_TIME_SECTIONS: WorshipTimeSection[] = [
     includes: () => true,
   },
 ];
+
+/**
+ * 예배시간 목록 응답을 검증한다.
+ * 배열이 아니거나 행이 객체가 아니면 빈 목록으로 감추지 않고 오류로 알린다.
+ */
+export function parseWorshipTimeItems(payload: unknown): WorshipTimeItem[] {
+  if (!Array.isArray(payload)) {
+    throw new Error('예배시간 응답 형식이 올바르지 않습니다.');
+  }
+  return payload.map((row) => {
+    if (!row || typeof row !== 'object') {
+      throw new Error('예배시간 응답 형식이 올바르지 않습니다.');
+    }
+    return row as WorshipTimeItem;
+  });
+}

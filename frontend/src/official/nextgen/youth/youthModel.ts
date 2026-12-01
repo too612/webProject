@@ -19,9 +19,6 @@ export type YouthPageContent = {
   worship: {
     cards: { label: string; value: string }[];
   };
-  servingTeam: {
-    rows: { role: string; members: string }[];
-  };
 };
 
 export const DEFAULT_YOUTH_CONTENT: YouthPageContent = {
@@ -74,17 +71,6 @@ export const DEFAULT_YOUTH_CONTENT: YouthPageContent = {
       },
       { label: "예배 장소", value: "본당 3층 중고등부실\n본당 지하 청년부실" },
       { label: "대상", value: "중1-고3 (중고등부)\n20-30대 (청년부)" },
-    ],
-  },
-  servingTeam: {
-    rows: [
-      { role: "담당교역자", members: "김지훈 전도사" },
-      { role: "팀장", members: "이은채 집사" },
-      { role: "부팀장", members: "박성준 집사" },
-      {
-        role: "교사",
-        members: "김하늘 강민준 박서연 이도윤 최유나 정우진 조은비 문지호",
-      },
     ],
   },
 };

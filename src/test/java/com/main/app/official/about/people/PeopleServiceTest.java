@@ -33,7 +33,8 @@ class PeopleServiceTest {
         var leader = new MemberRow();
         leader.setEmployeeNo("LEADER");
         leader.setNameKo("Leader");
-        leader.setGradeName("장로");
+        leader.setGradeName("성도");
+        leader.setPositionName("시무장로");
         when(mapper.selectPeopleMembers(scope)).thenReturn(new ArrayList<>(List.of(leader, pastor)));
         var education = new EducationRow();
         education.setSchoolName("School");
@@ -54,6 +55,7 @@ class PeopleServiceTest {
         assertThat(result.getPastor().getEducations().getFirst().getAdmissionDate()).isEqualTo("2000.03.01");
         assertThat(result.getPastor().getCareers().getFirst().getHireDate()).isEqualTo("2010.01.02");
         assertThat(result.getLeaders().getFirst().getName()).isEqualTo("Leader");
+        assertThat(result.getLeaders().getFirst().getRole()).isEqualTo("시무장로");
         assertThat(result.getLeaders().getFirst().getEducations().getFirst().getAdmissionDate()).isEqualTo("2000.03.01");
         assertThat(result.getLeaders().getFirst().getCareers().getFirst().getHireDate()).isEqualTo("2010.01.02");
         verify(domains).requireCurrentScope();

@@ -7,6 +7,8 @@ import java.util.List;
 @Data
 public class CellGroupGroupDto {
     private String deptCode;
+    private String categoryCode;
+    private String categoryName;
     private String title;
     private String subtitle;
     private String description;

@@ -68,7 +68,10 @@ export default function OutreachPage() {
       )}
       {error && (
         <div className="text-sm text-red-700 bg-red-50 border border-red-100 px-4 py-3">
-          {error}
+          <p>{error}</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadOutreachContent()} disabled={loading}>
+            다시 시도
+          </Button>
         </div>
       )}
 
@@ -81,13 +84,11 @@ export default function OutreachPage() {
             </p>
             <p className="px-1 pt-1 text-[11px] text-slate-500">
               국가 대표 좌표 출처:{" "}
-              <a href="https://developers.google.com/public-data/docs/canonical/countries_csv"
-                target="_blank" rel="noopener noreferrer" className="underline">
+              <a href="https://developers.google.com/public-data/docs/canonical/countries_csv" target="_blank" rel="noopener noreferrer" className="underline">
                 Google Public Data
               </a>
               {" / "}
-              <a href="https://www.geonames.org/" target="_blank"
-                rel="noopener noreferrer" className="underline">
+              <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline">
                 GeoNames
               </a>
               {" (CC BY 4.0)"}
@@ -109,10 +110,10 @@ export default function OutreachPage() {
               <p className="mt-3 text-slate-700 text-sm md:text-base leading-loose max-w-2xl">
                 {content.bannerDescription
                   .split("\n")
-                  .map((line, index, arr) => (
+                  .map((line, lineIndex, lines) => (
                     <Fragment key={line}>
                       {line}
-                      {index < arr.length - 1 ? <br /> : null}
+                      {lineIndex < lines.length - 1 ? <br /> : null}
                     </Fragment>
                   ))}
               </p>
@@ -131,19 +132,9 @@ export default function OutreachPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
               {activities.map((activity) => (
-                <article
-                  key={
-                    activity.employeeNo ??
-                    `${activity.countryCode}-${activity.title}-${activity.missionaryName}`
-                  }
-                  className="border border-slate-200 bg-white p-3 md:p-4 shadow-panel transition-all duration-300 hover:-translate-y-1 hover:shadow-card"
-                >
+                <article key={ activity.employeeNo ?? `${activity.countryCode}-${activity.title}-${activity.missionaryName}` } className="border border-slate-200 bg-white p-3 md:p-4 shadow-panel transition-all duration-300 hover:-translate-y-1 hover:shadow-card" >
                   <div className="flex items-center gap-3">
-                    <CountryFlag
-                      code={activity.countryCode}
-                      alt={activity.country}
-                      className="h-5 w-auto rounded-[2px] shadow-sm"
-                    />
+                    <CountryFlag code={activity.countryCode} alt={activity.country} className="h-5 w-auto rounded-[2px] shadow-sm" />
                     <div className="min-w-0">
                       <h4 className="truncate font-bold text-brand-dark text-sm md:text-base">
                         {activity.title}
@@ -210,12 +201,7 @@ export default function OutreachPage() {
                   예금주 {OUTREACH_OFFERING_ACCOUNT.accountHolder}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="lg"
-                className="mt-4 w-full"
-                onClick={copyAccount}
-              >
+              <Button variant="outline" size="lg" className="mt-4 w-full" onClick={copyAccount}>
                 {copied ? <Check /> : <Copy />}
                 {copied ? "복사 완료" : "계좌번호 복사"}
               </Button>

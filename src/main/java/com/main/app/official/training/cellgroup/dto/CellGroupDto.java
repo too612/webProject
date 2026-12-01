@@ -8,5 +8,6 @@ import java.util.List;
 public class CellGroupDto {
     private String headline;
     private String summary;
+    private List<CellGroupCategoryDto> categories;
     private List<CellGroupGroupDto> groups;
 }

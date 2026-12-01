@@ -19,6 +19,23 @@ export type MissionApiResponse = {
   personKey?: string;
 };
 
+/**
+ * 선교사 조회 응답을 화면 요약으로 변환한다.
+ * @param missionary 선교지소식 조회 응답 항목
+ */
+export function toMissionarySummary(missionary: MissionApiResponse): MissionarySummary {
+  const dateStr = missionary.dispatchDate || missionary.dispatchedDate || "";
+  const year = dateStr ? new Date(dateStr).getFullYear() : 0;
+  return {
+    groupKey: missionary.groupKey || missionary.countryCode,
+    country: missionary.country,
+    countryFlag: missionary.countryCode,
+    missionaryName: missionary.name,
+    sentYear: year,
+    description: missionary.assignmentContent,
+  };
+}
+
 export type PrayerLetter = {
   id: number;
   title: string;

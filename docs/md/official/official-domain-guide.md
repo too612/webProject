@@ -20,6 +20,9 @@
 - `official/training/outreach` → `/api/official/training/outreach/getInfo` → `OutreachController` → `OutreachService` → `OutreachMapper.getInfo` → `mapper/official/training/outreach/OutreachMapper.xml`
 - `official/news/mission` → `/api/official/news/mission/getInfo` → `MissionController` → `MissionService` → `MissionMapper.getInfo` → `mapper/official/news/mission/MissionMapper.xml`
 - 두 조회 응답은 각각 `ApiResponse<OutreachDto[]>`, `ApiResponse<MissionDto[]>`이며 프론트에서 화면 모델로 변환한다.
+- `MissionController`는 `@RestController`의 기본 bean 이름을 사용하고, `MissionService`는 `getInfo/setCreate/setUpdate/delRemove` 표준 업무 메서드명을 쓴다. `POST`·`PUT`(기본 경로), `DELETE /{id}` URL은 기존 계약을 유지한다.
+- 조회 Mapper는 `TenantScope`를 직접 받고 XML은 `#{ctxTenantId}`, `#{ctxBranchId}`를 사용한다. 쓰기 3종은 화면 계약만 유지한 `SELECT 1` placeholder이며 실제 저장 로직은 아직 구현하지 않았다. 업무 실패는 `IllegalStateException`으로 던지고 전역 핸들러가 500과 고정 메시지로 응답한다.
+- 프론트 [선교지소식 API](../../../frontend/src/official/news/mission/missionApi.ts)는 응답 형식을 검증하고 [화면 모델](../../../frontend/src/official/news/mission/missionModel.ts)의 `toMissionarySummary`로 표시 데이터를 만든다. [Hook](../../../frontend/src/official/news/mission/missionHook.ts)은 최신 요청만 반영하고 조회 실패 시 재시도를 제공하며, 화면은 오류가 있으면 본문 대신 오류와 `다시 시도`만 표시한다.
 - 기존 `/api/official/missionaries` API와 `official/missionary` 백엔드는 제거했다.
 - 두 XML은 도메인에서 결정한 같은 기관·사업장의 인사(`hrm_person`)·발령(`hrm_person_assignment`)·국가(`sys_country`) JOIN을 각각 독립 관리한다. 응답의 `city`, `region`은 실제 파견 지역을 관리하지 않으므로 NULL이다.
 - 삭제되지 않은 본직 선교사 파견(`105-030`, 발령 직급 `102-060`) 중 시작일이 오늘 이하, 종료일이 없거나 오늘 이상인 발령을 대상으로 한다. 인물별 발령일 → 처리순서 → 등록시각(`created_at`) → 발령키 내림차순으로 최신 한 건을 선택한다. 인사 재직코드 `101-010`이고 퇴직일이 없거나 오늘 이후인 인물, 삭제되지 않은 활성 국가(`is_active`)만 표시한다.
@@ -37,10 +40,83 @@
 - 프론트 폴더에서 `node --test tests\mission-country-sql.test.mjs`로 전체 기준 좌표와 두 SQL의 동일성을 검증한다. 실제 PostgreSQL 검증은 **별도 폐기 가능한 DB**에 연결하도록 `MISSION_SQL_TEST_PSQL`(psql 실행파일 절대경로)과 `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`를 설정한 후 같은 명령을 실행한다. 지정하지 않으면 DB 실행 테스트는 명시적으로 skip된다. 테스트는 트랜잭션 내 전용 스키마에서 실제 신규 DDL, 기준 좌표를 이용한 5명 fixture, 최신/동일일 발령 순서, 종료일 경계, 퇴직, 비활성 국가, 좌표 누락과 학력의 국가 참조를 검증하고 롤백한다.
 - 전체 인사 seed와 별개로 최소 인사 fixture를 사용한다. 기존 `hrm_person_seed.sql`의 날짜 리터럴 이상은 이번 작업 범위에서 수정하지 않는다.
 
+### 공식 홈 조회 흐름
+
+- `official/index` → `/api/official/index` → `OfficialIndexController.getInfo` → `OfficialIndexService.getInfo` → `OfficialIndexMapper`의 5개 조회 → `mapper/official/index/OfficialIndexMapper.xml`
+- 한 번 확인한 요청 범위를 5개 SQL에 동일하게 전달한다. Mapper Java는 `TenantScope`를 직접 받고 XML은 `#{ctxTenantId}`, `#{ctxBranchId}`를 사용한다.
+- 프론트 [공식 홈 API](../../../frontend/src/official/index/officialIndexApi.ts)는 `ApiResponse.success`와 응답 형식을 함께 검증하고, 형식이 다르면 빈 화면으로 숨기지 않고 오류를 던진다. [Hook](../../../frontend/src/official/index/officialIndexHook.ts)은 최신 요청만 반영하며 조회 실패 시 섹션을 빈 값으로 유지하고 오류와 재시도를 제공한다.
+- 홈 팝업의 DB/API 계약과 팝업 패널은 별도 계약으로 유지한다. 아래 `공식 홈 공지 팝업` 기준을 따른다.
+- 검증: 프론트 폴더에서 `npm run build`, `node --test tests\official-popup.test.mjs`; 루트에서 `.\gradlew.bat test --tests "com.main.app.common.auth.AccountMapperDatabaseTest"`.
+
+### 행사달력 조회/편집 흐름
+
+- `official/news/eventcalendar` → `/api/official/news/eventcalendar/getList`·`getCategoryList`·`setCreate`·`setUpdate/{eventKey}`·`delRemove/{eventKey}` → `EventCalendarController` → `EventCalendarService` → `EventCalendarMapper` → `mapper/official/news/eventcalendar/EventCalendarMapper.xml`
+- 일정과 구분값을 각각 조회하므로 `getInfo` 단일 조회로 합치지 않고 기존 URL을 유지한다. Mapper는 여러 파라미터를 받는 메서드이므로 `@Param("scope")`로 `TenantScope`를 전달하고 XML은 `#{scope.tenantId}`, `#{scope.branchId}`로 범위를 확인한다.
+- 프론트 [행사달력 API](../../../frontend/src/official/news/eventcalendar/eventcalendarApi.ts)는 `ApiResponse.success`와 배열 형식을 [모델](../../../frontend/src/official/news/eventcalendar/eventcalendarModel.ts)의 `parseChurchEventList`·`parseChurchEventCategoryList`로 검증한다. 형식이 다르면 빈 달력으로 숨기지 않고 오류를 던진다.
+- [Hook](../../../frontend/src/official/news/eventcalendar/eventcalendarHook.ts)은 최신 조회 요청만 반영하고 실패 시 기존 일정을 유지한다. 저장·삭제 실패는 화면 오류 표시와 다이얼로그 폼 유지를 위해 호출자에게 다시 던진다.
+- 검증: 프론트 폴더에서 `npm run build`, `node --test tests\official-eventcalendar-api.test.mjs`.
+
+### 뉴스 게시판 화면과 레거시 모듈
+
+- 공지·주보·갤러리·배너·성도소식 화면은 공통 [`common/article`](../../../frontend/src/common/article)의 `ArticleList`/`ArticleView`/`ArticleWrite`와 `/api/common/article` 계약을 사용한다. 행사달력과 선교지소식만 `official/news` 전용 API를 쓴다.
+- 공통 [ArticleApi](../../../frontend/src/common/article/ArticleApi.ts)는 목록·상세·저장·삭제·비밀번호 확인·배너 응답의 `success`와 `data` 형식을 확인한다. 빈 응답을 정상으로 감추지 않고 `ArticleList`/`ArticleView`가 오류 문구와 `다시 시도`를 표시하며, 저장·삭제 실패는 화면 오류 문구나 토스트로 알린다. 수정 화면은 기존 글 조회에 실패하면 `다시 시도`를 제공하고 저장을 막아 빈 폼으로 덮어쓰지 않는다. `getBanners`는 백엔드가 배열을 반환하므로 페이지 객체가 아닌 배열 형식으로 검증한다.
+- `official/news/notice/noticeApi.ts`, `official/news/bulletin/bulletinApi.ts`, `official/news/banner/bannerApi.ts`·`bannerHook.ts`, `official/news/member/memberHook.ts`는 현재 화면에서 참조하지 않는 레거시 모듈이다. `bannerApi`가 호출하는 `/api/official/news/banner` 대응 백엔드는 없으며, 참조가 없다는 이유로 삭제하지 않는다.
+- 갤러리·새가족안내 백엔드는 화면에서 호출하지 않는 `SELECT 1` 자리표시자다. 기존 URL·HTTP 방식·응답 메시지를 유지하고 Controller/Service 메서드명만 `getInfo/setCreate/setUpdate/delRemove` 표준을 따른다.
+- 성도소식 홈 위젯은 공통 게시글 목록을 사용하며 조회 실패 시 오류와 재시도를 제공한다.
+- 게시판형 화면(`notice`·`bulletin`·`banner`·`member`·`gallery`의 List/View/Write)은 공통 `ArticleList`/`ArticleView`의 조기 반환(`LoadingSpinner`·`ErrorMessage`) 패턴을 유지한다. 도메인 조회 화면처럼 블록 렌더링으로 바꾸지 않고, 화면별 조회 상태를 새로 만들지 않는다.
+- 검증: 루트에서 `.\gradlew.bat test --tests "com.main.app.official.NewsPlaceholderDomainTest"`, 프론트 폴더에서 `npm run build`, `node --test tests\common-article-api.test.mjs`.
+
+### 예배·양육 화면 조회 흐름
+
+- 차세대 주일학교·중고등부 화면의 부서 소개는 `/api/official/nextgen/{school|youth}/department`에서 요청 기관·사업장의 현재 유효한 확정 조직개편을 조회한다. `공동체조직`(2레벨) → `차세대공동체`(3레벨) → 각각 `어린이공동체`·`청소년공동체`(4레벨)의 사용 중인 직속 관계만 대상으로 한다. 담당교역자는 해당 부서의 부서장 이름이며, 학생은 해당 부서코드의 미삭제 인력 중 부서장을 제외한 인원 수만 공개한다. 재직 상태와 하위 부서는 인원에 반영하지 않으며 학생 실명은 응답하지 않는다. 부서 미등록과 조회 오류를 구분하고 오류는 재시도할 수 있다. 교육지침·예배안내는 기존 정적 콘텐츠를 유지한다.
+- 두 차세대 화면은 갤러리 다음, 교육지침 앞에 예배·부서 요약을 표시하고 학생 수의 실제 집계 기준을 설명한다. 상단 제목·표어는 콘텐츠 높이에 맞게 늘어나며 미등록 SNS 주소(`#` 또는 빈 값)는 링크로 표시하지 않는다. 정적 교육지침과 예배안내에는 최신 정보 확인 안내를 표시한다. 운영자가 연도·교육지침·표어·예배 시간·장소·대상 및 SNS 주소를 확인한 뒤 각각 [학교 모델](../../../frontend/src/official/nextgen/school/schoolModel.ts)과 [청소년 모델](../../../frontend/src/official/nextgen/youth/youthModel.ts)을 수정하고 프론트 빌드·배포한다. 화면에서 직접 편집하거나 자동 갱신하는 기능은 없다.
+- 차세대 부서 조회 검증은 루트에서 `.\gradlew.bat test --tests "com.main.app.official.nextgen.NextgenDepartmentMapperTest"`, 프론트 폴더에서 `node --test tests\nextgen-department.ui.test.mjs`를 실행한다. 조직·인원 fixture 통합 테스트는 별도 검증 DB의 `TENANT_TEST_JDBC_URL`·`TENANT_TEST_DB_USER`·`TENANT_TEST_DB_PASSWORD`가 없으면 건너뛴다.
+- `official/worship/live` → `/api/official/worship/live?category=...`·`/stream` → `LiveController` → `LiveService`(YouTube 조회, 실패 시 `LiveMapper` 폴백) 구조를 유지한다.
+- `official/worship/time` → `/api/official/worship/time/getInfo`·`setCreate`·`setUpdate`·`delRemove` → `TimeController` → `TimeService` → `TimeMapper`.
+- `official/training/servicegroup`·`cellgroup` → `/api/official/training/{기능}` → 각 Controller → Service → Mapper 조회 흐름을 유지한다. `course` 화면은 정적 안내를 표시하며 기존 조회 API를 호출하지 않는다.
+- 셀·부서 목록과 선택 상태는 [cellGroupPageView](../../../frontend/src/official/training/cellgroup/cellGroupPageView.tsx)·[serviceGroupPageView](../../../frontend/src/official/training/servicegroup/serviceGroupPageView.tsx)가 담당하고, 상세 팝업의 제목·갤러리·소개·구성원은 [cellGroupPageWrite](../../../frontend/src/official/training/cellgroup/cellGroupPageWrite.tsx)·[serviceGroupPageWrite](../../../frontend/src/official/training/servicegroup/serviceGroupPageWrite.tsx)로 분리한다. 이 두 `PageWrite`는 요청한 명칭을 사용하는 읽기 전용 상세 컴포넌트이며 저장·편집 화면이 아니다. [공식 라우트](../../../frontend/src/router/OfficialRoutes.tsx)는 `PageView`를 로드하고 기존 `/training/cellgroup`·`/training/servicegroup` URL과 모달 열기·닫기 흐름을 유지한다. 별도 쓰기 URL을 만들지 않는다.
+- `TimeController.getTimeItems`, `LiveController.getLiveItems`·`getLiveStreamStatus`처럼 조회 결과가 목록·상태인 경우 Controller·Service 메서드는 업무 의미가 드러나는 이름을 유지하고, 표준 `getInfo/setCreate/setUpdate/delRemove`는 일반 CRUD 경계에 적용한다. URL·HTTP 방식은 기존 계약을 유지한다.
+- 프론트 [온라인 예배 API](../../../frontend/src/official/worship/live/liveApi.ts)·[예배시간 API](../../../frontend/src/official/worship/time/worshipTimeApi.ts)는 `ApiResponse.success`를 확인하고 [모델](../../../frontend/src/official/worship/live/liveModel.ts)의 `parseLiveItems`·`parseLiveStreamStatus`·`parseWorshipTimeItems`와 기존 형식 검증 함수로 응답을 확인한다. 형식이 다르면 빈 화면으로 감추지 않고 오류를 던진다.
+- 섬기는공동체·셀가족공동체의 미등록(`data: null`)은 기본 안내 콘텐츠로 표시하고, 업무 실패·형식 오류는 오류 메시지와 `다시 시도`로 구분한다. 조회 화면의 Hook은 최초 조회 전 `loading=true`로 시작하고, `useServiceGroupContent`·`useCellGroupContent`·`useWorshipTimeItems`는 요청 번호로 최신 응답만 반영한다. 예배시간 Hook은 저장·삭제 요청에도 같은 번호를 사용해 이전 조회 응답이 목록을 되돌리지 않게 하고, 이전 저장·삭제 실패가 화면 오류를 덮어쓰지 않게 한다.
+- 섬기는공동체 상세 팝업은 API DTO의 부서·부서장·구성원 정보를 우선 표시한다. 등록된 부서 소개가 있으면 그대로 사용하고, 소개가 비었거나 SQL 기본값(`부서명 소개`)뿐이면 [화면 모델](../../../frontend/src/official/training/servicegroup/serviceGroupModel.ts)의 부서명 기반 일반 안내로 보완한다. 전도·정착·찬양·예배·기도·양육훈련·선교·복지·교육·차량·재생산·재정의 활동과 참여 안내를 제공하며, 새로운 부서에는 공통 섬김 안내를 표시한다. 보완 콘텐츠는 확정 운영 정보가 아니며 시간·장소·연락처·부서장 인사말·추가 인명을 임의로 만들지 않는다. 일반 안내임을 설명하는 별도 하단 문구는 표시하지 않는다. 부서장이 미등록이면 교회 사무실 문의를 안내한다.
+- 섬기는공동체 조회는 요청 기관·사업장의 현재 유효한 확정 조직개편에서 `dept_level = 2`, `dept_nm = '사역국조직'`인 조직의 직속 3레벨 부서만 표시한다. 관계는 같은 조직개편의 `parent_dept_key = dept_key`로 확인하며, 다른 2레벨 조직과 4레벨 이하 팀은 제외한다. 기존 `D000002` 고정 조건은 사용하지 않는다.
+- 섬기는공동체의 페이지 제목·설명은 `DetailPageShell`이 메뉴의 `menuName`·`menuSummary`로 표시하며, 본문은 3레벨 부서 목록부터 시작한다. 사역국조직은 조회 범위를 결정하는 상위 조직이지 별도 페이지 제목이 아니다. 기존 응답의 `headline`·`summary`·`parentDepartment*` 필드는 API 계약을 유지하되 페이지 소개나 상위 조직 안내로 추가 렌더링하지 않는다. 메뉴와 다른 API 문구를 내려주는 PC·모바일 회귀 테스트는 프론트 폴더에서 `node --test tests\servicegroup.ui.test.mjs`로 실행한다.
+- 섬기는공동체 팝업은 고정 내비게이션(`header.header`)의 실제 하단을 측정하고 화면 크기·헤더 높이 변경을 반영해, 그 아래 동적 뷰포트(`100dvh`) 중앙에 정렬한다. 제목·닫기 영역은 유지하고 본문만 스크롤하며 모바일 안전 여백을 확보한다. UI 회귀 테스트는 PC·모바일 중앙 좌표, 가로·세로 화면 경계, 작은 높이로의 리사이즈, 내부 스크롤과 닫기를 검증한다.
+- 셀가족공동체도 메뉴 기반 `DetailPageShell`의 제목·설명을 유지하며 API의 `headline`·`summary`를 본문에 중복 표시하지 않는다. 카드·상세는 조회된 소개·구성원·담당자·모임 안내를 표시한다. 구성원의 역할로 확인된 셀리더와 API의 담당 목회자·장로를 구분하며, 특정인의 인사말을 임의로 만들지 않는다. 코드별 예시 시간·장소·태그·키워드·모임 흐름, 같은 사진을 반복한 갤러리, 실제 접수 없이 토스트만 표시하는 신청 버튼은 렌더링하지 않는다.
+- 셀가족공동체는 요청 기관·사업장의 현재 유효한 확정 조직개편에서 2레벨 `공동체조직`의 직속 3레벨 부서를 분류로 조회한다. `디렉터`·`차세대공동체`는 분류와 하위 전체를 제외한다. 나머지 분류(현재 남성공동체·여성공동체·청년공동체)의 직속 4레벨 부서가 개별 셀이다. 같은 기관·사업장·조직개편의 `parent_dept_key = dept_key` 관계를 사용하고, 모든 조직은 사용·미삭제 조건을 만족해야 한다. 미래·미확정·미사용·삭제된 조직개편은 선택하지 않는다. 부서 코드 목록을 조회 조건에 하드코딩하지 않는다.
+- 조회 응답에는 독립적인 `categories: [{code, name}]`와 `groups`의 `categoryCode`·`categoryName`이 포함된다. 셀이 없는 공동체도 분류로 반환하며, 프론트 API는 분류 형식과 셀의 분류 연결을 검증한다. 기존 코드 기반 정적 분류·예시 자료는 레거시로 보존하지만 화면에서는 사용하지 않는다. 기존 SQL의 임의 모임 시간 문구도 생성하지 않으며 `meetingInfo`는 현재 `null`이다.
+- 셀 이름은 `셀` 접미사를 중복하지 않고, 상세 선택은 코드나 제목이 아닌 조회 목록의 인덱스로 관리하여 코드 없는 동명 셀과 필터링된 셀도 구분한다. 공동체 선택은 DB 분류명·코드와 셀 건수를 사용하는 카드형 버튼으로 제공하며 PC는 4열, 모바일은 2열로 배치한다. 선택 상태는 `aria-pressed`와 테두리·체크 아이콘으로 표시하며, 키보드 조작과 빈 분류 선택을 지원한다. 카드·상세에도 소속 공동체를 표시한다.
+- 셀 카드 이미지는 부서 카드와 동일하게 가로 직사각형(`16:9`) 영역을 `object-cover`로 여백 없이 채운다. 카드에서는 원본 비율에 따라 일부가 잘릴 수 있으며, 상세 갤러리는 `object-contain`으로 전체 사진을 유지한다. 셀 상세는 큰 갤러리를 상단에 두고, 아래에 소개·구성원과 담당자·모임 안내를 배치한다. 두 공동체 모두 하단 콘텐츠를 `ImageGallery`의 자식으로 전달하여 대표 사진·썸네일·하단 콘텐츠의 좌우 끝을 맞춘다. 상세 안내는 실제 가용 폭에 따라 2열/1열로 전환하여, PC에서도 화면 높이가 작아 사진 폭이 좁아지면 1열로 표시한다. 사진이 없거나 로드에 실패하면 안내와 하단 콘텐츠는 가용 폭을 사용한다. 대표 이미지 선택은 등록된 `imageUrl` → 선택적 `imageUrls`의 첫 사진 → 셀·부서명 기반 기존 정적 이미지 순서다. 조직 조회 코드가 바뀌어도 남A1·여A1 등의 대표 이미지가 다른 셀 사진으로 잘못 연결되지 않도록 이름을 사용하며, 셀의 레거시 `subtitle` 코드 폴백은 `deptCode`가 없는 이전 응답에만 적용한다.
+- 두 공동체 상세는 공통 [ImageGallery](../../../frontend/src/common/ui/image-gallery.tsx)를 사용한다. 큰 대표 영역은 사진을 자르지 않고 가로·세로 중앙에 표시하며, 작은 썸네일을 클릭하면 선택한 사진으로 교체하고 대표 영역이 보이도록 스크롤한다. 이전·다음, 썸네일의 좌우/Home/End 키, 선택 표시(`aria-pressed`), 사진 순번을 제공한다. 중복 URL을 제거한 뒤 대표 이미지부터 최대 5장만 표시한다. 갤러리 전체는 대표 사진의 표시 폭을 기준으로 가운데 정렬하고, 썸네일 5칸과 사이 간격의 합이 그 폭 안에 정확히 맞도록 PC·모바일 모두 한 줄로 배치한다. 썸네일만 별도로 최대 폭이나 좌우 패딩을 두지 않으며 가로 스크롤을 만들지 않는다. 대표 사진은 화면 폭과 `48dvh` 높이 한도 안에 표시한다. 1장일 때는 썸네일 하나만, 0장일 때는 미등록 안내를 표시한다. 이미지 로드 실패는 오류와 재시도 버튼으로 알린다.
+- 현재 저장소의 자료는 그룹별 단일 대표 이미지이며, Java/XML 조회에는 추가 사진 저장·조회 원본이 없다. 기존 API를 유지하며 프론트 모델·응답 검증에서 선택적 `imageUrls: string[] | null`을 지원한다. 사용자가 요청한 갤러리 디자인 예시로, 전체 조회 순서상 첫 셀과 첫 부서에 각각 기존 이미지 중 최대 5장을 연결한다. 각 모델의 `*_GALLERY_PREVIEW_IMAGES`가 예시 이미지 목록이며, DB에 저장하거나 실제 그룹별 활동 사진으로 새로 등록하지 않는다. 필터 변경 후 첫 카드가 달라져도 예시는 원래 첫 항목에만 적용하고, 나머지는 개별 등록 이미지·폴백을 유지한다. UI 테스트는 예시 사진의 로드·전환·중앙 좌표, 가로 스크롤 없는 썸네일 5칸 배치와 다른 항목의 단일/빈 사진 상태를 검증한다.
+- 두 공동체 상세 팝업은 [NavigationDialogContent](../../../frontend/src/common/ui/dialog.tsx)의 내비게이션 아래 중앙 정렬을 공유한다. 두 `PageWrite`는 `w-fit`으로 팝업 자체도 콘텐츠 폭에 맞추고, 사진 좌우에는 본문 패딩·테두리·세로 스크롤바에 필요한 공간만 둔다. 화면의 안전 여백과 최대 폭 제한은 유지하며 공통 다이얼로그의 기본 폭은 바꾸지 않는다. 팝업이 열릴 때만 마운트하여 헤더 크기와 화면 리사이즈를 관찰하고, 닫힐 때 관찰을 해제한다. 기존 `DialogContent` 동작은 변경하지 않는다. 셀 화면 회귀 테스트는 프론트 폴더에서 `node --test tests\cellgroup.ui.test.mjs`로 실행하며 실제 조회 내용 우선 표시, 필터·동명 셀 선택, PC·모바일 위치·스크롤·닫기와 콘텐츠에 맞춘 팝업 폭을 검증한다.
+- 셀 조회 SQL과 계층 fixture 검증은 루트에서 `.\gradlew.bat test --tests "com.main.app.common.auth.AccountMapperDatabaseTest.cellGroupQueriesUseOrganizationCategoriesAndExcludeEntireBranches" --tests "com.main.app.common.auth.AccountMapperDatabaseTest.nestedCommunityQueriesUseTheSameScopeAtEveryLevel"`로 실행한다. 두 번째 테스트는 임시 테이블을 사용하는 통합 테스트로 `TENANT_TEST_JDBC_URL`·`TENANT_TEST_DB_USER`·`TENANT_TEST_DB_PASSWORD`로 별도 검증 DB를 지정해야 하며, URL이 없으면 건너뛴다. 분류와 셀·구성원의 범위 격리, 빈 공동체, 제외 분기·다른 상위 조직·잘못된 레벨·과거/미래/미확정 조직개편 배제를 검증한다.
+- 양육과정 조회 Mapper는 실제 콘텐츠 대신 고정 자리표시자 `{id: 1, title: "Course", content: "Course content template"}`를 반환한다. 화면은 현재 이 API를 사용하지 않는다. 실제 조회를 구현할 때 화면 모델과 서버 DTO의 변환 계약을 함께 정해야 한다.
+- 양육과정 화면은 성인·청소년·어린이 탭에서 제공된 이미지와 [TwoWings PH](https://twowingsph.com/process)의 단계별 과정을 요약해 표시한다. 참고 과정의 기간은 우리 교회의 실제 운영 일정으로 간주하지 않는다. 어린이 이미지는 전학년·고학년·저학년 순서다. 화면 회귀 검증은 프론트 폴더에서 `node --test tests\course.ui.test.mjs`를 실행한다.
+- [useLiveItems](../../../frontend/src/official/worship/live/liveHook.ts)는 최초 조회 전 `loading=true`로 시작하고 탭을 빠르게 전환해도 최신 요청 결과만 반영한다. 라이브 방송 상태의 `available=false`는 조회 실패가 아니라 기존 `live_stream` embed 폴백 신호이며, API 오류는 호출 화면이 폴백을 선택하도록 그대로 전달한다.
+- 설교 화면(`/worship/sermons`)은 공통 [`common/article`](../../../frontend/src/common/article)을 사용하며, `official/worship/sermons/sermonsApi.ts`·`sermonsHook.ts`는 현재 참조하지 않는 레거시 모듈이다. `SermonController`는 `@Deprecated`로 `ArticleController`에 위임한다. 참조가 없다는 이유로 삭제하지 않는다.
+- 검증: 프론트 폴더에서 `npm run build`, `node --test tests\official-worship-training-api.test.mjs`, `node --test tests\worship-time.ui.test.mjs`. 예배시간 UI 테스트는 앱 전체를 띄우므로 세션 검증(`/api/auth/check`)과 `authStore` fixture를 함께 응답해야 화면이 렌더링된다.
+
+### 목회자소개·아웃리치·섬기는 사람들 조회 흐름
+
+- `official/about/pastor`는 기준 구현이며, [pastorApi](../../../frontend/src/official/about/pastor/pastorApi.ts)는 `success`를 확인하고 조회 `data`가 프로필 객체 또는 `null`이 아니면 형식 오류로 알린다. 서버 메시지가 없는 업무 실패는 빈 메시지로 던지고 [pastorHook](../../../frontend/src/official/about/pastor/pastorHook.ts)이 작업별 기본 문구(`조회 중 오류가 발생했습니다.` 등)를 붙인다.
+- `official/training/outreach` → `/api/official/training/outreach/getInfo` → `OutreachController.getInfo` → `OutreachService` → `OutreachMapper` 응답은 `ApiResponse<OutreachDto[]>` 배열이다. [outreachApi](../../../frontend/src/official/training/outreach/outreachApi.ts)의 `getInfo`가 `success`와 배열 형식을 확인하고 `getOutreachContent`가 화면 콘텐츠로 감싼다. 형식이 다르면 빈 지도로 숨기지 않고 오류를 던진다.
+- [outreachHook](../../../frontend/src/official/training/outreach/outreachHook.ts)은 최초 조회 전 `loading=true`로 시작하고 최신 요청만 반영한다. [outreachPage](../../../frontend/src/official/training/outreach/outreachPage.tsx)는 조회 실패 시 오류 문구와 `다시 시도`를 표시한다.
+- `official/about/people`은 [peopleApi](../../../frontend/src/official/about/people/peopleApi.ts)에서 `success`와 응답 형식을 확인하고 [peopleHook](../../../frontend/src/official/about/people/peopleHook.ts)이 최신 요청만 반영하며 화면이 `다시 불러오기`를 제공하므로 이번 정리에서 변경하지 않는다.
+- 검증: 프론트 폴더에서 `npm run build`, `node --test tests\official-pastor-api.test.mjs`, `node --test tests\official-mission-api.test.mjs`.
+
+### 헌금 안내·오시는 길 조회 흐름
+
+- `official/about/contribution`은 `GET /api/official/about/contribution` → `ContributionController.getInfo` → `ContributionService` → `ContributionMapper`, `official/about/location`은 `GET /api/official/about/location` → `LocationController.getInfo` → `LocationService` → `LocationMapper` 흐름과 기존 URL을 유지한다.
+- [contributionApi](../../../frontend/src/official/about/contribution/contributionApi.ts)와 [locationApi](../../../frontend/src/official/about/location/locationApi.ts)는 `ApiResponse.success`를 먼저 확인하고, `data`가 `null`인 미등록과 객체 형식을 구분한다. 필수 문자열·배열(계좌·규칙)이나 좌표(`lat`·`lng`, 선택 값이 있을 때 숫자) 형식이 다르면 빈 화면으로 숨기지 않고 `응답 형식이 올바르지 않습니다.` 오류를 던진다.
+- [contributionHook](../../../frontend/src/official/about/contribution/contributionHook.ts)과 [useLocationInfo](../../../frontend/src/official/about/location/useLocationInfo.ts)는 최초 조회 전 `loading=true`로 시작하고 요청 번호로 최신 응답만 반영한다. 조회 실패 시 [contributionPage](../../../frontend/src/official/about/contribution/contributionPage.tsx)·[locationPage](../../../frontend/src/official/about/location/locationPage.tsx)가 오류 문구와 `다시 불러오기`를 표시하며, 이미 표시하던 값은 실패 응답으로 지우지 않는다. 미등록(`data: null`)은 오류가 아니므로 `등록된 헌금 안내가 없습니다.`·`등록된 오시는 길 정보가 없습니다.` 빈 상태 문구로 구분한다.
+- 검증: 프론트 폴더에서 `npm run build`, `node --test tests\official-about-api.test.mjs`.
+
 ## 예배시간 조회/편집 화면
 
 - [조회 화면](../../../frontend/src/official/worship/time/worshipTimeView.tsx)은 `/worship/time`, [편집 화면](../../../frontend/src/official/worship/time/worshipTimeWrite.tsx)은 `/worship/time/write`를 담당한다.
 - 편집 버튼은 작성/수정 권한이 있을 때 표시한다. 편집 URL에 직접 접근하더라도 권한이 없으면 조회 화면으로 돌아간다.
+- 조회·저장·삭제 API 응답의 `success`를 확인한다. 조회 실패는 오류 문구와 `다시 시도`로 안내하고, 저장·삭제 실패는 오류와 편집값을 유지한 채 호출 화면에 다시 던진다.
 - 기존 항목 추가·수정·순서 변경·삭제 및 전체 삭제 기능을 유지한다. 저장/전체 삭제 성공 시 알림 후 조회 화면으로 돌아가며, 취소 시 변경을 저장하지 않는다. 조회 실패 시 재시도하고, 저장/삭제 실패 시 오류와 편집값을 유지한다.
 - 편집은 예배별 접이식 카드로 제공한다. 카드 요약에 예배명·시간·장소를 표시하고, 첫 항목과 새 항목은 자동으로 펼친다. 모두 펼치기/접기, 모바일 세로 입력, 비고 다중 행 입력, 하단 고정 저장/취소 동작을 제공한다.
 - 조회 구역은 현재 예배명과의 정확한 일치로 결정된다. `구분` 입력은 조회 구역 선택 기능이 아니며, 명시적인 구역 선택은 별도 데이터 모델 개선이 필요하다.
@@ -108,8 +184,30 @@ frontend/src/official/about/pastor/
 - pastor Page의 import는 React, 공통 기능, 업무 기능 순으로 구분한다. 공통 경로에는 `@/common`을 사용하고 같은 Model의 값과 타입은 `type` 표시로 함께 가져온다.
 - 공식 화면은 화면 종류에 맞는 PageShell을 사용한다. 권한, 첨부, 에디터 등은 해당 기능이 필요한 화면에서만 가져오며, Page는 업무 Hook을 통해 Api를 호출한다.
 - 업무 이름과 역할이 드러나는 명시적인 조건문과 함수명을 우선한다. 복잡한 삼항 연산자를 중첩하지 않고, 주석은 함수의 목적이나 쉽게 놓치는 상태·오류 흐름을 설명한다. 자명한 코드마다 주석을 붙이거나 `?.`, `??` 사용을 일률적으로 금지하지 않는다.
-- pastor처럼 진입 컴포넌트의 상태·함수 구조 분해와 JSX 시작 태그의 속성은 한 줄로 정리한다. 단, 가독성이 떨어지는 긴 표현식까지 억지로 한 줄에 넣지 않고 이벤트 함수나 표시값을 의미 있는 이름으로 분리한다.
+- pastor처럼 진입 컴포넌트의 상태·함수 구조 분해와 JSX 시작 태그의 속성은 한 줄로 정리한다. 단, 가독성이 떨어지는 긴 표현식까지 억지로 한 줄에 넣지 않고 이벤트 함수나 표시값을 의미 있는 이름으로 분리한다. PageShell의 `actions`처럼 JSX 값을 받는 속성은 `const actions = (...)`로 먼저 분리해 `<ListPageShell actions={actions}>` 한 줄로 두고, `asChild` Slot 자식이 공백 텍스트와 섞이지 않게 한다.
 - 조회 응답을 편집 폼으로 바꾸는 순수 변환은 `pastorModel.ts`의 `toForm`에 모아 초기 동기화와 취소에서 재사용한다. Page 진입 컴포넌트를 먼저 두고 입력 이벤트는 그 안의 이벤트 구역에, 조회 전용 보조 컴포넌트는 그 아래에 둔다. 위치 조정만을 위해 새 파일이나 역할별 폴더를 만들지 않는다.
+
+### 이름 규칙
+
+- React 상태와 화면 표시에 쓰는 파생 boolean은 `is*`·`can*`·`has*`·`show*`로 시작한다. 예: `isEditMode`, `canSave`, `hasHistorySnapshot`, `showGuide`. 조회와 저장을 함께 나타내는 화면 조건은 pastor의 `loading`처럼 합성 값을 허용하고, effect 정리용 지역 플래그는 `cancelled`처럼 의미가 드러나면 그대로 둔다.
+- 사용자 이벤트 핸들러는 `handle*`로 짓고, 자식 컴포넌트에 전달하는 콜백 prop만 `on*`을 쓴다. 예: `handleEditStart`, `onImagesChange`.
+- ref는 `*Ref`로 끝낸다. 요청 번호 카운터만 `latestLoadId`, 함수 안 지역 번호는 `loadId`·`saveId`·`deleteId`로 둔다.
+- 여러 ID를 다루는 값은 `*Ids`로 짓는다. 예: `deletedFileIds`.
+- JSX 값을 담는 변수는 전달하는 속성 이름과 같게 두고(`actions`, `headerExtra`), 스타일 문자열은 `*ClassName`·`*Style`로 끝낸다.
+- 모듈 수준 상수는 `SCREAMING_SNAKE_CASE`로 짓는다. 예: `INITIAL_FORM`, `PASTOR_MAX_FILES`.
+- 한두 글자 이름과 의미를 알 수 없는 축약(`S`, `imgUrl`, `b`, `t`, `act`, `idx`, `res`, `json`, `arr`)을 쓰지 않고 업무 의미가 드러나는 이름을 쓴다. 이벤트 인자(`event`)·사용하지 않는 인자(`_`)처럼 관례가 분명한 이름은 그대로 둔다. 기존 화면을 정리할 때도 이 기준을 적용해 `S`→`toSafeText`, `imgUrl`→`resolveImageUrl`, `act`→`opacityClassName`, `selected`→`isSelected`, `sLen`→`slideCount`, `dragging`→`isDragging`, `onMD`→`handleMouseDown`처럼 역할이 드러나는 이름으로 바꾼다.
+- `map`·`forEach`·`find`·`filter`의 인자는 값의 의미를 담아 짓는다. 예: `(item, slideIndex)`, `(item, dotIndex)`, `(newsItem)`, `(section, itemIndex)`, `(step, stepIndex)`, `(line, lineIndex, lines)`. 인덱스는 `index`가 문맥상 하나뿐일 때만 쓰고, 상태 변수 `index`처럼 같은 스코프의 값과 겹치면 `*Index`로 구분한다.
+- 문자열 연결(`"px" + value`)이나 덧셈으로 만든 클래스·URL은 템플릿 리터럴로 정리한다. 예: 목록 key는 `` `${item.id}-${slideIndex}` `` 형태로, 게시글 링크는 `` `/news/bulletin/view?rqstNo=${bulletin.id}` `` 형태로 만든다.
+- JSX 곳곳에서 되풀이되는 조건부 클래스 문자열은 지역 상수(`tabButtonClassName`, `indicatorClassName`, `imageGridClassName`)로 한 번만 선언하고, 단일 boolean으로 분기하는 클래스는 `className={cn("...", isActive ? "..." : "...")}` 한 줄로 둔다.
+- fetch 응답 변수는 `response`, 파싱한 본문은 `payload`로 둔다. `res`·`json`은 쓰지 않는다.
+- `data-*` 속성 이름도 축약하지 않는다. 예: 슬라이드 인덱스는 `data-slide-index`를 쓰고 `data-idx`를 쓰지 않는다.
+
+### 주석과 배치 순서
+
+- Api는 `import` → 응답 형식 가드 → `~Api` 객체 → `checkResponse` 순서로 두고, 가드에는 어떤 응답을 정상으로 보는지 한 줄 설명을 붙인다. 파일 상단의 `File Name` 주석은 해당 모듈에 이미 있는 경우 그대로 유지한다.
+- Hook은 상태 선언 → 최신 요청 번호 → 조회 → 저장 → 삭제 순서로 두고, 상태·오류 흐름을 설명하는 주석은 해당 선언 바로 위에 둔다. 최신 요청 번호 ref는 `latestLoadId`, 함수 안 지역 변수는 `loadId`·`saveId`·`deleteId`로 둔다.
+- Page는 조회 트리거 → 이벤트 핸들러 → JSX 순서를 따르고, 로딩·오류·빈 상태·본문 블록은 각각 빈 줄 한 줄로 구분한다. 본문은 `loading`·`error`가 해소된 뒤에만 표시해 이전 값과 오류 문구가 겹치지 않게 한다.
+- 블록 안에서 의미가 바뀌는 지점만 빈 줄로 나누고, 연속 빈 줄·줄 끝 공백·파일 끝의 불필요한 빈 줄을 남기지 않는다. 조회·저장·삭제 요청 번호 가드는 조회에만 두지 않고 오래된 응답이 오류와 로딩 표시를 바꾸지 않도록 저장·삭제에도 같은 기준으로 적용한다.
 
 ### 기준 구현을 읽는 순서
 
@@ -189,6 +287,7 @@ frontend/src/official/about/pastor/
 ### 화면 배치와 공통 UI
 
 - 공식 화면의 제목·설명과 바깥 패널은 화면 종류에 맞는 `ListPageShell`, `DetailPageShell`, `FormPageShell`에 맡기고 화면에서 제목을 중복 작성하지 않는다. 메뉴·route와 shell의 책임은 저장소 [공통 지침](../../../AGENTS.md)을 따른다.
+- 페이지 제목·설명의 원본은 `sys_menu.menu_nm`·`sys_menu.menu_summary`이며, 메뉴 API의 `menuName`·`menuSummary`를 `currentMenu`에서 읽어 shell이 표시한다. 업무 API나 정적 모델의 `headline`·`summary`, SQL에서 만든 소개 문구를 본문에 추가해 우회하거나 중복 표시하지 않는다. 부서명·게시글 제목·양육 단계처럼 실제 업무 항목을 식별하는 제목은 페이지 제목과 구분해 유지한다.
 - 입력은 기존 `Button`, `Input`, `FormField`, 첨부와 에디터 등 필요한 공통 컴포넌트를 먼저 확인한다. `FormField`는 일반 자식을 받는 래퍼가 아니라 라벨과 접근성 속성을 입력 컴포넌트에 전달하는 함수형 자식을 사용한다.
 - pastor 편집 패널의 `p-5 md:p-6`은 내부 여백, `gap-4`는 직접 자식 사이 간격이다. 기본 설정과 브라우저 16px 기준으로 각각 20px/24px와 16px이며 `md`는 48rem(기본 768px) 이상이다. `bg-slate-50/60`은 배경색의 불투명도다.
 - 편집 패널의 `grid-cols-1 md:grid-cols-2`는 격자를 정의하지만 현재 직접 자식은 넓은 화면에서 `md:col-span-2`로 전체 폭을 차지한다. 노출 방식 두 선택지는 **내부의 별도 격자**가 두 열로 배치한다. 조회 화면의 `gap-6`과 이미지 240px 열도 pastor 표시 방식의 예시이지 모든 업무의 필수값이 아니다.

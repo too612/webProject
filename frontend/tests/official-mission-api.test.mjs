@@ -35,6 +35,7 @@ function loadApi(domain, get) {
         return { getApiErrorMessage: (error, fallback) => error.message || fallback };
       }
       if (name === "./outreachModel") return loadOutreachModel();
+      if (name === "./missionModel") return loadMissionModel();
       throw new Error(`Unexpected dependency: ${name}`);
     },
   });
@@ -43,6 +44,16 @@ function loadApi(domain, get) {
 
 function loadOutreachModel() {
   const source = readFileSync(new URL("../src/official/training/outreach/outreachModel.ts", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  vm.runInNewContext(outputText, { exports });
+  return exports;
+}
+
+function loadMissionModel() {
+  const source = readFileSync(new URL("../src/official/news/mission/missionModel.ts", import.meta.url), "utf8");
   const { outputText } = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });

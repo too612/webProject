@@ -10,11 +10,7 @@ import { DetailPageShell } from "../../../common/ui";
 export default function BulletinView() {
   return (
     <DetailPageShell titleSuffix="상세">
-      <ArticleView
-        basePath="/news/bulletin"
-        menuKey="SINGLE_IMAGE"
-        templateCode="SINGLE_IMAGE"
-      />
+      <ArticleView basePath="/news/bulletin" menuKey="SINGLE_IMAGE" templateCode="SINGLE_IMAGE" />
     </DetailPageShell>
   );
 }

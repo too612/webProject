@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.main.app.official.nextgen.NextgenDepartmentMapper">
+    <resultMap id="departmentResult" type="com.main.app.official.nextgen.dto.NextgenDepartmentDto">
+        <result property="departmentName" column="department_name"/>
+        <result property="leaderName" column="leader_name"/>
+        <result property="studentCount" column="student_count"/>
+    </resultMap>
+    <select id="selectDepartment" resultMap="departmentResult">
+        SELECT child.dept_nm AS department_name, leader.name_ko AS leader_name,
+               (SELECT COUNT(*) FROM hrm_person person
+                WHERE person.tenant_id = child.tenant_id AND person.branch_id = child.branch_id
+                  AND person.dept_cd = child.dept_cd AND NOT person.is_deleted
+                  AND (child.chef_emp_no IS NULL OR person.employee_no != child.chef_emp_no)) AS student_count
+        FROM hrm_org_dept child
+        JOIN hrm_org_dept nextgen
+          ON child.tenant_id = nextgen.tenant_id AND child.branch_id = nextgen.branch_id
+         AND child.reorg_key = nextgen.reorg_key AND child.parent_dept_key = nextgen.dept_key
+         AND nextgen.dept_level = 3 AND nextgen.dept_nm = '차세대공동체'
+         AND nextgen.use_yn = 'Y' AND NOT nextgen.is_deleted
+        JOIN hrm_org_dept community
+          ON nextgen.tenant_id = community.tenant_id AND nextgen.branch_id = community.branch_id
+         AND nextgen.reorg_key = community.reorg_key AND nextgen.parent_dept_key = community.dept_key
+         AND community.dept_level = 2 AND community.dept_nm = '공동체조직'
+         AND community.use_yn = 'Y' AND NOT community.is_deleted
+        LEFT JOIN hrm_person leader
+          ON child.tenant_id = leader.tenant_id AND child.branch_id = leader.branch_id
+         AND child.chef_emp_no = leader.employee_no AND NOT leader.is_deleted
+        WHERE child.tenant_id = #{scope.tenantId} AND child.branch_id = #{scope.branchId}
+          AND child.dept_level = 4 AND child.dept_nm = #{departmentName}
+          AND child.use_yn = 'Y' AND NOT child.is_deleted
+          AND child.reorg_key = (
+              SELECT reorg_key FROM hrm_org_reorg
+              WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
+              ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
+          )
+    </select>
+</mapper>

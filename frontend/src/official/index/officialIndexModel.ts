@@ -2,18 +2,18 @@ export type OfficialIndexItem = {
   id: string;
   title: string;
   date: string;
-  imageUrl?: string;
-  contentHtml?: string;
+  imageUrl?: string | null;
+  contentHtml?: string | null;
 };
 
 export type BannerItem = {
-  id: string; title: string; imageUrl: string;
+  id: string; title: string; imageUrl?: string | null;
   linkUrl?: string; startDt?: string; endDt?: string; dismissOption?: string;
 };
 
 export type GalleryItem = {
-  id: string; title: string; imageUrl: string; date: string;
-  contentHtml?: string;
+  id: string; title: string; imageUrl?: string | null; date: string;
+  contentHtml?: string | null;
 };
 
 export type OfficialIndexData = {
@@ -27,6 +27,64 @@ export type OfficialIndexData = {
 export var EMPTY_OFFICIAL_INDEX_DATA: OfficialIndexData = {
   recentAnnouncements: [], slideBanners: [], popupBanners: [], recentBulletins: [], recentGalleries: [],
 };
+
+// 서버 응답을 화면 모델로 검증한다. 형식이 다르면 화면에 오류로 알린다.
+function isOptionalText(value: unknown): boolean {
+  return value === null || value === undefined || typeof value === "string";
+}
+
+function isItem(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === "string" && typeof item.title === "string" && typeof item.date === "string"
+    && isOptionalText(item.imageUrl) && isOptionalText(item.contentHtml);
+}
+
+function isBanner(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const banner = value as Record<string, unknown>;
+  return typeof banner.id === "string" && typeof banner.title === "string" && isOptionalText(banner.imageUrl);
+}
+
+function isGallery(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const gallery = value as Record<string, unknown>;
+  return typeof gallery.id === "string" && typeof gallery.title === "string" && typeof gallery.date === "string"
+    && isOptionalText(gallery.imageUrl) && isOptionalText(gallery.contentHtml);
+}
+
+function isOptionalList(value: unknown, predicate: (item: unknown) => boolean): boolean {
+  if (value === null || value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  return value.every(predicate);
+}
+
+/**
+ * 공식 홈 조회 응답을 검증해 화면 모델로 변환한다.
+ * @param value 서버 응답 data
+ * @returns 검증을 통과한 화면 모델
+ */
+export function parseOfficialIndexData(value: unknown): OfficialIndexData {
+  if (!value || typeof value !== "object") {
+    throw new Error("공식 홈 조회 응답 형식이 올바르지 않습니다.");
+  }
+  const data = value as Record<string, unknown>;
+  const valid = Array.isArray(data.recentAnnouncements) && data.recentAnnouncements.every(isItem)
+    && isOptionalList(data.slideBanners, isBanner)
+    && isOptionalList(data.popupBanners, isBanner)
+    && isOptionalList(data.recentBulletins, isItem)
+    && isOptionalList(data.recentGalleries, isGallery);
+  if (!valid) {
+    throw new Error("공식 홈 조회 응답 형식이 올바르지 않습니다.");
+  }
+  return {
+    recentAnnouncements: data.recentAnnouncements as OfficialIndexItem[],
+    slideBanners: data.slideBanners == null ? [] : data.slideBanners as BannerItem[],
+    popupBanners: data.popupBanners == null ? [] : data.popupBanners as BannerItem[],
+    recentBulletins: data.recentBulletins == null ? [] : data.recentBulletins as OfficialIndexItem[],
+    recentGalleries: data.recentGalleries == null ? [] : data.recentGalleries as GalleryItem[],
+  };
+}
 
 // 공식 홈 팝업의 기간 숨김 정책과 저장 데이터.
 export type PopupDismissOption = "NONE" | "HOURS_4" | "DAY" | "WEEK";

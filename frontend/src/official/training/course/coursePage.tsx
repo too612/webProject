@@ -1,180 +1,182 @@
-import { useEffect, useState } from "react";
-import { useCourseContent } from "./courseHook";
-import { DEFAULT_COURSE_CONTENT } from "./courseModel";
-import { DetailPageShell } from "../../../common/ui";
+import { ArrowDown, ArrowRight } from "lucide-react";
+import {
+  DetailPageShell,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "../../../common/ui";
+import { COURSE_PATHWAYS } from "./courseModel";
+
+const STAGE_COLORS = [
+  {
+    border: "border-t-red-500",
+    text: "text-red-700",
+    background: "bg-red-50",
+    glow: "bg-red-100",
+  },
+  {
+    border: "border-t-orange-500",
+    text: "text-orange-700",
+    background: "bg-orange-50",
+    glow: "bg-orange-100",
+  },
+  {
+    border: "border-t-green-500",
+    text: "text-green-700",
+    background: "bg-green-50",
+    glow: "bg-green-100",
+  },
+  {
+    border: "border-t-sky-500",
+    text: "text-sky-700",
+    background: "bg-sky-50",
+    glow: "bg-sky-100",
+  },
+  {
+    border: "border-t-purple-500",
+    text: "text-purple-700",
+    background: "bg-purple-50",
+    glow: "bg-purple-100",
+  },
+];
 
 export default function CoursePage() {
-  const { courseContent, loading, error, loadCourseContent } =
-    useCourseContent();
-  const [expandedStep, setExpandedStep] = useState<number | null>(null);
-
-  useEffect(() => {
-    loadCourseContent();
-  }, [loadCourseContent]);
-
-  const content = courseContent
-    ? { ...DEFAULT_COURSE_CONTENT, ...courseContent }
-    : DEFAULT_COURSE_CONTENT;
-
-  const toggleStep = (step: number) => {
-    setExpandedStep((prev) => (prev === step ? null : step));
-  };
-
-  const renderStepDetail = (step: (typeof content.steps)[number]) => (
-    <div
-      key={step.step}
-      className="border border-slate-200 p-6 space-y-4 bg-white"
-      style={{
-        borderLeftColor: step.color,
-        borderLeftWidth: 4,
-      }}
-    >
-      <div className="flex items-center gap-3 flex-wrap">
-        <span
-          className="inline-flex w-8 h-8 rounded-sm items-center justify-center text-white text-sm font-bold"
-          style={{ backgroundColor: step.color }}
-        >
-          {step.step}
-        </span>
-        <h3 className="text-lg font-bold text-brand-dark">{step.title}</h3>
-        <span className="text-xs text-slate-500">{step.subtitle}</span>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <div>
-          <span className="text-xs font-semibold text-slate-400 uppercase">
-            교육 목적
-          </span>
-          <p className="text-gray-700 mt-1">{step.purpose}</p>
-        </div>
-        <div>
-          <span className="text-xs font-semibold text-slate-400 uppercase">
-            대상
-          </span>
-          <p className="text-gray-700 mt-1">{step.target}</p>
-        </div>
-        <div>
-          <span className="text-xs font-semibold text-slate-400 uppercase">
-            기간
-          </span>
-          <p className="text-gray-700 mt-1">{step.duration}</p>
-        </div>
-        <div>
-          <span className="text-xs font-semibold text-slate-400 uppercase">
-            핵심 가치
-          </span>
-          <p
-            className="text-gray-700 mt-1 font-semibold"
-            style={{ color: step.color }}
-          >
-            {step.coreValue}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <DetailPageShell contentClassName="space-y-6">
-      {loading && (
-        <div className="text-sm text-slate-500 py-4 text-center">
-          불러오는 중입니다.
-        </div>
-      )}
-      {error && (
-        <div className="text-sm text-red-700 bg-red-50 border border-red-100 px-4 py-3">
-          {error}
-        </div>
-      )}
+      <div className="space-y-8">
+        <section className="mx-auto max-w-3xl space-y-3 py-3 text-center">
+          <h2 className="text-xl font-extrabold text-brand-dark md:text-2xl">
+            두날개 양육 프로세스
+          </h2>
+          <div
+            className="mx-auto h-1 w-[30%] bg-brand-primary"
+            aria-hidden="true"
+          />
+          <p className="text-sm leading-relaxed text-slate-600 md:text-base">
+            성인부터 어린이까지 복음을 만나 공동체에 함께하며, 말씀 안에서
+            성장하고 이웃을 섬기는 과정을 소개합니다.
+          </p>
+        </section>
 
-      {!loading && !error && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-3">
-            {content.galleryImages.map((src, idx) => (
-              <div key={src} className="aspect-[4/3] overflow-hidden bg-white">
-                <img
-                  src={src}
-                  alt={`양육과정 이미지 ${idx + 1}`}
-                  className="w-full h-full object-contain"
-                />
-              </div>
+        <Tabs defaultValue="adult">
+          <TabsList
+            aria-label="세대별 양육과정"
+            className="flex h-auto w-full justify-start rounded-none border-b border-slate-200 bg-transparent p-0"
+          >
+            {COURSE_PATHWAYS.map((pathway) => (
+              <TabsTrigger
+                key={pathway.id}
+                value={pathway.id}
+                className="flex-1 rounded-none border-b-2 border-transparent px-3 py-3 font-semibold text-slate-500 shadow-none data-[state=active]:border-brand-primary data-[state=active]:bg-transparent data-[state=active]:text-brand-primary data-[state=active]:shadow-none"
+              >
+                {pathway.label}
+              </TabsTrigger>
             ))}
-          </div>
+          </TabsList>
 
-          <div className="px-0 py-1">
-            <h3 className="text-lg md:text-xl font-extrabold text-brand-dark">
-              두날개 양육 로드맵
-            </h3>
-            <p className="mt-3 text-sm leading-relaxed text-slate-700 whitespace-pre-line">
-              {`세계비전두날개프로세스는 건강한 성도, 건강한 교회를 세우는 탁월한 양육 과정입니다.
-회복 캠프, 리더 캠프, 양육반, 제자학교, 세계비전제자대학으로 영적 성장을 이루고,
-행복모임리더, 셀리더·셀교사를 세워 세계를 복음화하는 것이 목적입니다.
-세계비전두날개프로세스는 성도들의 가치관을 변화시키는 성경적 원리로
-복음의 절대 능력, 제자 삼는 세계 비전, 두날개로 날아오르는 건강한 교회를 세우는
-두날개의 독창적 메커니즘입니다. 어린이두날개프로세스, 청소년두날개프로세스, 청·장년두날개프로세스가 있습니다.`}
-            </p>
-          </div>
-
-          <div className="relative">
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-0">
-              {content.steps.map((step, idx) => (
+          {COURSE_PATHWAYS.map((pathway) => (
+            <TabsContent
+              key={pathway.id}
+              value={pathway.id}
+              className="mt-6 space-y-8"
+            >
+              <section
+                aria-labelledby={`${pathway.id}-title`}
+                className="space-y-5"
+              >
                 <div
-                  key={step.step}
-                  className="relative flex flex-col items-center"
+                  className={`mx-auto grid max-w-2xl items-end justify-center gap-3 ${pathway.images.length > 1 ? "grid-cols-3" : "grid-cols-1"}`}
                 >
-                  {idx < content.steps.length - 1 && (
-                    <div
-                      className="hidden md:block absolute top-10 left-[calc(50%+26px)] w-[calc(100%-52px)] h-[2px] -z-0"
-                      style={{ backgroundColor: step.color }}
-                    />
-                  )}
-                  {idx < content.steps.length - 1 && (
-                    <div
-                      className="md:hidden w-[2px] h-8 mx-auto"
-                      style={{ backgroundColor: step.color }}
-                    />
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => toggleStep(step.step)}
-                    className="relative z-10 flex flex-col items-center gap-3 group cursor-pointer border-0 bg-transparent p-0 w-full"
-                  >
-                    <div
-                      className="w-[52px] h-[52px] rounded-sm flex items-center justify-center text-white font-bold text-lg shadow-sm transition-transform duration-300 group-hover:scale-105"
-                      style={{ backgroundColor: step.color }}
-                    >
-                      {step.step}
-                    </div>
-                    <div className="text-center px-2">
-                      <h3 className="font-bold text-brand-dark text-sm leading-tight">
-                        {step.title}
-                      </h3>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        {step.subtitle}
-                      </p>
-                    </div>
-                  </button>
-
-                  {expandedStep === step.step && (
-                    <div className="md:hidden mt-4 w-full">
-                      {renderStepDetail(step)}
-                    </div>
-                  )}
+                  {pathway.images.map((image) => (
+                    <figure key={image.src} className="min-w-0 text-center">
+                      <img
+                        src={image.src}
+                        alt={`${image.label} 두날개 프로세스`}
+                        className="mx-auto aspect-square w-full max-w-48 object-contain"
+                      />
+                      {pathway.images.length > 1 && (
+                        <figcaption className="mt-2 text-sm font-semibold text-slate-600">
+                          {image.label}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="space-y-2 text-center">
+                  <h3
+                    id={`${pathway.id}-title`}
+                    className="text-lg font-extrabold text-brand-dark md:text-xl"
+                  >
+                    {pathway.title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-slate-600">
+                    {pathway.description}
+                  </p>
+                </div>
+              </section>
 
-          {expandedStep !== null &&
-            (() => {
-              const step = content.steps.find((s) => s.step === expandedStep);
-              if (!step) return null;
-              return (
-                <div className="hidden md:block">{renderStepDetail(step)}</div>
-              );
-            })()}
-        </div>
-      )}
+              <section aria-labelledby={`${pathway.id}-stages`}>
+                <h4
+                  id={`${pathway.id}-stages`}
+                  className="mb-3 text-lg font-bold text-brand-dark"
+                >
+                  단계별 과정
+                </h4>
+                <ol
+                  className={`grid gap-5 sm:grid-cols-2 lg:grid-cols-3 ${pathway.stages.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-5"}`}
+                >
+                  {pathway.stages.map((stage, index) => (
+                    <li key={stage.stage} className="relative min-w-0">
+                      <div
+                        className={`relative h-full overflow-hidden rounded-xl border border-slate-200 border-t-4 bg-white p-5 shadow-sm ${STAGE_COLORS[index].border}`}
+                      >
+                        <div
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full opacity-70 blur-2xl ${STAGE_COLORS[index].glow}`}
+                        />
+                        <div className="relative">
+                          <span
+                            className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${STAGE_COLORS[index].background} ${STAGE_COLORS[index].text}`}
+                          >
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
+                          <p
+                            className={`mt-4 text-xs font-bold ${STAGE_COLORS[index].text}`}
+                          >
+                            {stage.stage}
+                          </p>
+                          <h5 className="mt-2 break-keep text-base font-bold text-brand-dark">
+                            {stage.title}
+                          </h5>
+                          <p className="mt-1 break-words text-xs text-slate-500">
+                            {stage.name}
+                          </p>
+                          <p className="mt-3 break-keep text-sm leading-6 text-slate-600">
+                            {stage.description}
+                          </p>
+                        </div>
+                      </div>
+                      {index < pathway.stages.length - 1 && (
+                        <>
+                          <ArrowDown
+                            aria-hidden="true"
+                            className="absolute -bottom-[18px] left-1/2 z-10 h-4 w-4 -translate-x-1/2 text-slate-400 sm:hidden"
+                          />
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="absolute -right-[18px] top-1/2 z-10 hidden h-4 w-4 -translate-y-1/2 text-slate-400 xl:block"
+                          />
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </TabsContent>
+          ))}
+        </Tabs>
+      </div>
     </DetailPageShell>
   );
 }

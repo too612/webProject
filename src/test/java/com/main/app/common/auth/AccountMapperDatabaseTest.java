@@ -89,9 +89,9 @@ class AccountMapperDatabaseTest {
                     var service = new OfficialIndexService(session.getMapper(OfficialIndexMapper.class), domains);
                     when(domains.requireCurrentScope()).thenReturn(new TenantScope(101, 1),
                             new TenantScope(101, 2), new TenantScope(102, 1));
-                    var a = service.getIndexData();
-                    var b = service.getIndexData();
-                    var c = service.getIndexData();
+                    var a = service.getInfo();
+                    var b = service.getInfo();
+                    var c = service.getInfo();
                     assertThat(a.getRecentAnnouncements().getFirst().getTitle()).isEqualTo("Notice A");
                     assertThat(a.getRecentAnnouncements().getFirst().getImageUrl()).isNull();
                     assertThat(a.getSlideBanners().getFirst().getImageUrl()).isEqualTo("100");
@@ -114,6 +114,69 @@ class AccountMapperDatabaseTest {
                 }
             }
         }
+    }
+
+    @Test
+    void serviceGroupQueriesSelectLevelThreeChildrenOfTheMinistryOrganization() throws Exception {
+        var configuration = new Configuration();
+        String resource = "mapper/official/training/servicegroup/ServiceGroupMapper.xml";
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            assertThat(input).isNotNull();
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        String namespace = ServiceGroupMapper.class.getName() + ".";
+        var scope = new TenantScope(101, 2);
+        var parentQuery = configuration.getMappedStatement(namespace + "selectServiceGroup").getBoundSql(scope);
+        assertThat(parentQuery.getSql())
+                .contains("parent_dept.dept_level = 2", "parent_dept.dept_nm = '사역국조직'")
+                .doesNotContain("D000002");
+        var metaObject = configuration.newMetaObject(scope);
+        assertThat(parentQuery.getParameterMappings()).allSatisfy(mapping -> {
+            assertThat(mapping.getProperty()).isIn("ctxTenantId", "ctxBranchId");
+            assertThat(metaObject.getValue(mapping.getProperty())).isIn(101L, 2L);
+        });
+
+        var childQuery = configuration.getMappedStatement(namespace + "selectServiceGroups")
+                .getBoundSql(java.util.Map.of("tenantId", 101L, "branchId", 2L, "parentDeptCd", "D000024"));
+        assertThat(childQuery.getSql()).contains(
+                "child.parent_dept_key = parent.dept_key",
+                "child.reorg_key = parent.reorg_key",
+                "parent.dept_level = 2",
+                "parent.dept_nm = '사역국조직'",
+                "child.dept_level = 3");
+    }
+
+    @Test
+    void cellGroupQueriesUseOrganizationCategoriesAndExcludeEntireBranches() throws Exception {
+        var configuration = new Configuration();
+        String resource = "mapper/official/training/cellgroup/CellGroupMapper.xml";
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            assertThat(input).isNotNull();
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        String namespace = CellGroupMapper.class.getName() + ".";
+        var parameters = java.util.Map.of("tenantId", 101L, "branchId", 2L);
+        for (String id : java.util.List.of("selectCellCategories", "selectCellGroups")) {
+            var query = configuration.getMappedStatement(namespace + id).getBoundSql(parameters);
+            assertThat(query.getSql()).contains(
+                    "organization.dept_level = 2", "organization.dept_nm = '공동체조직'",
+                    "category.dept_level = 3", "category.dept_nm NOT IN ('디렉터', '차세대공동체')",
+                    "category.parent_dept_key = organization.dept_key",
+                    "category.reorg_key = organization.reorg_key",
+                    "organization.use_yn = 'Y' AND NOT organization.is_deleted",
+                    "category.use_yn = 'Y' AND NOT category.is_deleted",
+                    "reorg_dt <= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted")
+                    .doesNotContain("D000004", "D000007", "D000021", "parentDeptCd");
+            assertThat(query.getParameterMappings()).allSatisfy(mapping -> {
+                assertThat(mapping.getProperty()).isIn("tenantId", "branchId");
+                assertThat(configuration.newMetaObject(parameters).getValue(mapping.getProperty())).isIn(101L, 2L);
+            });
+        }
+        var cells = configuration.getMappedStatement(namespace + "selectCellGroups").getBoundSql(parameters);
+        assertThat(cells.getSql()).contains("JOIN categories parent",
+                "child.parent_dept_key = parent.dept_key", "child.reorg_key = parent.reorg_key",
+                "child.dept_level = 4", "parent.dept_cd AS category_code", "parent.dept_nm AS category_name",
+                "NULL AS meeting_info");
     }
 
     @Test
@@ -160,23 +223,61 @@ class AccountMapperDatabaseTest {
                             FROM (VALUES (101,1,1),(101,2,2),(102,1,3)) s(tenant,branch,age);
                             INSERT INTO hrm_org_reorg VALUES (101,1,'deleted',CURRENT_DATE,'Y','Y',true,now());
                             INSERT INTO hrm_org_dept
-                            SELECT tenant, branch, 'active', key, parent, code, name || label, level,
+                            SELECT tenant, branch, 'active', key, parent, code,
+                                   CASE WHEN key IN ('service-root','community-root','cell-category',
+                                       'women-category','youth-category','director','nextgen',
+                                       'other-category','inactive-category','deleted-category')
+                                       THEN name ELSE name || label END, level,
                                    leader, 'Y', false, NULL, 1
                             FROM (VALUES (101,1,' A'),(101,2,' B'),(102,1,' C')) s(tenant,branch,label)
                             CROSS JOIN (VALUES
-                                ('service-root',NULL,'D000002','Service',1,'S'),
-                                ('service-child','service-root','D000003','Service child',2,'S'),
-                                ('cell-root',NULL,'D000004','Cell',1,'C'),
-                                ('cell-child','cell-root','D000005','Cell child',2,'C')
+                                ('service-root',NULL,'D000024','사역국조직',2,'S'),
+                                ('service-child','service-root','D000025','Service child',3,'S'),
+                                ('service-grandchild','service-child','D000026','Service grandchild',4,NULL),
+                                ('service-wrong-level','service-root','D000027','Wrong level',4,NULL),
+                                ('legacy-root',NULL,'D000002','Legacy organization',2,NULL),
+                                ('legacy-child','legacy-root','D000003','Legacy child',3,NULL),
+                                ('community-root',NULL,'COMMUNITY-ROOT','공동체조직',2,NULL),
+                                ('cell-category','community-root','MEN-CATEGORY','남성공동체',3,NULL),
+                                ('women-category','community-root','WOMEN-CATEGORY','여성공동체',3,NULL),
+                                ('youth-category','community-root','YOUTH-CATEGORY','청년공동체',3,NULL),
+                                ('cell-child','cell-category','CELL-M','Cell child',4,'C'),
+                                ('women-child','women-category','CELL-W','Women cell',4,NULL),
+                                ('wrong-cell-level','cell-category','WRONG-LEVEL','Wrong cell level',5,NULL),
+                                ('cell-grandchild','cell-child','GRANDCHILD','Grandchild',5,NULL),
+                                ('director','community-root','DIRECTOR','디렉터',3,NULL),
+                                ('director-child','director','DIRECTOR-CHILD','Director child',4,NULL),
+                                ('nextgen','community-root','NEXTGEN','차세대공동체',3,NULL),
+                                ('nextgen-child','nextgen','NEXTGEN-CHILD','Nextgen child',4,NULL),
+                                ('nextgen-grandchild','nextgen-child','NEXTGEN-GRANDCHILD','Nextgen grandchild',5,NULL),
+                                ('other-root',NULL,'OTHER-ROOT','Other organization',2,NULL),
+                                ('other-category','other-root','OTHER-CATEGORY','남성공동체',3,NULL),
+                                ('other-cell','other-category','OTHER-CELL','Other cell',4,NULL),
+                                ('inactive-category','community-root','INACTIVE','Inactive category',3,NULL),
+                                ('inactive-child','inactive-category','INACTIVE-CELL','Inactive cell',4,NULL),
+                                ('deleted-category','community-root','DELETED','Deleted category',3,NULL),
+                                ('deleted-child','deleted-category','DELETED-CELL','Deleted cell',4,NULL)
                             ) d(key,parent,code,name,level,leader);
+                            UPDATE hrm_org_dept SET use_yn = 'N' WHERE dept_key = 'inactive-category';
+                            UPDATE hrm_org_dept SET is_deleted = true WHERE dept_key = 'deleted-category';
+                            INSERT INTO hrm_org_reorg
+                            SELECT tenant, branch, revision, CURRENT_DATE + age, confirmed, 'Y', false, now()
+                            FROM (VALUES (101,1),(101,2),(102,1)) s(tenant,branch)
+                            CROSS JOIN (VALUES ('old',-100,'Y'),('future',1,'Y'),('draft',0,'N')) r(revision,age,confirmed);
+                            INSERT INTO hrm_org_dept
+                            SELECT tenant_id, branch_id, revision, dept_key, parent_dept_key, dept_cd,
+                                   dept_nm, dept_level, chef_emp_no, use_yn, is_deleted, remark, sort_order
+                            FROM hrm_org_dept
+                            CROSS JOIN (VALUES ('old'),('future'),('draft')) r(revision)
+                            WHERE reorg_key = 'active';
                             INSERT INTO hrm_person
                             SELECT tenant, branch, employee, name || label, dept, NULL, '103-010',
                                    '101-010', false, '{}'::jsonb, '{}'::jsonb
                             FROM (VALUES (101,1,' A'),(101,2,' B'),(102,1,' C')) s(tenant,branch,label)
-                            CROSS JOIN (VALUES ('S','Service person','D000003'),('C','Cell person','D000005'))
+                            CROSS JOIN (VALUES ('S','Service person','D000025'),('C','Cell person','CELL-M'))
                                 p(employee,name,dept);
                             INSERT INTO hrm_person VALUES
-                                (101,1,'deleted','Deleted person','D000003',NULL,'103-010','101-010',
+                                (101,1,'deleted','Deleted person','D000025',NULL,'103-010','101-010',
                                  true,'{}','{}');
                             INSERT INTO com_code
                             SELECT tenant, branch, '103-010', 'Position' || label, '103', 'Y', false, 1
@@ -191,22 +292,32 @@ class AccountMapperDatabaseTest {
                         var scope = entry.scope();
                         var label = entry.label();
                         var service = serviceGroups.selectServiceGroup(scope);
-                        assertThat(service.getParentDepartmentName()).isEqualTo("Service" + label);
+                        assertThat(service.getParentDepartmentName()).isEqualTo("사역국조직");
+                        assertThat(service.getParentDepartmentDescription()).isEqualTo("사역국조직 소개");
                         assertThat(service.getGroups()).hasSize(1);
                         var serviceChild = service.getGroups().getFirst();
+                        assertThat(serviceChild.getDeptCode()).isEqualTo("D000025");
                         assertThat(serviceChild.getTitle()).isEqualTo("Service child" + label);
                         assertThat(serviceChild.getLeaderRole()).isEqualTo("Position" + label);
                         assertThat(serviceChild.getMembers()).hasSize(1);
                         assertThat(serviceChild.getMembers().getFirst().getName()).isEqualTo("Service person" + label);
                         var cells = cellGroups.selectCellGroup(scope);
-                        assertThat(cells.getGroups()).hasSize(1);
+                        assertThat(cells.getCategories()).extracting("name")
+                                .containsExactly("남성공동체", "여성공동체", "청년공동체");
+                        assertThat(cells.getCategories()).extracting("code")
+                                .containsExactly("MEN-CATEGORY", "WOMEN-CATEGORY", "YOUTH-CATEGORY");
+                        assertThat(cells.getGroups()).extracting("deptCode").containsExactly("CELL-M", "CELL-W");
                         var cell = cells.getGroups().getFirst();
                         assertThat(cell.getTitle()).isEqualTo("Cell child" + label);
+                        assertThat(cell.getCategoryCode()).isEqualTo("MEN-CATEGORY");
+                        assertThat(cell.getCategoryName()).isEqualTo("남성공동체");
+                        assertThat(cell.getMeetingInfo()).isNull();
                         assertThat(cell.getMembers()).hasSize(1);
                         assertThat(cell.getMembers().getFirst().getName()).isEqualTo("Cell person" + label);
                     }
                     assertThat(serviceGroups.selectServiceGroup(new TenantScope(999, 1))).isNull();
                     assertThat(cellGroups.selectCellGroup(new TenantScope(999, 1)).getGroups()).isEmpty();
+                    assertThat(cellGroups.selectCellGroup(new TenantScope(999, 1)).getCategories()).isEmpty();
                 } finally {
                     connection.rollback();
                 }

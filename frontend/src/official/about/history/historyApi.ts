@@ -40,15 +40,6 @@ function isImageIdentifier(value: unknown): boolean {
 }
 
 /**
- * HTTP 성공과 별개인 표준 업무 응답의 success 여부를 확인한다.
- */
-function checkResponse(response: ApiResponse<unknown>, fallback: string): void {
-  if (response.success !== true) {
-    throw new Error(response.message?.trim() || fallback);
-  }
-}
-
-/**
  * 연혁 사건 한 건의 필수 텍스트와 선택 이미지 목록을 확인한다.
  */
 function isHistoryEventItem(
@@ -192,3 +183,12 @@ export const historyApi = {
     }
   },
 };
+
+/**
+ * HTTP 성공과 별개인 표준 업무 응답의 success 여부를 확인한다.
+ */
+function checkResponse(response: ApiResponse<unknown>, fallback: string): void {
+  if (response.success !== true) {
+    throw new Error(response.message?.trim() || fallback);
+  }
+}

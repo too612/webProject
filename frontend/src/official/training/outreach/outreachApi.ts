@@ -29,30 +29,29 @@ function transformOutreachToActivity(
   };
 }
 
-async function getOutreachFromApi(): Promise<OutreachActivity[]> {
-  try {
-    const response = await client.get<ApiResponse<OutreachApiResponse[]>>(
+export const outreachApi = {
+  /**
+   * 현재 요청 범위의 파송 선교사 목록을 조회한다.
+   * @returns 화면 표시용 아웃리치 활동 목록
+   */
+  async getInfo(): Promise<OutreachActivity[]> {
+    const response = await client.get<ApiResponse<unknown>>(
       "/official/training/outreach/getInfo",
     );
+    checkResponse(response.data);
     const data = response.data.data;
-    if (!response.data.success) {
-      throw new Error(response.data.message || "아웃리치 데이터 조회에 실패했습니다.");
-    }
     if (!Array.isArray(data)) {
       throw new Error("아웃리치 응답 형식이 올바르지 않습니다.");
     }
-    return data.map(transformOutreachToActivity);
-  } catch (error) {
-    throw new Error(
-      getApiErrorMessage(error, "선교사 데이터 조회 중 오류가 발생했습니다."),
-    );
-  }
-}
+    return data.map((item) => transformOutreachToActivity(item as OutreachApiResponse));
+  },
 
-export const outreachApi = {
-  async getOutreachContent(): Promise<OutreachContent | null> {
+  /**
+   * 아웃리치 화면에 표시할 내용을 조회한다.
+   */
+  async getOutreachContent(): Promise<OutreachContent> {
     try {
-      const activities = await getOutreachFromApi();
+      const activities = await outreachApi.getInfo();
       return {
         headline: "해외선교아웃리치",
         summary:
@@ -69,8 +68,21 @@ export const outreachApi = {
       };
     } catch (error) {
       throw new Error(
-        getApiErrorMessage(error, "요청 처리 중 오류가 발생했습니다."),
+        getApiErrorMessage(error, "선교사 데이터 조회 중 오류가 발생했습니다."),
       );
     }
   },
 };
+
+/**
+ * HTTP 응답이 정상이어도 업무 응답이 실패이면 Hook에서 처리하도록 오류를 전달한다.
+ */
+function checkResponse(response: ApiResponse<unknown>): void {
+  if (response?.success === true) {
+    return;
+  }
+  if (typeof response?.message === "string" && response.message.trim()) {
+    throw new Error(response.message);
+  }
+  throw new Error("아웃리치 데이터 조회에 실패했습니다.");
+}

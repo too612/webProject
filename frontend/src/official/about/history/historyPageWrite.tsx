@@ -91,7 +91,7 @@ function EventImageManager({
   onDeleteFile: (fileId: string | number) => void;
 }>) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   /**
@@ -99,7 +99,7 @@ function EventImageManager({
    */
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    setUploading(true);
+    setIsUploading(true);
     setUploadError(null);
     const uploaded: string[] = [];
 
@@ -121,9 +121,15 @@ function EventImageManager({
       if (uploaded.length > 0) {
         onImagesChange([...images, ...uploaded]);
       }
-      setUploading(false);
+      setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  };
+
+  // 삭제한 이미지는 편집 상태에서 제거하고, 업로드된 파일이면 서버 정리도 요청한다.
+  const handleImageRemove = (imageSource: string, imageIndex: number) => {
+    onImagesChange(images.filter((_, currentIndex) => currentIndex !== imageIndex));
+    if (/^\d+$/.test(imageSource)) onDeleteFile(imageSource);
   };
 
   return (
@@ -131,20 +137,8 @@ function EventImageManager({
       <div className="flex flex-wrap gap-2">
         {images.map((src, index) => (
           <div key={`${src}-${index}`} className="relative">
-            <img
-              src={resolveImageSrc(src)}
-              alt={`연혁 이미지 ${index + 1}`}
-              className="h-20 w-28 border border-slate-200 bg-slate-100 object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                onImagesChange(images.filter((_, i) => i !== index));
-                if (/^\d+$/.test(src)) onDeleteFile(src);
-              }}
-              className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white"
-              aria-label="이미지 삭제"
-            >
+            <img src={resolveImageSrc(src)} alt={`연혁 이미지 ${index + 1}`} className="h-20 w-28 border border-slate-200 bg-slate-100 object-cover" />
+            <button type="button" onClick={() => handleImageRemove(src, index)} className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white" aria-label="이미지 삭제">
               ×
             </button>
           </div>
@@ -155,21 +149,9 @@ function EventImageManager({
           {uploadError}
         </p>
       )}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".jpg,.jpeg,.png,.gif,.webp"
-        multiple
-        className="hidden"
-        onChange={(e) => handleFiles(e.target.files)}
-      />
-      <button
-        type="button"
-        onClick={() => fileInputRef.current?.click()}
-        disabled={uploading}
-        className="rounded-none border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-      >
-        {uploading ? "업로드 중..." : "+ 이미지 추가"}
+      <input ref={fileInputRef} type="file" accept=".jpg,.jpeg,.png,.gif,.webp" multiple className="hidden" onChange={(event) => handleFiles(event.target.files)} />
+      <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="rounded-none border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+        {isUploading ? "업로드 중..." : "+ 이미지 추가"}
       </button>
     </div>
   );
@@ -210,28 +192,14 @@ function HistoryYearEditor({
     isDragging,
   } = useSortable({ id: sortableId });
 
+  const yearCardClassName = `space-y-3 border border-slate-200 bg-slate-50/50 p-4 ${isDragging ? "relative z-10 opacity-70 shadow-md" : ""}`;
+
   return (
-    <div
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-      }}
-      className={`space-y-3 border border-slate-200 bg-slate-50/50 p-4 ${
-        isDragging ? "relative z-10 opacity-70 shadow-md" : ""
-      }`}
-    >
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={yearCardClassName}>
       <Accordion type="single" collapsible className="w-full">
         <AccordionItem value={`year-${index}`}>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              ref={setActivatorNodeRef}
-              type="button"
-              {...attributes}
-              {...listeners}
-              aria-label={`연도 ${index + 1} 순서 이동`}
-              className="flex h-9 w-8 shrink-0 cursor-grab items-center justify-center text-slate-400 active:cursor-grabbing"
-            >
+            <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={`연도 ${index + 1} 순서 이동`} className="flex h-9 w-8 shrink-0 cursor-grab items-center justify-center text-slate-400 active:cursor-grabbing" >
               <GripVertical aria-hidden="true" className="h-4 w-4" />
             </button>
             <AccordionTrigger className="w-auto justify-start py-1 text-left">
@@ -242,115 +210,36 @@ function HistoryYearEditor({
             <div className="w-full max-w-xs md:w-52">
               <FormField label={`연도 ${index + 1}`} required error={yearError}>
                 {(controlProps) => (
-                  <Input
-                    {...controlProps}
-                    value={year.year}
-                    onChange={(e) => onYearChange({ ...year, year: e.target.value })}
-                    placeholder="연도 (예: 2026년)"
-                    className="w-full border border-slate-300 px-2 py-1.5 text-sm"
-                  />
+                  <Input {...controlProps} value={year.year} onChange={(event) => onYearChange({ ...year, year: event.target.value })} placeholder="연도 (예: 2026년)" className="w-full border border-slate-300 px-2 py-1.5 text-sm" />
                 )}
               </FormField>
             </div>
-            <button
-              type="button"
-              onClick={onRemove}
-              className="ml-auto shrink-0 text-xs font-semibold text-red-600 hover:underline"
-            >
+            <button type="button" onClick={onRemove} className="ml-auto shrink-0 text-xs font-semibold text-red-600 hover:underline">
               연도 삭제
             </button>
           </div>
           <AccordionContent className="pt-2">
             <div className="space-y-2">
               {year.events.map((event, eventIndex) => (
-                <div
-                  key={event.eventId ?? `new-event-${eventIndex}`}
-                  className="rounded-md border border-slate-200 bg-white p-3"
-                >
+                <div key={event.eventId ?? `new-event-${eventIndex}`} className="rounded-md border border-slate-200 bg-white p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-500">
                       이벤트 {eventIndex + 1}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onYearChange({
-                          ...year,
-                          events: year.events.filter(
-                            (_, i) => i !== eventIndex,
-                          ),
-                        })
-                      }
-                      className="text-xs font-semibold text-red-600 hover:underline"
-                    >
+                    <button type="button" onClick={() => onYearChange({ ...year, events: year.events.filter((_, currentIndex) => currentIndex !== eventIndex) })} className="text-xs font-semibold text-red-600 hover:underline">
                       이벤트 삭제
                     </button>
                   </div>
                   <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-[140px_minmax(0,1fr)]">
-                    <input
-                      type="text"
-                      aria-label={`사건 ${eventIndex + 1} 날짜`}
-                      value={event.date}
-                      onChange={(e) =>
-                        onYearChange({
-                          ...year,
-                          events: year.events.map((item, i) =>
-                            i === eventIndex
-                              ? { ...item, date: e.target.value }
-                              : item,
-                          ),
-                        })
-                      }
-                      placeholder="날짜 (예: 03.10)"
-                      className="border border-slate-300 px-2 py-1.5 text-sm"
-                    />
-                    <input
-                      type="text"
-                      aria-label={`사건 ${eventIndex + 1} 내용`}
-                      value={event.description}
-                      onChange={(e) =>
-                        onYearChange({
-                          ...year,
-                          events: year.events.map((item, i) =>
-                            i === eventIndex
-                              ? { ...item, description: e.target.value }
-                              : item,
-                          ),
-                        })
-                      }
-                      placeholder="이벤트 내용"
-                      className="border border-slate-300 px-2 py-1.5 text-sm"
-                    />
+                    <input type="text" aria-label={`사건 ${eventIndex + 1} 날짜`} value={event.date} onChange={(event) => onYearChange({ ...year, events: year.events.map((item, itemIndex) => (itemIndex === eventIndex ? { ...item, date: event.target.value } : item)) })} placeholder="날짜 (예: 03.10)" className="border border-slate-300 px-2 py-1.5 text-sm" />
+                    <input type="text" aria-label={`사건 ${eventIndex + 1} 내용`} value={event.description} onChange={(event) => onYearChange({ ...year, events: year.events.map((item, itemIndex) => (itemIndex === eventIndex ? { ...item, description: event.target.value } : item)) })} placeholder="이벤트 내용" className="border border-slate-300 px-2 py-1.5 text-sm" />
                   </div>
                   <div className="mt-3">
-                    <EventImageManager
-                      images={event.images ?? []}
-                      onImagesChange={(images) =>
-                        onYearChange({
-                          ...year,
-                          events: year.events.map((item, i) =>
-                            i === eventIndex ? { ...item, images } : item,
-                          ),
-                        })
-                      }
-                      onDeleteFile={onDeleteFile}
-                    />
+                    <EventImageManager images={event.images ?? []} onImagesChange={(nextImages) => onYearChange({ ...year, events: year.events.map((item, itemIndex) => (itemIndex === eventIndex ? { ...item, images: nextImages } : item)) })} onDeleteFile={onDeleteFile} />
                   </div>
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={() =>
-                  onYearChange({
-                    ...year,
-                    events: [
-                      ...year.events,
-                      { date: "", description: "", images: [] },
-                    ],
-                  })
-                }
-                className="rounded-none border border-dashed border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white"
-              >
+              <button type="button" onClick={() => onYearChange({ ...year, events: [...year.events, { date: "", description: "", images: [] }] })} className="rounded-none border border-dashed border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white">
                 + 이벤트 추가
               </button>
             </div>
@@ -438,8 +327,8 @@ export default function HistoryPageWrite() {
   const updateYear = (index: number, next: HistoryYearRequest) => {
     setEditState((prev) => ({
       ...prev,
-      timeline: prev.timeline.map((item, i) =>
-        i === index ? { ...next, editorKey: item.editorKey } : item,
+      timeline: prev.timeline.map((item, itemIndex) =>
+        itemIndex === index ? { ...next, editorKey: item.editorKey } : item,
       ),
     }));
   };
@@ -528,49 +417,31 @@ export default function HistoryPageWrite() {
    * render method (조회 피드백, 정렬 가능한 연혁 편집기 및 작업 버튼)
    **************************************************************************************************/
 
+  const actions = (
+    <Button variant="outline" onClick={() => navigate(HISTORY_LIST_PATH)}>
+      목록
+    </Button>
+  );
+
+  // 저장 결과는 오류/성공 상태에 따라 색상과 role이 달라진다.
+  const actionFeedbackClassName = `border px-3 py-2 text-sm ${error ? "border-red-100 bg-red-50 text-red-700" : "border-green-100 bg-green-50 text-green-700"}`;
+
   return (
-    <DetailPageShell
-      titleSuffix="작성"
-      actions={
-        <Button variant="outline" onClick={() => navigate(HISTORY_LIST_PATH)}>
-          목록
-        </Button>
-      }
-    >
+    <DetailPageShell titleSuffix="작성" actions={actions}>
       {loadFeedbackError ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
           <p>{loadFeedbackError}</p>
           {!isHistoryReady && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                void loadHistoryContent();
-              }}
-              disabled={loading}
-            >
+            <Button type="button" variant="outline" onClick={() => { void loadHistoryContent(); }} disabled={loading}>
               다시 불러오기
             </Button>
           )}
         </div>
       ) : (
-        <AsyncFeedback
-          loading={loading && !isHistoryReady}
-          loadingMessage="연혁 정보를 불러오는 중..."
-        />
+        <AsyncFeedback loading={loading && !isHistoryReady} loadingMessage="연혁 정보를 불러오는 중..." />
       )}
       {isHistoryReady && (error || successMessage) && (
-        <div
-          role={error ? "alert" : "status"}
-          className={`border px-3 py-2 text-sm ${
-            error
-              ? "border-red-100 bg-red-50 text-red-700"
-              : "border-green-100 bg-green-50 text-green-700"
-          }`}
-        >
+        <div role={error ? "alert" : "status"} className={actionFeedbackClassName}>
           {error ?? successMessage}
         </div>
       )}
@@ -582,33 +453,13 @@ export default function HistoryPageWrite() {
 
       {(isHistoryReady || hasHistorySnapshot) && (
         <>
-          <DndContext
-            sensors={dndSensors}
-            collisionDetection={closestCorners}
-            onDragEnd={handleYearDragEnd}
-          >
-            <SortableContext
-              items={editState.timeline.map((year) => year.editorKey)}
-              strategy={verticalListSortingStrategy}
-            >
+          <DndContext sensors={dndSensors} collisionDetection={closestCorners} onDragEnd={handleYearDragEnd}>
+            <SortableContext items={editState.timeline.map((year) => year.editorKey)} strategy={verticalListSortingStrategy}>
               <div className="space-y-3">
                 {editState.timeline.map((year, index) => (
-                  <HistoryYearEditor
-                    key={year.editorKey}
-                    year={year}
-                    index={index}
-                    sortableId={year.editorKey}
-                    yearError={yearErrors[index]?.year}
-                    onYearChange={(next) => updateYear(index, next)}
-                    onRemove={() => handleYearRemove(index)}
-                    onDeleteFile={handleFileDelete}
-                  />
+                  <HistoryYearEditor key={year.editorKey} year={year} index={index} sortableId={year.editorKey} yearError={yearErrors[index]?.year} onYearChange={(nextYear) => updateYear(index, nextYear)} onRemove={() => handleYearRemove(index)} onDeleteFile={handleFileDelete} />
                 ))}
-                <button
-                  type="button"
-                  onClick={handleYearAdd}
-                  className="rounded-none border border-dashed border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
+                <button type="button" onClick={handleYearAdd} className="rounded-none border border-dashed border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
                   + 연도 추가
                 </button>
               </div>
@@ -618,24 +469,14 @@ export default function HistoryPageWrite() {
       )}
 
       <div className="flex items-center gap-2 border-t border-slate-200 pt-4">
-        <Button
-          onClick={handleSave}
-          disabled={loading || !isHistoryReady || !canEdit}
-        >
+        <Button onClick={handleSave} disabled={loading || !isHistoryReady || !canEdit}>
           저장
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => navigate(HISTORY_LIST_PATH)}
-        >
+        <Button variant="outline" onClick={() => navigate(HISTORY_LIST_PATH)}>
           취소
         </Button>
         {canDelete && (
-          <Button
-            variant="destructive"
-            onClick={handleDelete}
-            disabled={loading || !isHistoryReady}
-          >
+          <Button variant="destructive" onClick={handleDelete} disabled={loading || !isHistoryReady}>
             전체 삭제
           </Button>
         )}

@@ -43,6 +43,17 @@ class PeopleMapperTest {
         verify(session).selectList(PeopleMapper.class.getName() + ".selectPeopleCareers", query);
 
         assertBindings(configuration, "selectPeopleMembers", scope, List.of(101L, 2L, 101L, 2L));
+        var memberSql = configuration
+                .getMappedStatement(PeopleMapper.class.getName() + ".selectPeopleMembers")
+                .getBoundSql(scope)
+                .getSql();
+        assertThat(memberSql).contains(
+                "cg.code_name LIKE '%목사%'",
+                "cp.code_name LIKE '%목사%'",
+                "cg.code_name LIKE '%권사%'",
+                "cp.code_name LIKE '%권사%'",
+                "cg.code_name LIKE '%장로%'",
+                "cp.code_name LIKE '%장로%'");
         assertBindings(configuration, "selectPeopleEducations", query, List.of(101L, 2L, "EMP001"));
         assertBindings(configuration, "selectPeopleCareers", query, List.of(101L, 2L, "EMP001"));
     }

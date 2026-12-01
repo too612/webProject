@@ -11,6 +11,35 @@ const { outputText } = ts.transpileModule(source, {
 const model = {};
 vm.runInNewContext(outputText, { exports: model });
 
+test("official index data normalizes omitted sections and rejects malformed rows", () => {
+  const parsed = model.parseOfficialIndexData({
+    recentAnnouncements: [],
+    slideBanners: null,
+    popupBanners: undefined,
+    recentBulletins: null,
+    recentGalleries: undefined,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(parsed)), {
+    recentAnnouncements: [],
+    slideBanners: [],
+    popupBanners: [],
+    recentBulletins: [],
+    recentGalleries: [],
+  });
+
+  assert.throws(
+    () =>
+      model.parseOfficialIndexData({
+        recentAnnouncements: [],
+        slideBanners: [],
+        popupBanners: [],
+        recentBulletins: [{ title: "ID 누락", date: "2026.12.01" }],
+        recentGalleries: [],
+      }),
+    /공식 홈 조회 응답 형식이 올바르지 않습니다\./,
+  );
+});
+
 test("DB policies retain exact labels and durations", () => {
   for (const [option, label, hours] of [
     ["NONE", "", 0], ["HOURS_4", "4시간 안보기", 4],

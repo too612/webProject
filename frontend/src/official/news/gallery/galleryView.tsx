@@ -7,23 +7,17 @@ import { ArticleView } from "../../../common/article";
 import { Button, DetailPageShell } from "../../../common/ui";
 
 export default function GalleryView() {
+  const actions = (
+    <div className="flex gap-2">
+      <Button asChild variant="outline">
+        <Link to="/news/gallery">목록</Link>
+      </Button>
+    </div>
+  );
+
   return (
-    <DetailPageShell
-      titleSuffix="상세"
-      actions={
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link to="/news/gallery">목록</Link>
-          </Button>
-        </div>
-      }
-    >
-      <ArticleView
-        basePath="/news/gallery"
-        menuKey="GALLERY"
-        templateCode="GALLERY"
-        hideDefaultHeader
-      />
+    <DetailPageShell titleSuffix="상세" actions={actions}>
+      <ArticleView basePath="/news/gallery" menuKey="GALLERY" templateCode="GALLERY" hideDefaultHeader />
     </DetailPageShell>
   );
 }

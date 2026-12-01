@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { articleApi } from "./ArticleApi";
 import type {
   ArticleItem,
@@ -19,6 +19,13 @@ const INITIAL_FORM: ArticleWriteForm = {
   metadata: {},
 };
 
+const EMPTY_PREV_NEXT: PrevNextItem = {
+  prevId: null,
+  nextId: null,
+  prevTitle: null,
+  nextTitle: null,
+};
+
 export function useArticle() {
   // ===== 목록 상태 =====
   const [items, setItems] = useState<ArticleItem[]>([]);
@@ -28,7 +35,7 @@ export function useArticle() {
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
-  // ===== ✅ 추가: 검색 상태 (bannerList 등에서 필요) =====
+  // 검색어와 검색 대상은 목록 조회 쿼리에 함께 전달한다.
   const [searchType, setSearchType] = useState<string>("title");
   const [keyword, setKeyword] = useState<string>("");
 
@@ -36,12 +43,9 @@ export function useArticle() {
   const [article, setArticle] = useState<ArticleItem | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
   const [viewError, setViewError] = useState<string | null>(null);
-  const [prevNext, setPrevNext] = useState<PrevNextItem>({
-    prevId: null,
-    nextId: null,
-    prevTitle: null,
-    nextTitle: null,
-  });
+  const [prevNext, setPrevNext] = useState<PrevNextItem>(EMPTY_PREV_NEXT);
+  const latestListRequest = useRef(0);
+  const latestViewRequest = useRef(0);
 
   // ===== 작성 상태 =====
   const [form, setForm] = useState<ArticleWriteForm>(INITIAL_FORM);
@@ -52,22 +56,25 @@ export function useArticle() {
   // 목록 조회
   // ============================================================
   const loadList = useCallback(async (query: ArticleListQuery) => {
+    const requestId = ++latestListRequest.current;
     setListLoading(true);
     setListError(null);
     try {
       const pageData = await articleApi.getList(query);
+      if (requestId !== latestListRequest.current) return;
       setItems(pageData.content || []);
       setTotalElements(pageData.totalElements || 0);
       setTotalPages(pageData.totalPages || 0);
       setPage(query.page || 0);
     } catch (e: any) {
+      if (requestId !== latestListRequest.current) return;
       console.error("목록 조회 실패:", e);
       setListError(e.message || "목록 조회에 실패했습니다.");
       setItems([]);
       setTotalElements(0);
       setTotalPages(0);
     } finally {
-      setListLoading(false);
+      if (requestId === latestListRequest.current) setListLoading(false);
     }
   }, []);
 
@@ -81,10 +88,13 @@ export function useArticle() {
       menuKey?: string,
       templateCode?: string,
     ) => {
+      const requestId = ++latestViewRequest.current;
       setViewLoading(true);
       setViewError(null);
+      setPrevNext(EMPTY_PREV_NEXT);
       try {
         const data = await articleApi.getView(articleId, password);
+        if (requestId !== latestViewRequest.current) return;
         setArticle(data);
 
         if (menuKey && templateCode) {
@@ -96,30 +106,21 @@ export function useArticle() {
               "created_at",
               "DESC",
             );
-            setPrevNext(
-              prevNextData || {
-                prevId: null,
-                nextId: null,
-                prevTitle: null,
-                nextTitle: null,
-              },
-            );
+            if (requestId === latestViewRequest.current) setPrevNext(prevNextData);
           } catch (e) {
-            console.warn("이전/다음글 조회 실패:", e);
-            setPrevNext({
-              prevId: null,
-              nextId: null,
-              prevTitle: null,
-              nextTitle: null,
-            });
+            if (requestId === latestViewRequest.current) {
+              console.warn("이전/다음글 조회 실패:", e);
+              setPrevNext(EMPTY_PREV_NEXT);
+            }
           }
         }
       } catch (e: any) {
+        if (requestId !== latestViewRequest.current) return;
         console.error("상세 조회 실패:", e);
         setViewError(e.message || "게시글을 불러오지 못했습니다.");
         setArticle(null);
       } finally {
-        setViewLoading(false);
+        if (requestId === latestViewRequest.current) setViewLoading(false);
       }
     },
     [],
@@ -130,12 +131,7 @@ export function useArticle() {
   // ============================================================
   const verifyPassword = useCallback(
     async (articleId: number, password: string) => {
-      try {
-        return await articleApi.verifyPassword(articleId, password);
-      } catch (e) {
-        console.error("비밀번호 검증 실패:", e);
-        return false;
-      }
+      return articleApi.verifyPassword(articleId, password);
     },
     [],
   );
@@ -180,7 +176,7 @@ export function useArticle() {
   }, []);
 
   // ============================================================
-  // 반환 (✅ searchType, keyword, setter 추가)
+  // 목록·상세·작성 상태를 화면에서 구조 분해해 사용한다.
   // ============================================================
   return {
     items,
@@ -204,7 +200,7 @@ export function useArticle() {
     saveArticle,
     deleteArticle,
     resetForm,
-    // ✅ bannerList 등에서 구조 분해 할당할 수 있도록 추가
+    // 목록 화면이 검색 조건을 직접 다룰 수 있도록 함께 반환한다.
     searchType,
     keyword,
     setSearchType,

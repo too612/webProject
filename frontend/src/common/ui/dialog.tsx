@@ -47,6 +47,55 @@ const DialogContent = React.forwardRef<
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+const NavigationDialogContent = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ className, children, ...props }, ref) => {
+  const [navigationBottom, setNavigationBottom] = React.useState(0);
+
+  React.useLayoutEffect(() => {
+    const header = document.querySelector<HTMLElement>("header.header");
+    const measure = () => {
+      setNavigationBottom(Math.max(0, header?.getBoundingClientRect().bottom ?? 0));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (header) observer.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  return (
+    <DialogPortal>
+      <DialogOverlay className="z-[2100]" />
+      <div
+        className="pointer-events-none fixed inset-x-0 z-[2101] flex items-center justify-center px-3 sm:px-6"
+        style={{
+          top: navigationBottom,
+          height: `calc(100dvh - ${navigationBottom}px)`,
+          paddingTop: "max(12px, env(safe-area-inset-top))",
+          paddingBottom: "max(12px, env(safe-area-inset-bottom))",
+        }}
+      >
+        <DialogPrimitive.Content
+          ref={ref}
+          className={cn(
+            "pointer-events-auto flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl",
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </DialogPrimitive.Content>
+      </div>
+    </DialogPortal>
+  );
+});
+NavigationDialogContent.displayName = "NavigationDialogContent";
+
 const DialogHeader = ({
   className,
   ...props
@@ -113,4 +162,5 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  NavigationDialogContent,
 };

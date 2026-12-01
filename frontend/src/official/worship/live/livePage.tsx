@@ -1,7 +1,6 @@
 /**
  * File Name   : livePage
- * Description : 오산 다사랑교회 TV 온라인 예배 안내 화면 (미사용 변수 제거 및 최적화 버전)
- * -----------------------------------------------------------------------------
+ * Description : 온라인 예배 영상과 실시간 방송 안내 화면
  */
 
 import {
@@ -37,19 +36,9 @@ function SermonVideoCard({ item }: Readonly<{ item: LiveItem }>) {
   const content = (
     <>
       <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900">
-        <Video
-          className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-white/40"
-          aria-hidden="true"
-        />
+        <Video className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 text-white/40" aria-hidden="true" />
         {item.thumbnailUrl && (
-          <img
-            src={item.thumbnailUrl}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            onError={(event) => {
-              event.currentTarget.style.display = "none";
-            }}
-          />
+          <img src={item.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
         )}
         {item.linkUrl && (
           <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/15">
@@ -103,21 +92,11 @@ function SermonVideoCard({ item }: Readonly<{ item: LiveItem }>) {
   }
 
   return (
-    <a
-      href={item.linkUrl}
-      target="_blank"
-      rel="noreferrer"
-      aria-label={`${meta.title} 영상 유튜브에서 재생`}
-      className="group block overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
-    >
+    <a href={item.linkUrl} target="_blank" rel="noreferrer" aria-label={`${meta.title} 영상 유튜브에서 재생`} className="group block overflow-hidden rounded-xl border border-slate-200 bg-white transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2" >
       {content}
     </a>
   );
 }
-
-/****************************************************************************************************
- * config/constant method (상수, 타입가드, 값 보정 유틸)
- ****************************************************************************************************/
 
 /****************************************************************************************************
  * component method (state, hook 초기화)
@@ -127,14 +106,14 @@ export default function LivePage() {
   const [tab, setTab] = useState<LiveTab>("sunday_day");
   const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // 영상 목록(items)과 로딩 상태를 추가로 가져옵니다.
+  // 영상 목록과 로딩·오류 상태는 Hook이 관리한다.
   const { items, loading, error, loadLiveItems } = useLiveItems();
 
   // 실시간 탭의 라이브 방송 상태 (null = 아직 조회 전)
   const [streamStatus, setStreamStatus] = useState<LiveStreamStatus | null>(
     null,
   );
-  const [streamLoading, setStreamLoading] = useState(false);
+  const [isStreamLoading, setIsStreamLoading] = useState(false);
 
   /****************************************************************************************************
    * initial/lifecycle method (onload 및 데이터 동기화)
@@ -146,9 +125,9 @@ export default function LivePage() {
     }
   }, [tab, loadLiveItems]);
 
-  // 백엔드에서 현재 라이브 방송 상태를 조회합니다.
+  // 현재 라이브 방송 상태를 조회하고, 실패하면 embed 폴백 상태로 둔다.
   const loadLiveStreamStatus = useCallback(() => {
-    setStreamLoading(true);
+    setIsStreamLoading(true);
     liveApi
       .getLiveStreamStatus()
       .then((status) => {
@@ -159,11 +138,11 @@ export default function LivePage() {
         setStreamStatus({ live: false, available: false });
       })
       .finally(() => {
-        setStreamLoading(false);
+        setIsStreamLoading(false);
       });
   }, []);
 
-  // 실시간 탭에 진입할 때마다 라이브 방송 상태를 조회합니다.
+  // 실시간 탭에 진입할 때마다 방송 상태를 다시 조회한다.
   useEffect(() => {
     if (tab === "live") {
       loadLiveStreamStatus();
@@ -174,7 +153,7 @@ export default function LivePage() {
    * logic method (업무 검증 및 값 계산)
    ****************************************************************************************************/
 
-  // 렌더링 성능 최적화를 위해 useCallback을 적용한 유튜브 채널 이동 핸들러
+  // 유튜브 채널을 새 창으로 연다.
   const handleMoveToChannel = useCallback(() => {
     window.open(LIVE_CHANNEL_URL, "_blank", "noreferrer");
   }, []);
@@ -204,7 +183,7 @@ export default function LivePage() {
 
   const renderVideoContent = () => {
     if (tab === "live") {
-      if (streamLoading) {
+      if (isStreamLoading) {
         return (
           <div className="w-full aspect-video rounded-md overflow-hidden bg-slate-100 border border-slate-200 animate-pulse" />
         );
@@ -215,10 +194,7 @@ export default function LivePage() {
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-sm bg-red-600 text-white text-[11px] font-semibold px-2 py-0.5">
-                <span
-                  className="h-1.5 w-1.5 rounded-full bg-white animate-pulse"
-                  aria-hidden="true"
-                />
+                <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" aria-hidden="true" />
                 <span>LIVE</span>
               </span>
               <span className="text-sm font-medium text-slate-700 truncate">
@@ -226,13 +202,7 @@ export default function LivePage() {
               </span>
             </div>
             <div className="w-full aspect-video rounded-md overflow-hidden bg-slate-100 border border-slate-200">
-              <iframe
-                className="w-full h-full"
-                title={streamStatus.title ?? LIVE_STREAM_TITLE}
-                src={`https://www.youtube.com/embed/${streamStatus.videoId}?autoplay=1`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
+              <iframe className="w-full h-full" title={streamStatus.title ?? LIVE_STREAM_TITLE} src={`https://www.youtube.com/embed/${streamStatus.videoId}?autoplay=1`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
             </div>
           </div>
         );
@@ -241,13 +211,7 @@ export default function LivePage() {
       if (streamStatus?.available === false) {
         return (
           <div className="w-full aspect-video rounded-md overflow-hidden bg-slate-100 border border-slate-200">
-            <iframe
-              className="w-full h-full"
-              title={LIVE_STREAM_TITLE}
-              src={LIVE_STREAM_EMBED_URL}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+            <iframe className="w-full h-full" title={LIVE_STREAM_TITLE} src={LIVE_STREAM_EMBED_URL} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
           </div>
         );
       }
@@ -281,49 +245,24 @@ export default function LivePage() {
    * render method (조회 모드 UI 렌더링)
    ****************************************************************************************************/
 
+  const actions = (
+    <Button onClick={handleMoveToChannel} className="self-start sm:self-auto">
+      유튜브 채널 바로가기
+    </Button>
+  );
+
   return (
-    <DetailPageShell
-      actions={
-        <Button
-          onClick={handleMoveToChannel}
-          className="self-start sm:self-auto"
-        >
-          유튜브 채널 바로가기
-        </Button>
-      }
-      contentClassName="space-y-6"
-    >
+    <DetailPageShell actions={actions} contentClassName="space-y-6">
       {/* 메인 비디오 영역 및 통일된 탭 구조 */}
       <div className="space-y-5 pt-2">
         {/* 탭 네비게이션 */}
         <div className="-mx-4 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0">
-          <div
-            className="flex min-w-max sm:w-full"
-            role="tablist"
-            aria-label="예배 영상 종류"
-          >
+          <div className="flex min-w-max sm:w-full" role="tablist" aria-label="예배 영상 종류">
             {PAGE_TABS.map((pageTab, index) => {
-              const selected = tab === pageTab;
+              const isSelected = tab === pageTab;
+              const tabClassName = `shrink-0 border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary sm:flex-1 sm:px-5 ${isSelected ? "border-brand-primary text-brand-primary" : "border-transparent text-slate-500 hover:text-slate-800"}`;
               return (
-                <button
-                  key={pageTab}
-                  id={`worship-tab-${pageTab}`}
-                  ref={(node) => {
-                    tabButtons.current[index] = node;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  aria-controls="worship-panel"
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => setTab(pageTab)}
-                  onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`shrink-0 border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary sm:flex-1 sm:px-5 ${
-                    selected
-                      ? "border-brand-primary text-brand-primary"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  }`}
-                >
+                <button key={pageTab} id={`worship-tab-${pageTab}`} ref={(node) => { tabButtons.current[index] = node; }} type="button" role="tab" aria-selected={isSelected} aria-controls="worship-panel" tabIndex={isSelected ? 0 : -1} onClick={() => setTab(pageTab)} onKeyDown={(event) => handleTabKeyDown(event, index)} className={tabClassName}>
                   {LIVE_TAB_LABELS[pageTab]}
                 </button>
               );
@@ -331,13 +270,7 @@ export default function LivePage() {
           </div>
         </div>
 
-        <div
-          id="worship-panel"
-          role="tabpanel"
-          aria-labelledby={`worship-tab-${tab}`}
-          tabIndex={0}
-          className="min-h-[400px] outline-none"
-        >
+        <div id="worship-panel" role="tabpanel" aria-labelledby={`worship-tab-${tab}`} tabIndex={0} className="min-h-[400px] outline-none">
           {tab !== "live" ? (
             <div className="space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-2">
@@ -357,10 +290,7 @@ export default function LivePage() {
               {loading ? (
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {Array.from({ length: 6 }, (_, index) => (
-                    <div
-                      key={`skeleton-${index}-${tab}`}
-                      className="overflow-hidden rounded-xl border border-slate-200"
-                    >
+                    <div key={`skeleton-${index}-${tab}`} className="overflow-hidden rounded-xl border border-slate-200">
                       <div className="aspect-video animate-pulse bg-slate-100" />
                       <div className="space-y-2 p-4">
                         <div className="h-4 w-3/4 animate-pulse rounded bg-slate-100" />
@@ -370,10 +300,7 @@ export default function LivePage() {
                   ))}
                 </div>
               ) : error ? (
-                <div
-                  role="alert"
-                  className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-5 py-10 text-center"
-                >
+                <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-5 py-10 text-center">
                   <p className="text-sm font-medium text-rose-700">{error}</p>
                   <Button variant="outline" onClick={() => loadLiveItems(tab)}>
                     <RefreshCw className="mr-1 h-4 w-4" />
@@ -383,29 +310,19 @@ export default function LivePage() {
               ) : items.length > 0 ? (
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {items.map((item, index) => (
-                    <SermonVideoCard
-                      key={`${item.videoId ?? item.title ?? "sermon"}-${index}`}
-                      item={item}
-                    />
+                    <SermonVideoCard key={`${item.videoId ?? item.title ?? "sermon"}-${index}`} item={item} />
                   ))}
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center">
-                  <Video
-                    className="h-8 w-8 text-slate-400"
-                    aria-hidden="true"
-                  />
+                  <Video className="h-8 w-8 text-slate-400" aria-hidden="true" />
                   <p className="text-sm font-semibold text-slate-700">
                     아직 등록된 예배 영상이 없습니다.
                   </p>
                   <p className="text-sm text-slate-500">
                     다사랑교회 유튜브 채널에서 최신 영상을 확인해 주세요.
                   </p>
-                  <Button
-                    variant="outline"
-                    onClick={handleMoveToChannel}
-                    className="mt-2"
-                  >
+                  <Button variant="outline" onClick={handleMoveToChannel} className="mt-2">
                     유튜브 채널에서 보기
                   </Button>
                 </div>

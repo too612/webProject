@@ -24,6 +24,7 @@ export {
   ListPageActions,
 } from "./shell";
 export { AsyncFeedback } from "./AsyncFeedback";
+export { ImageGallery } from "./image-gallery";
 export { CodeSelect } from "./CodeSelect";
 export type { CodeOption, CodeSelectProps } from "./CodeSelect";
 export { FormField } from "./form/FormField";
@@ -111,6 +112,7 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  NavigationDialogContent,
 } from "./dialog";
 export {
   AlertDialog,

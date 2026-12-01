@@ -8,10 +8,7 @@ import {
 export default function MemberWrite() {
   return (
     <FormPageShell titleSuffix="작성">
-      <ArticleWrite
-        templateCode={MEMBER_NEWS_TEMPLATE_CODE}
-        basePath={MEMBER_NEWS_BASE_PATH}
-      />
+      <ArticleWrite templateCode={MEMBER_NEWS_TEMPLATE_CODE} basePath={MEMBER_NEWS_BASE_PATH} />
     </FormPageShell>
   );
 }

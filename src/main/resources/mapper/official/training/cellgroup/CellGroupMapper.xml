@@ -7,15 +7,27 @@
     <resultMap id="cellGroupContentResultMap" type="com.main.app.official.training.cellgroup.dto.CellGroupDto">
         <result property="headline" column="headline"/>
         <result property="summary" column="summary"/>
+        <collection property="categories"
+                    column="{tenantId=tenant_id,branchId=branch_id}"
+                    javaType="java.util.List"
+                    ofType="com.main.app.official.training.cellgroup.dto.CellGroupCategoryDto"
+                    select="selectCellCategories"/>
         <collection property="groups"
-                    column="{tenantId=tenant_id,branchId=branch_id,parentDeptCd=parent_dept_cd}"
+                    column="{tenantId=tenant_id,branchId=branch_id}"
                     javaType="java.util.List"
                     ofType="com.main.app.official.training.cellgroup.dto.CellGroupGroupDto"
                     select="selectCellGroups"/>
     </resultMap>
 
+    <resultMap id="cellGroupCategoryResultMap" type="com.main.app.official.training.cellgroup.dto.CellGroupCategoryDto">
+        <result property="code" column="category_code"/>
+        <result property="name" column="category_name"/>
+    </resultMap>
+
     <resultMap id="cellGroupGroupResultMap" type="com.main.app.official.training.cellgroup.dto.CellGroupGroupDto">
         <result property="deptCode" column="dept_code"/>
+        <result property="categoryCode" column="category_code"/>
+        <result property="categoryName" column="category_name"/>
         <result property="title" column="title"/>
         <result property="subtitle" column="subtitle"/>
         <result property="description" column="description"/>
@@ -35,20 +47,48 @@
         <result property="role" column="role"/>
     </resultMap>
 
-    <!-- 공동체조직(D000001) 하위 중 남성공동체(D000004)/여성공동체(D000007)/청년공동체(D000021)만 대상으로 한다. -->
     <select id="selectCellGroup" resultMap="cellGroupContentResultMap">
         SELECT
             #{scope.tenantId} AS tenant_id, #{scope.branchId} AS branch_id,
             '셀가족 공동체' AS headline,
-            '셀가족 공동체가 말씀과 교제로 연결되어 함께 성장합니다.' AS summary,
-            'D000004,D000007,D000021' AS parent_dept_cd
+            '셀가족 공동체가 말씀과 교제로 연결되어 함께 성장합니다.' AS summary
     </select>
 
-    <!-- 전달받은 공동체(남성/여성/청년)의 바로 하위 레벨 부서(셀)를 조회한다. -->
+    <sql id="eligibleCellCategories">
+        SELECT category.tenant_id, category.branch_id, category.reorg_key, category.dept_key,
+               category.dept_cd, category.dept_nm, category.sort_order
+        FROM hrm_org_dept category
+        JOIN hrm_org_dept organization
+          ON category.tenant_id = organization.tenant_id AND category.branch_id = organization.branch_id
+         AND category.reorg_key = organization.reorg_key
+         AND category.parent_dept_key = organization.dept_key
+         AND organization.dept_level = 2 AND organization.dept_nm = '공동체조직'
+         AND organization.use_yn = 'Y' AND NOT organization.is_deleted
+        WHERE category.tenant_id = #{tenantId} AND category.branch_id = #{branchId}
+          AND category.dept_level = 3
+          AND category.dept_nm NOT IN ('디렉터', '차세대공동체')
+          AND category.use_yn = 'Y' AND NOT category.is_deleted
+          AND category.reorg_key = (
+              SELECT reorg_key FROM hrm_org_reorg
+              WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
+                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
+              ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
+          )
+    </sql>
+
+    <select id="selectCellCategories" parameterType="map" resultMap="cellGroupCategoryResultMap">
+        SELECT categories.dept_cd AS category_code, categories.dept_nm AS category_name
+        FROM (<include refid="eligibleCellCategories"/>) categories
+        ORDER BY categories.sort_order, categories.dept_cd
+    </select>
+
     <select id="selectCellGroups" parameterType="map" resultMap="cellGroupGroupResultMap">
+        WITH categories AS (<include refid="eligibleCellCategories"/>)
         SELECT
             child.tenant_id, child.branch_id,
             child.dept_cd AS dept_code,
+            parent.dept_cd AS category_code,
+            parent.dept_nm AS category_name,
             child.dept_nm AS title,
             child.dept_cd AS subtitle,
             COALESCE(NULLIF(child.remark, ''), child.dept_nm || ' 셀가족 공동체입니다.') AS description,
@@ -60,29 +100,18 @@
                 WHEN leader.position_code IN ('103-010', '103-020', '103-030') THEN leader.name_ko
                 ELSE NULL
             END AS elder_name,
-            CASE
-                WHEN parent.dept_cd = 'D000021' THEN '주말 청년 셀 모임'
-                ELSE '주중 오전/오후 셀 모임'
-            END AS meeting_info,
+            NULL AS meeting_info,
             NULL AS image_url
         FROM hrm_org_dept child
-        JOIN hrm_org_dept parent
+        JOIN categories parent
           ON child.tenant_id = parent.tenant_id AND child.branch_id = parent.branch_id
          AND child.reorg_key = parent.reorg_key AND child.parent_dept_key = parent.dept_key
-         AND parent.dept_cd = ANY (STRING_TO_ARRAY(#{parentDeptCd}, ','))
-         AND parent.use_yn = 'Y' AND NOT parent.is_deleted
         LEFT JOIN hrm_person leader
                ON child.tenant_id = leader.tenant_id AND child.branch_id = leader.branch_id
               AND child.chef_emp_no = leader.employee_no AND NOT leader.is_deleted
         WHERE child.tenant_id = #{tenantId} AND child.branch_id = #{branchId}
           AND child.use_yn = 'Y' AND NOT child.is_deleted
-          AND child.dept_level = parent.dept_level + 1
-          AND child.reorg_key = (
-              SELECT reorg_key FROM hrm_org_reorg
-              WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}
-                AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
-              ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
-          )
+          AND child.dept_level = 4
         ORDER BY parent.sort_order, parent.dept_cd, child.sort_order, child.dept_cd
     </select>
 

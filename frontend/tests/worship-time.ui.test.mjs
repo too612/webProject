@@ -53,6 +53,21 @@ async function setup({ editable = true, existing = true, loadFailure = false } =
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (!path.startsWith("/api/")) return route.continue();
+    if (path === "/api/auth/check") {
+      return route.fulfill({
+        json: {
+          success: true,
+          statusCode: 200,
+          data: {
+            authenticated: true,
+            erpAllowed: false,
+            communityAllowed: false,
+            mypageAllowed: false,
+            systemAllowed: false,
+          },
+        },
+      });
+    }
     if (!path.startsWith("/api/official/worship/time/")) {
       return route.fulfill({ json: { success: true, data: [], statusCode: 200 } });
     }

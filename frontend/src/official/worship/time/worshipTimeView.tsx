@@ -69,7 +69,10 @@ export default function WorshipTimeView() {
     if (error) {
       return (
         <div className="rounded-none bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700">
-          {error}
+          <p>{error}</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadWorshipTimeItems()}>
+            다시 시도
+          </Button>
         </div>
       );
     }
@@ -101,10 +104,7 @@ export default function WorshipTimeView() {
                   <TableHeader className="bg-slate-50">
                     <TableRow className="border-slate-200 hover:bg-transparent">
                       {section.headers.map((header) => (
-                        <TableHead
-                          key={header}
-                          className="text-center text-[13px] font-semibold text-brand-dark whitespace-nowrap"
-                        >
+                        <TableHead key={header} className="text-center text-[13px] font-semibold text-brand-dark whitespace-nowrap">
                           {header}
                         </TableHead>
                       ))}
@@ -113,19 +113,13 @@ export default function WorshipTimeView() {
                   <TableBody>
                     {section.items.length === 0 ? (
                       <TableRow className="border-slate-200 hover:bg-transparent">
-                        <TableCell
-                          colSpan={section.headers.length}
-                          className="h-20 text-center text-sm text-slate-400"
-                        >
+                        <TableCell colSpan={section.headers.length} className="h-20 text-center text-sm text-slate-400">
                           등록된 예배 시간 정보가 없습니다.
                         </TableCell>
                       </TableRow>
                     ) : (
                       section.items.map((item) => (
-                        <TableRow
-                          key={`${section.key}-${item.orderNo ?? 0}-${item.title ?? item.category ?? "예배"}`}
-                          className="border-slate-200"
-                        >
+                        <TableRow key={`${section.key}-${item.orderNo ?? 0}-${item.title ?? item.category ?? "예배"}`} className="border-slate-200">
                           {section.key === "weekday" && (
                             <TableCell className="text-center text-sm font-medium text-brand-muted whitespace-nowrap">
                               {item.category ?? "-"}
@@ -163,20 +157,14 @@ export default function WorshipTimeView() {
     );
   };
 
+  const actions = canEdit && (
+    <Button data-action="edit" onClick={() => navigate("/worship/time/write")} disabled={loading || !loaded}>
+      편집
+    </Button>
+  );
+
   return (
-    <DetailPageShell
-      actions={
-        canEdit && (
-          <Button
-            data-action="edit"
-            onClick={() => navigate("/worship/time/write")}
-            disabled={loading || !loaded}
-          >
-            편집
-          </Button>
-        )
-      }
-    >
+    <DetailPageShell actions={actions}>
       {renderMainContent()}
 
       <div className="pt-4 border-t border-slate-100">

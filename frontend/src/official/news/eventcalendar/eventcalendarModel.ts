@@ -46,6 +46,44 @@ export type ChurchEventRequest = {
 };
 
 /****************************************************************************************************
+ * parse method (조회 응답 형식 검증)
+ ****************************************************************************************************/
+
+/**
+ * 행사 일정 조회 응답을 검증한다.
+ * @param data API 응답의 data 값
+ * @returns 검증된 행사 일정 목록
+ */
+export function parseChurchEventList(data: unknown): ChurchEvent[] {
+  if (!Array.isArray(data)) {
+    throw new Error("행사달력 응답 형식이 올바르지 않습니다.");
+  }
+  return data.map((item) => {
+    if (typeof item !== "object" || item === null || typeof (item as ChurchEvent).eventKey !== "string") {
+      throw new Error("행사달력 응답 형식이 올바르지 않습니다.");
+    }
+    return item as ChurchEvent;
+  });
+}
+
+/**
+ * 행사 구분값 조회 응답을 검증한다.
+ * @param data API 응답의 data 값
+ * @returns 검증된 행사 구분값 목록
+ */
+export function parseChurchEventCategoryList(data: unknown): ChurchEventCategory[] {
+  if (!Array.isArray(data)) {
+    throw new Error("행사 구분 응답 형식이 올바르지 않습니다.");
+  }
+  return data.map((item) => {
+    if (typeof item !== "object" || item === null || typeof (item as ChurchEventCategory).code !== "string") {
+      throw new Error("행사 구분 응답 형식이 올바르지 않습니다.");
+    }
+    return item as ChurchEventCategory;
+  });
+}
+
+/****************************************************************************************************
  * config/constant method (달력 컴포넌트 타입으로 변환하는 매퍼)
  ****************************************************************************************************/
 
@@ -69,10 +107,10 @@ export function toCalendarEvents(events: ChurchEvent[]): CalendarEvent[] {
 }
 
 export function toCalendarCategories(categories: ChurchEventCategory[]): CalendarCategory[] {
-  return categories.map((c) => ({
-    code: c.code,
-    name: c.codeName,
-    color: (c.color || "indigo") as EventColorId,
+  return categories.map((category) => ({
+    code: category.code,
+    name: category.codeName,
+    color: (category.color || "indigo") as EventColorId,
   }));
 }
 

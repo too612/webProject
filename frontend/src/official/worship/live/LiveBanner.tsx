@@ -50,20 +50,7 @@ export default function LiveBanner() {
 
   return (
     <div className="bg-white px-4 py-4 sm:py-5">
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="유튜브 실시간 예배 방송 시청하기"
-        className="
-          mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-3
-          rounded-2xl border border-slate-200 bg-white px-5 py-4 text-center
-          shadow-sm transition-colors hover:border-slate-300
-          focus-visible:outline-none focus-visible:ring-2
-          focus-visible:ring-[#5C6BC0] focus-visible:ring-offset-2
-          sm:gap-2 sm:px-8 sm:py-5
-        "
-      >
+      <a href={href} target="_blank" rel="noreferrer" aria-label="유튜브 실시간 예배 방송 시청하기" className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-center shadow-sm transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5C6BC0] focus-visible:ring-offset-2 sm:gap-2 sm:px-8 sm:py-5">
         <div className="flex items-center justify-center gap-3">
           <span className="relative flex h-2.5 w-2.5 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-60 motion-reduce:animate-none"></span>
@@ -79,16 +66,7 @@ export default function LiveBanner() {
 
         <span className="flex items-center gap-2 text-sm font-medium text-slate-500">
           클릭하여 실시간 예배 시청하기
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="shrink-0 text-slate-400"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-          >
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.8">
             <circle cx="12" cy="12" r="9.5" />
             <path d="m10 8 6 4-6 4V8Z" fill="currentColor" stroke="none" />
           </svg>

@@ -21,12 +21,12 @@ const HistoryPageView = lazy(
 const HistoryPageWrite = lazy(
   () => import("../official/about/history/historyPageWrite"),
 );
-const CellGroupPage = lazy(
-  () => import("../official/training/cellgroup/cellGroupPage"),
+const CellGroupPageView = lazy(
+  () => import("../official/training/cellgroup/cellGroupPageView"),
 );
 const CoursePage = lazy(() => import("../official/training/course/coursePage"));
-const ServiceGroupPage = lazy(
-  () => import("../official/training/servicegroup/serviceGroupPage"),
+const ServiceGroupPageView = lazy(
+  () => import("../official/training/servicegroup/serviceGroupPageView"),
 );
 const WorshipTimeView = lazy(
   () => import("../official/worship/time/worshipTimeView"),
@@ -138,9 +138,9 @@ export const officialRoutes: RouteObject[] = [
         path: "training",
         element: <SubmenuLayout />,
         children: [
-          { path: "cellgroup", element: <CellGroupPage /> },
+          { path: "cellgroup", element: <CellGroupPageView /> },
           { path: "course", element: <CoursePage /> },
-          { path: "servicegroup", element: <ServiceGroupPage /> },
+          { path: "servicegroup", element: <ServiceGroupPageView /> },
           { path: "outreach", element: <OutreachPage /> },
         ],
       },

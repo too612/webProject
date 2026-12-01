@@ -49,21 +49,15 @@ const worshipTypeColumn: GridColumnDef = {
 };
 
 export default function SermonsList() {
+  const actions = (
+    <Button asChild>
+      <Link to="/worship/sermons/write">글쓰기</Link>
+    </Button>
+  );
+
   return (
-    <ListPageShell
-      actions={
-        <Button asChild>
-          <Link to="/worship/sermons/write">글쓰기</Link>
-        </Button>
-      }
-    >
-      <ArticleList
-        menuKey="DEFAULT"
-        templateCode="DEFAULT"
-        basePath="/worship/sermons"
-        middleColumns={[worshipTypeColumn]}
-        hideDefaultWriteButton
-      />
+    <ListPageShell actions={actions}>
+      <ArticleList menuKey="DEFAULT" templateCode="DEFAULT" basePath="/worship/sermons" middleColumns={[worshipTypeColumn]} hideDefaultWriteButton />
     </ListPageShell>
   );
 }

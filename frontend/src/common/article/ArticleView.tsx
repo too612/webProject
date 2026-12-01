@@ -341,7 +341,17 @@ export function ArticleView({
       return;
     }
     if (article?.isSecret) {
-      const isValid = await verifyPassword(Number(postId), password);
+      let isValid: boolean;
+      try {
+        isValid = await verifyPassword(Number(postId), password);
+      } catch (error) {
+        toast.error(
+          error instanceof Error && error.message.trim()
+            ? error.message
+            : "비밀번호 확인 중 오류가 발생했습니다.",
+        );
+        return;
+      }
       if (!isValid) {
         toast.error("비밀번호가 올바르지 않습니다.");
         return;

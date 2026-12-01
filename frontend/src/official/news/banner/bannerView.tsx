@@ -35,7 +35,7 @@ export default function BannerView() {
   }, [postId, loadView]);
 
   const handleDelete = async () => {
-    if (!confirm("이 배너를 삭제하시겠습니까?")) return;
+    if (!window.confirm("이 배너를 삭제하시겠습니까?")) return;
 
     try {
       await deleteArticle(Number(postId));
@@ -47,7 +47,7 @@ export default function BannerView() {
   };
 
   if (viewLoading) return <LoadingSpinner text="배너 정보를 불러오는 중..." />;
-  if (viewError) return <ErrorMessage message={viewError} />;
+  if (viewError) return <ErrorMessage message={viewError} onRetry={() => loadView(Number(postId))} />;
   if (!article) {
     return (
       <div className="text-center py-8 text-gray-500">
@@ -87,25 +87,20 @@ export default function BannerView() {
   const dismissLabel =
     dismissOptionMap[article.popupDismissOption || "DAY"] || "하루";
 
+  const actions = (
+    <div className="flex gap-2">
+      <Button asChild variant="outline">
+        <Link to="/news/banner">목록</Link>
+      </Button>
+      <Button asChild>
+        <Link to={`/news/banner/write?rqstNo=${article.articleId}`}>수정</Link>
+      </Button>
+      <Button variant="destructive" onClick={handleDelete}>삭제</Button>
+    </div>
+  );
+
   return (
-    <DetailPageShell
-      titleSuffix="미리보기"
-      actions={
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <Link to="/news/banner">목록</Link>
-          </Button>
-          <Button asChild>
-            <Link to={`/news/banner/write?rqstNo=${article.articleId}`}>
-              수정
-            </Link>
-          </Button>
-          <Button variant="destructive" onClick={handleDelete}>
-            삭제
-          </Button>
-        </div>
-      }
-    >
+    <DetailPageShell titleSuffix="미리보기" actions={actions}>
       <div className="space-y-5">
         <div className="space-y-5 rounded-none border border-slate-200 bg-white p-6 shadow-panel md:p-7">
           <h3 className="text-sm font-semibold text-slate-500">
@@ -116,11 +111,7 @@ export default function BannerView() {
             {isPopup && (
               <div className="relative w-full max-w-sm mx-auto bg-white rounded-lg shadow-xl border border-slate-200 overflow-hidden">
                 {imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt={article.title}
-                    className="w-full h-auto max-h-[60vh] object-contain"
-                  />
+                  <img src={imageUrl} alt={article.title} className="w-full h-auto max-h-[60vh] object-contain" />
                 ) : (
                   <div className="w-full h-48 flex items-center justify-center bg-slate-100 text-slate-400">
                     <Image className="h-12 w-12" />
@@ -136,11 +127,7 @@ export default function BannerView() {
               <div className="w-full max-w-3xl bg-white rounded-lg shadow-xl border border-slate-200 overflow-hidden">
                 <div className="aspect-video relative bg-slate-100">
                   {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={article.title}
-                      className="w-full h-full object-cover"
-                    />
+                    <img src={imageUrl} alt={article.title} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-400">
                       <Image className="h-12 w-12" />

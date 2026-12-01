@@ -9,7 +9,7 @@
                         AND cf.file_id = cp.thumbnail_file_id AND cf.is_deleted = FALSE) AS VARCHAR) AS imageUrl,
                cp.content_html AS contentHtml
         FROM com_post cp
-        WHERE cp.tenant_id = #{scope.tenantId} AND cp.branch_id = #{scope.branchId}
+        WHERE cp.tenant_id = #{ctxTenantId} AND cp.branch_id = #{ctxBranchId}
           AND cp.menu_key = 'PINNABLE' AND cp.template_code = 'PINNABLE'
           AND cp.status = 'PUBLISHED' AND cp.is_deleted = FALSE
         ORDER BY cp.created_at DESC LIMIT 4
@@ -24,7 +24,7 @@
                       ORDER BY cf.file_id ASC LIMIT 1) AS VARCHAR) AS imageUrl,
                cp.popup_link_url AS linkUrl
         FROM com_post cp
-        WHERE cp.tenant_id = #{scope.tenantId} AND cp.branch_id = #{scope.branchId}
+        WHERE cp.tenant_id = #{ctxTenantId} AND cp.branch_id = #{ctxBranchId}
           AND cp.menu_key = 'BANNER' AND cp.template_code = 'SLIDE'
           AND cp.status = 'PUBLISHED' AND cp.is_deleted = FALSE
         ORDER BY cp.order_no ASC LIMIT 5
@@ -42,7 +42,7 @@
                TO_CHAR(cp.popup_end_dt, 'YYYY-MM-DD HH24:MI:SS') AS endDt,
                cp.popup_dismiss_option AS dismissOption
         FROM com_post cp
-        WHERE cp.tenant_id = #{scope.tenantId} AND cp.branch_id = #{scope.branchId}
+        WHERE cp.tenant_id = #{ctxTenantId} AND cp.branch_id = #{ctxBranchId}
           AND cp.menu_key = 'BANNER' AND cp.template_code = 'POPUP'
           AND cp.status = 'PUBLISHED' AND cp.is_deleted = FALSE
         ORDER BY cp.order_no ASC
@@ -51,7 +51,7 @@
     <select id="selectRecentBulletins" resultType="com.main.app.official.index.dto.OfficialIndexDto$Item">
         SELECT CAST(post_id AS VARCHAR) AS id, title, TO_CHAR(created_at, 'YYYY.MM.DD') AS date
         FROM com_post
-        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+        WHERE tenant_id = #{ctxTenantId} AND branch_id = #{ctxBranchId}
           AND menu_key = 'SINGLE_IMAGE' AND template_code = 'SINGLE_IMAGE'
           AND status = 'PUBLISHED' AND is_deleted = FALSE
         ORDER BY created_at DESC LIMIT 5
@@ -67,7 +67,7 @@
                TO_CHAR(cp.created_at, 'YYYY.MM.DD') AS date,
                cp.content_html AS contentHtml
         FROM com_post cp
-        WHERE cp.tenant_id = #{scope.tenantId} AND cp.branch_id = #{scope.branchId}
+        WHERE cp.tenant_id = #{ctxTenantId} AND cp.branch_id = #{ctxBranchId}
           AND cp.menu_key = 'GALLERY' AND cp.template_code = 'GALLERY'
           AND cp.status = 'PUBLISHED' AND cp.is_deleted = FALSE
         ORDER BY cp.created_at DESC LIMIT 15

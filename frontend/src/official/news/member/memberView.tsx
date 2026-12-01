@@ -8,21 +8,15 @@ import {
 } from "./memberModel";
 
 export default function MemberView() {
+  const actions = (
+    <Button asChild variant="outline">
+      <Link to={MEMBER_NEWS_BASE_PATH}>목록</Link>
+    </Button>
+  );
+
   return (
-    <DetailPageShell
-      titleSuffix="상세"
-      actions={
-        <Button asChild variant="outline">
-          <Link to={MEMBER_NEWS_BASE_PATH}>목록</Link>
-        </Button>
-      }
-    >
-      <ArticleView
-        basePath={MEMBER_NEWS_BASE_PATH}
-        menuKey={MEMBER_NEWS_MENU_KEY}
-        templateCode={MEMBER_NEWS_TEMPLATE_CODE}
-        hideDefaultHeader
-      />
+    <DetailPageShell titleSuffix="상세" actions={actions}>
+      <ArticleView basePath={MEMBER_NEWS_BASE_PATH} menuKey={MEMBER_NEWS_MENU_KEY} templateCode={MEMBER_NEWS_TEMPLATE_CODE} hideDefaultHeader />
     </DetailPageShell>
   );
 }

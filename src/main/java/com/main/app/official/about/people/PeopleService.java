@@ -33,7 +33,7 @@ public class PeopleService {
 
         PeopleDto response = new PeopleDto();
         response.setHeadline("섬기는 사람들");
-        response.setSummary("다사랑교회를 섬기는 교역자와 성도님들을 소개합니다.");
+        response.setSummary("다사랑교회를 섬기는 목사님과 장로님, 권사님을 소개합니다.");
 
         if (rows == null || rows.isEmpty()) {
             PeopleDto.PastorProfile emptyPastor = new PeopleDto.PastorProfile();
@@ -50,7 +50,7 @@ public class PeopleService {
 
         PeopleDto.PastorProfile pastor = new PeopleDto.PastorProfile();
         pastor.setName(firstNonBlank(pastorRow.getNameKo(), "이름 미정"));
-        pastor.setTitle(firstNonBlank(pastorRow.getGradeName(), "직급 미정"));
+        pastor.setTitle(resolveRole(pastorRow));
         pastor.setGreeting(firstNonBlank(
                 pastorRow.getAiSummary(),
                 firstNonBlank(pastorRow.getPositionName(), "섬기는 분") + "으로 함께 섬기고 있습니다."
@@ -69,7 +69,7 @@ public class PeopleService {
             MemberRow row = rows.get(i);
             PeopleDto.LeaderCard card = new PeopleDto.LeaderCard();
             card.setName(firstNonBlank(row.getNameKo(), "이름 미정"));
-            card.setRole(firstNonBlank(row.getGradeName(), "직급 미정"));
+            card.setRole(resolveRole(row));
             card.setMinistry(buildMinistry(row));
             card.setIntro(firstNonBlank(
                     row.getAiSummary(),
@@ -114,12 +114,40 @@ public class PeopleService {
 
     private int findMainPastorIndex(List<MemberRow> rows) {
         for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i).getGradeName() != null
-                    && rows.get(i).getGradeName().contains("담임목사")) {
+            if (containsPastorTitle(rows.get(i), "담임목사")) {
+                return i;
+            }
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            if (containsPastorTitle(rows.get(i), "목사")) {
                 return i;
             }
         }
         return 0;
+    }
+
+    private String resolveRole(MemberRow row) {
+        String gradeName = row.getGradeName();
+        String positionName = row.getPositionName();
+        if (contains(gradeName, "목사")) {
+            return gradeName;
+        }
+        if (contains(positionName, "목사") || contains(positionName, "권사")
+                || contains(positionName, "장로")) {
+            return positionName;
+        }
+        if (contains(gradeName, "권사") || contains(gradeName, "장로")) {
+            return gradeName;
+        }
+        return firstNonBlank(gradeName, firstNonBlank(positionName, "직급 미정"));
+    }
+
+    private boolean containsPastorTitle(MemberRow row, String title) {
+        return contains(row.getGradeName(), title) || contains(row.getPositionName(), title);
+    }
+
+    private boolean contains(String value, String text) {
+        return value != null && value.contains(text);
     }
 
     private String buildMinistry(MemberRow row) {

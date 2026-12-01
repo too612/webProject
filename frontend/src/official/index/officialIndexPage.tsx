@@ -4,7 +4,9 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type SyntheticEvent as ReactSyntheticEvent,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -19,7 +21,6 @@ import {
   Flower2,
   HandHeart,
   Heart,
-  HeartHandshake,
   Image as ImageIcon,
   MapPin,
   Moon,
@@ -114,28 +115,28 @@ const EMPTY_SERMON_META: SermonMeta = {
   thumbnailUrl: "",
 };
 
-function imgUrl(raw: unknown, fb: string): string {
-  if (!raw || typeof raw !== "string") return fb;
-  if (raw.startsWith("http") || raw.startsWith("/")) return raw;
-  return "/api/common/files/" + raw + "/download";
+function resolveImageUrl(rawUrl: unknown, fallbackUrl: string): string {
+  if (!rawUrl || typeof rawUrl !== "string") return fallbackUrl;
+  if (rawUrl.startsWith("http") || rawUrl.startsWith("/")) return rawUrl;
+  return `/api/common/files/${rawUrl}/download`;
 }
-function S(v: unknown): string {
-  if (v == null) return "";
-  if (typeof v !== "string" && typeof v !== "number") return "";
-  return String(v);
+function toSafeText(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  return String(value);
 }
 function toEmbedUrl(url: string): string {
-  const m = url.match(
+  const matched = url.match(
     /(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/,
   );
-  if (!m) return url;
-  return "https://www.youtube.com/embed/" + m[1] + "?autoplay=1";
+  if (!matched) return url;
+  return `https://www.youtube.com/embed/${matched[1]}?autoplay=1`;
 }
-function firstImg(html: unknown): string {
+function firstImageSource(html: unknown): string {
   if (!html || typeof html !== "string") return "";
-  const re = /<img[^>]+src=["']([^"']+)["']/i;
-  const m = re.exec(html);
-  return m ? m[1] : "";
+  const imageSourcePattern = /<img[^>]+src=["']([^"']+)["']/i;
+  const matched = imageSourcePattern.exec(html);
+  return matched ? matched[1] : "";
 }
 
 /* ============================================================
@@ -158,29 +159,29 @@ function SermonTabSection() {
   });
 
   const activeTab =
-    SERMON_TABS.find(function (t) {
-      return t.key === tab;
+    SERMON_TABS.find(function (sermonTab) {
+      return sermonTab.key === tab;
     }) ?? SERMON_TABS[0];
 
   // 각 예배의 최신 영상 정보와 제목 메타데이터를 함께 표시한다.
   useEffect(function () {
     let cancelled = false;
 
-    SERMON_TABS.forEach(function (t) {
-      if (!t.category) return;
+    SERMON_TABS.forEach(function (sermonTab) {
+      if (!sermonTab.category) return;
       liveApi
-        .getLiveItems(t.category)
+        .getLiveItems(sermonTab.category)
         .then(function (items) {
           if (cancelled) return;
-          const latest = items && items[0] ? items[0] : null;
-          if (latest) {
-            setSermonMeta(function (prev) {
+          const latestItem = items && items[0] ? items[0] : null;
+          if (latestItem) {
+            setSermonMeta(function (previousMeta) {
               return {
-                ...prev,
-                [t.key]: {
-                  ...parseLiveSermonTitle(latest.title),
-                  linkUrl: latest.linkUrl ?? "",
-                  thumbnailUrl: imgUrl(latest.thumbnailUrl, ""),
+                ...previousMeta,
+                [sermonTab.key]: {
+                  ...parseLiveSermonTitle(latestItem.title),
+                  linkUrl: latestItem.linkUrl ?? "",
+                  thumbnailUrl: resolveImageUrl(latestItem.thumbnailUrl, ""),
                 },
               };
             });
@@ -199,7 +200,7 @@ function SermonTabSection() {
   const activeMeta = sermonMeta[activeTab.key];
 
   // 메인 영상 공통 스타일 (세그먼트 컨트롤 하단, 16:9)
-  const mainBoxClass =
+  const mainBoxClassName =
     "group relative block aspect-video w-full overflow-hidden rounded-xl border border-slate-200 text-left";
 
   function handleSermonTabKeyDown(
@@ -222,6 +223,24 @@ function SermonTabSection() {
       setTab(SERMON_TABS[nextIndex].key);
       sermonTabButtons.current[nextIndex]?.focus();
     }
+  }
+
+  // 썸네일 로딩 실패 시 깨진 이미지 대신 배경색만 남긴다.
+  function handleThumbnailError(event: ReactSyntheticEvent<HTMLImageElement>) {
+    event.currentTarget.style.display = "none";
+  }
+
+  // 모달 내부 클릭이 배경 클릭으로 처리되지 않도록 전파를 막는다.
+  function handleModalContentClick(event: ReactMouseEvent<HTMLDivElement>) {
+    event.stopPropagation();
+  }
+
+  function handlePlayerOpen() {
+    if (activeMeta.linkUrl) setPlayerUrl(toEmbedUrl(activeMeta.linkUrl));
+  }
+
+  function handlePlayerClose() {
+    setPlayerUrl(null);
   }
 
   // 썸네일 위에 대비가 확보되는 하단 정보 영역을 겹쳐 표시한다.
@@ -255,14 +274,7 @@ function SermonTabSection() {
       <div className="absolute inset-0 bg-gradient-to-br from-slate-800 via-slate-700 to-brand-dark" />
       <ActiveIcon className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 text-white/20" />
       {activeMeta.thumbnailUrl && (
-        <img
-          src={activeMeta.thumbnailUrl}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          onError={function (e) {
-            e.currentTarget.style.display = "none";
-          }}
-        />
+        <img src={activeMeta.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={handleThumbnailError} />
       )}
       {overlayContent}
       {activeMeta.linkUrl && (
@@ -279,40 +291,15 @@ function SermonTabSection() {
     <div className="flex w-full min-w-0 flex-col gap-4">
       {/* 세그먼트 컨트롤 탭 (PC·모바일 공통 상단 배치) */}
       <div className="-mx-2 overflow-x-auto px-2 sm:mx-0 sm:px-0">
-        <div
-          className="flex min-w-max gap-1 rounded-lg bg-slate-100 p-1 sm:w-full"
-          role="tablist"
-          aria-label="예배 영상 종류"
-        >
-          {SERMON_TABS.map(function (t, index) {
-            const selected = tab === t.key;
-            const Icon = t.icon;
+        <div className="flex min-w-max gap-1 rounded-lg bg-slate-100 p-1 sm:w-full" role="tablist" aria-label="예배 영상 종류">
+          {SERMON_TABS.map(function (sermonTab, index) {
+            const isSelected = tab === sermonTab.key;
+            const Icon = sermonTab.icon;
+            const tabClassName = `flex shrink-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary sm:flex-1 sm:px-2 sm:text-sm ${isSelected ? "bg-white text-brand-primary shadow-sm" : "text-slate-500 hover:text-brand-dark"}`;
             return (
-              <button
-                key={t.key}
-                id={`homepage-sermon-tab-${t.key}`}
-                ref={function (node) {
-                  sermonTabButtons.current[index] = node;
-                }}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls="homepage-sermon-panel"
-                tabIndex={selected ? 0 : -1}
-                onClick={function () {
-                  setTab(t.key);
-                }}
-                onKeyDown={function (event) {
-                  handleSermonTabKeyDown(event, index);
-                }}
-                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary sm:flex-1 sm:px-2 sm:text-sm ${
-                  selected
-                    ? "bg-white text-brand-primary shadow-sm"
-                    : "text-slate-500 hover:text-brand-dark"
-                }`}
-              >
+              <button key={sermonTab.key} id={`homepage-sermon-tab-${sermonTab.key}`} ref={(node) => { sermonTabButtons.current[index] = node; }} type="button" role="tab" aria-selected={isSelected} aria-controls="homepage-sermon-panel" tabIndex={isSelected ? 0 : -1} onClick={() => setTab(sermonTab.key)} onKeyDown={(event) => handleSermonTabKeyDown(event, index)} className={tabClassName}>
                 <Icon className="hidden h-4 w-4 sm:block" />
-                <span className="whitespace-nowrap">{t.label}</span>
+                <span className="whitespace-nowrap">{sermonTab.label}</span>
               </button>
             );
           })}
@@ -320,64 +307,25 @@ function SermonTabSection() {
       </div>
 
       {/* 큰 메인 영상 — 클릭 시 모달 플레이어(라이트박스)로 재생 */}
-      <div
-        id="homepage-sermon-panel"
-        role="tabpanel"
-        aria-labelledby={`homepage-sermon-tab-${tab}`}
-        tabIndex={0}
-        className="relative min-w-0 outline-none"
-      >
+      <div id="homepage-sermon-panel" role="tabpanel" aria-labelledby={`homepage-sermon-tab-${tab}`} tabIndex={0} className="relative min-w-0 outline-none">
         {activeMeta.linkUrl ? (
-          <button
-            type="button"
-            onClick={function () {
-              setPlayerUrl(toEmbedUrl(activeMeta.linkUrl));
-            }}
-            className={mainBoxClass}
-            aria-label={(activeMeta.title || activeTab.label) + " 영상 재생"}
-          >
+          <button type="button" onClick={handlePlayerOpen} className={mainBoxClassName} aria-label={`${activeMeta.title || activeTab.label} 영상 재생`}>
             {mainBoxContent}
           </button>
         ) : (
-          <div className={mainBoxClass}>{mainBoxContent}</div>
+          <div className={mainBoxClassName}>{mainBoxContent}</div>
         )}
       </div>
 
       {/* 유튜브 모달 플레이어 (라이트박스) */}
       {playerUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-          onClick={function () {
-            setPlayerUrl(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="설교 영상 플레이어"
-        >
-          <div
-            className="relative w-full max-w-4xl bg-black shadow-2xl"
-            onClick={function (e) {
-              e.stopPropagation();
-            }}
-          >
-            <button
-              type="button"
-              onClick={function () {
-                setPlayerUrl(null);
-              }}
-              className="absolute -top-10 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
-              aria-label="닫기"
-            >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={handlePlayerClose} role="dialog" aria-modal="true" aria-label="설교 영상 플레이어">
+          <div className="relative w-full max-w-4xl bg-black shadow-2xl" onClick={handleModalContentClick}>
+            <button type="button" onClick={handlePlayerClose} className="absolute -top-10 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="닫기" >
               <X className="h-4 w-4" />
             </button>
             <div className="aspect-video w-full">
-              <iframe
-                src={playerUrl}
-                title="설교 영상"
-                className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
+              <iframe src={playerUrl} title="설교 영상" className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
             </div>
           </div>
         </div>
@@ -397,7 +345,7 @@ const NEW_BELIEVER_STEPS: { icon: LucideIcon; title: string }[] = [
   { icon: Flower2, title: "환영·영접" },
   { icon: HandHeart, title: "1:1 섬김이" },
   { icon: Award, title: "새가족수료" },
-  { icon: HeartHandshake, title: "사랑방 모임" },
+  { icon: BookOpen, title: "양육훈련" },
   { icon: Droplets, title: "세례식" },
 ];
 
@@ -406,77 +354,72 @@ const STEP_COUNT = NEW_BELIEVER_STEPS.length;
 function NewBelieverSection() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [visibleCount, setVisibleCount] = useState(0);
-  const [wrapped, setWrapped] = useState(false);
+  const [isWrapped, setIsWrapped] = useState(false);
   const naturalWidthRef = useRef(0);
   const wrappedRef = useRef(false);
 
   useEffect(function () {
-    const el = rootRef.current;
-    if (!el) return;
+    const element = rootRef.current;
+    if (!element) return;
     if (typeof IntersectionObserver === "undefined") {
       setVisibleCount(STEP_COUNT);
       return;
     }
     let cancelled = false;
-    const obs = new IntersectionObserver(
+    const observer = new IntersectionObserver(
       function (entries) {
         if (
-          entries.some(function (e) {
-            return e.isIntersecting;
+          entries.some(function (entry) {
+            return entry.isIntersecting;
           })
         ) {
-          NEW_BELIEVER_STEPS.forEach(function (_, i) {
+          NEW_BELIEVER_STEPS.forEach(function (_, stepIndex) {
             window.setTimeout(function () {
               if (!cancelled) {
-                setVisibleCount(function (v) {
-                  return Math.max(v, i + 1);
+                setVisibleCount(function (previousCount) {
+                  return Math.max(previousCount, stepIndex + 1);
                 });
               }
-            }, 160 * i);
+            }, 160 * stepIndex);
           });
-          obs.disconnect();
+          observer.disconnect();
         }
       },
       { threshold: 0.15 },
     );
-    obs.observe(el);
+    observer.observe(element);
     return function () {
       cancelled = true;
-      obs.disconnect();
+      observer.disconnect();
     };
   }, []);
 
   // 가로 스크롤 발생 기준 감지: 한 줄 폭이 컨테이너 폭을 넘어서면 3x2 그리드로 전환
   useEffect(function () {
-    const el = rootRef.current;
-    if (!el) return;
+    const element = rootRef.current;
+    if (!element) return;
     const measure = function () {
       if (wrappedRef.current) {
-        const next = el.clientWidth + 1 < naturalWidthRef.current;
-        wrappedRef.current = next;
-        setWrapped(next);
+        const isWrappedNow = element.clientWidth + 1 < naturalWidthRef.current;
+        wrappedRef.current = isWrappedNow;
+        setIsWrapped(isWrappedNow);
       } else {
-        naturalWidthRef.current = el.scrollWidth;
-        const next = el.scrollWidth > el.clientWidth + 1;
-        wrappedRef.current = next;
-        setWrapped(next);
+        naturalWidthRef.current = element.scrollWidth;
+        const isWrappedNow = element.scrollWidth > element.clientWidth + 1;
+        wrappedRef.current = isWrappedNow;
+        setIsWrapped(isWrappedNow);
       }
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(element);
     return function () {
-      ro.disconnect();
+      resizeObserver.disconnect();
     };
   }, []);
 
-  function stepClass(i: number): string {
-    return (
-      "transition-all duration-500 " +
-      (i < visibleCount
-        ? "translate-y-0 opacity-100"
-        : "translate-y-2 opacity-0")
-    );
+  function getStepClassName(stepIndex: number): string {
+    return `transition-all duration-500 ${stepIndex < visibleCount ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`;
   }
 
   return (
@@ -492,36 +435,21 @@ function NewBelieverSection() {
               새가족 여러분을 주님의 이름으로 환영합니다. 첫 방문부터 새가족
               등록까지 다사랑교회가 자세히 안내해 드립니다.
             </p>
-            <Link
-              to="/news/nextsteps"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4e5caf] lg:w-auto"
-            >
+            <Link to="/news/nextsteps" className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4e5caf] lg:w-auto">
               새가족 안내 자세히 보기 <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
 
           {/* 가로 6단계 프로세스 (PC·모바일 동일, 좁은 모바일은 3개씩 2줄 + 줄 내부 화살표) */}
-          <div
-            ref={rootRef}
-            className={
-              wrapped
-                ? "grid grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2"
-                : "flex items-stretch gap-1 overflow-x-auto pb-2 lg:gap-0"
-            }
-          >
-            {NEW_BELIEVER_STEPS.map(function (step, i) {
+          <div ref={rootRef} className={isWrapped ? "grid grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2" : "flex items-stretch gap-1 overflow-x-auto pb-2 lg:gap-0"}>
+            {NEW_BELIEVER_STEPS.map(function (step, stepIndex) {
               const Icon = step.icon;
-              const isLast = i === STEP_COUNT - 1;
-              const showArrow = wrapped ? i % 3 !== 2 : !isLast;
+              const isLast = stepIndex === STEP_COUNT - 1;
+              const showArrow = isWrapped ? stepIndex % 3 !== 2 : !isLast;
+              const stepItemClassName = `flex flex-col items-center gap-2 text-center ${isWrapped ? "" : "min-w-[78px] flex-1 "}${getStepClassName(stepIndex)}`;
               return (
                 <Fragment key={step.title}>
-                  <div
-                    className={
-                      "flex flex-col items-center gap-2 text-center " +
-                      (wrapped ? "" : "min-w-[78px] flex-1 ") +
-                      stepClass(i)
-                    }
-                  >
+                  <div className={stepItemClassName}>
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-brand-primary/30 bg-white text-brand-primary lg:h-14 lg:w-14">
                       <Icon className="h-5 w-5 lg:h-6 lg:w-6" />
                     </div>
@@ -598,36 +526,62 @@ function formatMemberNewsDate(value: string): string {
 function MemberNewsWidget() {
   const [items, setItems] = useState<MemberNewsItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(function () {
-    let cancelled = false;
-    setLoading(true);
+  useEffect(
+    function () {
+      let cancelled = false;
+      setLoading(true);
+      setError(null);
 
-    memberNewsApi
-      .getList(0)
-      .then(function (page) {
-        if (!cancelled) {
-          setItems((page.content ?? []).slice(0, 4) as MemberNewsItem[]);
-        }
-      })
-      .catch(function () {
-        if (!cancelled) setItems([]);
-      })
-      .finally(function () {
-        if (!cancelled) setLoading(false);
-      });
+      memberNewsApi
+        .getList(0)
+        .then(function (page) {
+          if (!cancelled) {
+            setItems((page.content ?? []).slice(0, 4) as MemberNewsItem[]);
+          }
+        })
+        .catch(function (reason) {
+          if (cancelled) return;
+          setError(
+            reason instanceof Error && reason.message.trim()
+              ? reason.message
+              : "성도소식을 불러오지 못했습니다.",
+          );
+        })
+        .finally(function () {
+          if (!cancelled) setLoading(false);
+        });
 
-    return function () {
-      cancelled = true;
-    };
-  }, []);
+      return function () {
+        cancelled = true;
+      };
+    },
+    [reloadKey],
+  );
+
+  const retry = function () {
+    setReloadKey(function (key) {
+      return key + 1;
+    });
+  };
 
   let content: JSX.Element;
-  if (loading) {
+  if (loading && items.length === 0) {
     content = (
       <p className="py-8 text-center text-sm text-gray-400">
         성도소식을 불러오는 중입니다.
       </p>
+    );
+  } else if (items.length === 0 && error) {
+    content = (
+      <div role="alert" className="flex flex-col items-center gap-3 py-6 text-center">
+        <p className="text-sm text-rose-700">{error}</p>
+        <button type="button" onClick={retry} className="text-sm font-semibold text-brand-primary underline underline-offset-2">
+          다시 시도
+        </button>
+      </div>
     );
   } else if (items.length === 0) {
     content = (
@@ -637,34 +591,41 @@ function MemberNewsWidget() {
     );
   } else {
     content = (
-      <ul className="divide-y divide-gray-100">
-        {items.map(function (item) {
-          const metadata = getMemberNewsMetadata(item.metadata);
-          const eventType = getMemberEventType(metadata);
-          const eventLabel = MEMBER_EVENT_LABELS[eventType] ?? "성도소식";
+      <>
+        {error && (
+          <div role="alert" className="mb-2 flex items-center justify-between gap-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+            <span>{error}</span>
+            <button type="button" onClick={retry} className="font-semibold underline underline-offset-2">
+              다시 시도
+            </button>
+          </div>
+        )}
+        <ul className="divide-y divide-gray-100">
+          {items.map(function (item) {
+            const metadata = getMemberNewsMetadata(item.metadata);
+            const eventType = getMemberEventType(metadata);
+            const eventLabel = MEMBER_EVENT_LABELS[eventType] ?? "성도소식";
 
-          return (
-            <li key={item.articleId} className="py-3 first:pt-0 last:pb-0">
-              <Link
-                to={`/news/member/view?rqstNo=${item.articleId}`}
-                className="group flex items-center gap-3"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="shrink-0 rounded-full bg-brand-primary/10 px-2 py-1 text-[11px] font-bold text-brand-primary">
-                    {eventLabel}
+            return (
+              <li key={item.articleId} className="py-3 first:pt-0 last:pb-0">
+                <Link to={`/news/member/view?rqstNo=${item.articleId}`} className="group flex items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="shrink-0 rounded-full bg-brand-primary/10 px-2 py-1 text-[11px] font-bold text-brand-primary">
+                      {eventLabel}
+                    </span>
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-700 group-hover:text-brand-primary">
+                      {item.title}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs text-gray-400">
+                    {formatMemberNewsDate(item.createdAt)}
                   </span>
-                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-700 group-hover:text-brand-primary">
-                    {item.title}
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-gray-400">
-                  {formatMemberNewsDate(item.createdAt)}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </>
     );
   }
 
@@ -674,10 +635,7 @@ function MemberNewsWidget() {
         <h3 className="flex items-center gap-2 text-lg font-bold text-brand-dark">
           <Heart className="h-4 w-4 text-brand-primary" /> 성도소식
         </h3>
-        <Link
-          to="/news/member"
-          className="text-base font-bold text-brand-primary hover:underline"
-        >
+        <Link to="/news/member" className="text-base font-bold text-brand-primary hover:underline">
           + 더보기
         </Link>
       </div>
@@ -688,10 +646,10 @@ function MemberNewsWidget() {
   );
 }
 
-function isNewDate(dateStr: string): boolean {
-  const t = Date.parse(dateStr);
-  if (Number.isNaN(t)) return false;
-  return Date.now() - t < 3 * 86400000;
+function isNewDate(dateText: string): boolean {
+  const parsedTime = Date.parse(dateText);
+  if (Number.isNaN(parsedTime)) return false;
+  return Date.now() - parsedTime < 3 * 86400000;
 }
 
 function ChurchNewsCarousel({ items }: Readonly<{ items: ChurchNewsItem[] }>) {
@@ -707,10 +665,7 @@ function ChurchNewsCarousel({ items }: Readonly<{ items: ChurchNewsItem[] }>) {
           <p className="text-base text-gray-500">
             다사랑교회의 공지사항을 전합니다.
           </p>
-          <Link
-            to="/news/notice"
-            className="absolute right-0 top-1 text-base font-bold text-brand-primary hover:underline"
-          >
+          <Link to="/news/notice" className="absolute right-0 top-1 text-base font-bold text-brand-primary hover:underline">
             + 더보기
           </Link>
         </div>
@@ -721,29 +676,18 @@ function ChurchNewsCarousel({ items }: Readonly<{ items: ChurchNewsItem[] }>) {
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
-            {list.map(function (n) {
+            {list.map(function (newsItem) {
               return (
-                <Link
-                  key={n.id || n.title}
-                  to={
-                    n.id ? "/news/notice/view?rqstNo=" + n.id : "/news/notice"
-                  }
-                  className="group overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-brand-primary/40 hover:shadow-md"
-                >
+                <Link key={newsItem.id || newsItem.title} to={newsItem.id ? `/news/notice/view?rqstNo=${newsItem.id}` : "/news/notice"} className="group overflow-hidden rounded-lg border border-slate-200 bg-white transition-all hover:border-brand-primary/40 hover:shadow-md">
                   <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100">
-                    {n.imageUrl ? (
-                      <img
-                        src={n.imageUrl}
-                        alt={n.title}
-                        loading="lazy"
-                        className="h-full w-full object-contain"
-                      />
+                    {newsItem.imageUrl ? (
+                      <img src={newsItem.imageUrl} alt={newsItem.title} loading="lazy" className="h-full w-full object-contain" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-slate-300">
                         <ImageIcon className="h-8 w-8" />
                       </div>
                     )}
-                    {isNewDate(n.date) && (
+                    {isNewDate(newsItem.date) && (
                       <span className="absolute left-2 top-2 rounded bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         NEW
                       </span>
@@ -751,9 +695,9 @@ function ChurchNewsCarousel({ items }: Readonly<{ items: ChurchNewsItem[] }>) {
                   </div>
                   <div className="p-4">
                     <p className="line-clamp-2 text-sm font-semibold text-brand-dark group-hover:text-brand-primary">
-                      {n.title}
+                      {newsItem.title}
                     </p>
-                    <p className="mt-2 text-xs text-gray-400">{n.date}</p>
+                    <p className="mt-2 text-xs text-gray-400">{newsItem.date}</p>
                   </div>
                 </Link>
               );
@@ -794,116 +738,95 @@ function MobileGalleryCarousel({
   const [viewWidth, setViewWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [dragX, setDragX] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const indexRef = useRef(0);
   const draggingRef = useRef(false);
   const movedRef = useRef(false);
   const startXRef = useRef(0);
   const dragXRef = useRef(0);
-  const pressedIdxRef = useRef(-1);
-  const len = items.length;
-  const cardW = viewWidth > 0 ? viewWidth * 0.78 + 12 : 300;
-  const clamped = Math.max(0, Math.min(index, len - 1));
-  indexRef.current = clamped;
-  const trackX = -clamped * cardW + (dragging ? dragX : 0);
+  const pressedIndexRef = useRef(-1);
+  const itemCount = items.length;
+  const cardWidth = viewWidth > 0 ? viewWidth * 0.78 + 12 : 300;
+  const clampedIndex = Math.max(0, Math.min(index, itemCount - 1));
+  indexRef.current = clampedIndex;
+  const trackX = -clampedIndex * cardWidth + (isDragging ? dragX : 0);
 
   useEffect(function () {
-    const el = viewRef.current;
-    if (!el) return;
+    const element = viewRef.current;
+    if (!element) return;
     const measure = function () {
-      setViewWidth(el.clientWidth);
+      setViewWidth(element.clientWidth);
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(element);
     return function () {
-      ro.disconnect();
+      resizeObserver.disconnect();
     };
   }, []);
 
-  function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
-    const btn = (e.target as HTMLElement).closest("[data-idx]");
-    const idx = btn ? Number(btn.getAttribute("data-idx")) : -1;
-    pressedIdxRef.current = idx;
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const pressedButton = (event.target as HTMLElement).closest("[data-slide-index]");
+    const pressedIndex = pressedButton
+      ? Number(pressedButton.getAttribute("data-slide-index"))
+      : -1;
+    pressedIndexRef.current = pressedIndex;
     draggingRef.current = true;
     movedRef.current = false;
-    startXRef.current = e.clientX;
+    startXRef.current = event.clientX;
     dragXRef.current = 0;
-    setDragging(true);
+    setIsDragging(true);
     setDragX(0);
     try {
-      e.currentTarget.setPointerCapture(e.pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       /* noop */
     }
   }
 
-  function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     if (!draggingRef.current) return;
-    const dx = e.clientX - startXRef.current;
-    dragXRef.current = dx;
-    if (Math.abs(dx) > 5) movedRef.current = true;
-    setDragX(dx);
+    const dragDistance = event.clientX - startXRef.current;
+    dragXRef.current = dragDistance;
+    if (Math.abs(dragDistance) > 5) movedRef.current = true;
+    setDragX(dragDistance);
   }
 
-  function onPointerUp() {
+  function handlePointerUp() {
     if (!draggingRef.current) return;
     draggingRef.current = false;
-    const dx = dragXRef.current;
+    const dragDistance = dragXRef.current;
     if (!movedRef.current) {
       // 클릭으로 판정 → 해당 앨범 열기
-      if (pressedIdxRef.current >= 0) {
-        const item = items[pressedIdxRef.current];
+      if (pressedIndexRef.current >= 0) {
+        const item = items[pressedIndexRef.current];
         if (item) onItemClick?.(item);
       }
     } else {
       // 드래그 → 다음/이전으로 이동
-      const cur = indexRef.current;
-      let next = cur;
-      if (dx < -50) {
-        next = Math.min(len - 1, cur + 1);
-      } else if (dx > 50) {
-        next = Math.max(0, cur - 1);
+      const currentIndex = indexRef.current;
+      let nextIndex = currentIndex;
+      if (dragDistance < -50) {
+        nextIndex = Math.min(itemCount - 1, currentIndex + 1);
+      } else if (dragDistance > 50) {
+        nextIndex = Math.max(0, currentIndex - 1);
       }
-      setIndex(next);
+      setIndex(nextIndex);
     }
-    setDragging(false);
+    setIsDragging(false);
     setDragX(0);
     dragXRef.current = 0;
   }
 
   return (
     <div>
-      <div
-        ref={viewRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        className="touch-none select-none overflow-hidden"
-      >
-        <div
-          className="flex gap-3 transition-transform duration-300"
-          style={{
-            transform: "translateX(" + trackX + "px)",
-            transitionDuration: dragging ? "0ms" : "300ms",
-          }}
-        >
-          {items.map(function (item, i) {
+      <div ref={viewRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} className="touch-none select-none overflow-hidden">
+        <div className="flex gap-3 transition-transform duration-300" style={{ transform: `translateX(${trackX}px)`, transitionDuration: isDragging ? "0ms" : "300ms" }}>
+          {items.map(function (item, slideIndex) {
             return (
-              <div
-                key={String(item.id) + i}
-                data-idx={i}
-                className="relative w-[78%] shrink-0 overflow-hidden rounded-lg bg-slate-100 text-left"
-              >
+              <div key={`${item.id}-${slideIndex}`} data-slide-index={slideIndex} className="relative w-[78%] shrink-0 overflow-hidden rounded-lg bg-slate-100 text-left">
                 <div className="aspect-video w-full overflow-hidden">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    loading="lazy"
-                    draggable={false}
-                    className="h-full w-full object-cover"
-                  />
+                  <img src={item.imageUrl} alt={item.title} loading="lazy" draggable={false} className="h-full w-full object-cover" />
                 </div>
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3">
                   <p className="truncate text-sm font-semibold text-white">
@@ -918,23 +841,11 @@ function MobileGalleryCarousel({
           })}
         </div>
       </div>
-      {len > 1 && (
+      {itemCount > 1 && (
         <div className="mt-3 flex justify-center gap-1.5">
-          {items.map(function (_, i) {
-            return (
-              <button
-                key={i}
-                type="button"
-                aria-label={i + 1 + "번째 앨범"}
-                onClick={function () {
-                  setIndex(i);
-                }}
-                className={
-                  "h-2 rounded-full transition-all " +
-                  (i === clamped ? "w-5 bg-brand-primary" : "w-2 bg-slate-300")
-                }
-              />
-            );
+          {items.map(function (_, dotIndex) {
+            const dotClassName = `h-2 rounded-full transition-all ${dotIndex === clampedIndex ? "w-5 bg-brand-primary" : "w-2 bg-slate-300"}`;
+            return <button key={dotIndex} type="button" aria-label={dotIndex + 1 + "번째 앨범"} onClick={() => setIndex(dotIndex)} className={dotClassName} />;
           })}
         </div>
       )}
@@ -960,19 +871,8 @@ function GalleryAsymmetricGrid({
     <div>
       {/* PC: 비대칭 그리드 */}
       <div className="hidden gap-4 lg:flex">
-        <button
-          type="button"
-          onClick={function () {
-            onItemClick?.(main);
-          }}
-          className="group relative w-1/2 overflow-hidden rounded-lg bg-slate-100 text-left"
-        >
-          <img
-            src={main.imageUrl}
-            alt={main.title}
-            loading="lazy"
-            className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
+        <button type="button" onClick={function () { onItemClick?.(main); }} className="group relative w-1/2 overflow-hidden rounded-lg bg-slate-100 text-left">
+          <img src={main.imageUrl} alt={main.title} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
           <div className="absolute bottom-4 left-4 right-4">
             <p className="text-lg font-bold text-white drop-shadow">
@@ -982,22 +882,10 @@ function GalleryAsymmetricGrid({
           </div>
         </button>
         <div className="grid w-1/2 grid-cols-2 gap-4">
-          {subItems.map(function (item, i) {
+          {subItems.map(function (item, subIndex) {
             return (
-              <button
-                key={String(item.id) + i}
-                type="button"
-                onClick={function () {
-                  onItemClick?.(item);
-                }}
-                className="group relative overflow-hidden rounded-lg bg-slate-100 text-left"
-              >
-                <img
-                  src={item.imageUrl}
-                  alt={item.title}
-                  loading="lazy"
-                  className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+              <button key={`${item.id}-${subIndex}`} type="button" onClick={function () { onItemClick?.(item); }} className="group relative overflow-hidden rounded-lg bg-slate-100 text-left">
+                <img src={item.imageUrl} alt={item.title} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
                 <div className="absolute bottom-3 left-3 right-3 opacity-0 transition-opacity group-hover:opacity-100">
                   <p className="text-sm font-bold text-white drop-shadow">
@@ -1011,12 +899,9 @@ function GalleryAsymmetricGrid({
             );
           })}
           {subItems.length < 4 &&
-            Array.from({ length: 4 - subItems.length }).map(function (_, i) {
+            Array.from({ length: 4 - subItems.length }).map(function (_, placeholderIndex) {
               return (
-                <div
-                  key={"ph" + i}
-                  className="aspect-[4/3] rounded-lg bg-slate-100"
-                />
+                <div key={`placeholder-${placeholderIndex}`} className="aspect-[4/3] rounded-lg bg-slate-100" />
               );
             })}
         </div>
@@ -1031,13 +916,13 @@ function GalleryAsymmetricGrid({
 }
 
 export default function OfficialIndexPage() {
-  const { indexData, loadIndexData } = useOfficialIndexData();
+  const { indexData, loading, error, loadIndexData } = useOfficialIndexData();
   const navigate = useNavigate();
-  const [current, setCurrent] = useState(0);
+  const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const slides = Array.isArray(indexData.slideBanners)
     ? indexData.slideBanners
     : [];
-  const sLen = slides.length;
+  const slideCount = slides.length;
 
   useEffect(
     function () {
@@ -1048,169 +933,111 @@ export default function OfficialIndexPage() {
 
   useEffect(
     function () {
-      if (sLen === 0) return;
-      const t = globalThis.setInterval(function () {
-        setCurrent(function (p) {
-          return (p + 1) % sLen;
+      if (slideCount === 0) return;
+      const intervalId = globalThis.setInterval(function () {
+        setCurrentSlideIndex(function (previousIndex) {
+          return (previousIndex + 1) % slideCount;
         });
       }, 5000);
       return function () {
-        globalThis.clearInterval(t);
+        globalThis.clearInterval(intervalId);
       };
     },
-    [sLen],
+    [slideCount],
   );
 
-  const dragX = useRef<number | null>(null);
-  function prev() {
-    setCurrent(function (p) {
-      return (p - 1 + sLen) % sLen;
+  const dragXRef = useRef<number | null>(null);
+  function handlePrev() {
+    setCurrentSlideIndex(function (previousIndex) {
+      return (previousIndex - 1 + slideCount) % slideCount;
     });
   }
-  function next() {
-    setCurrent(function (p) {
-      return (p + 1) % sLen;
+  function handleNext() {
+    setCurrentSlideIndex(function (previousIndex) {
+      return (previousIndex + 1) % slideCount;
     });
   }
-  function onMD(e: React.MouseEvent) {
-    if (e.button === 0) dragX.current = e.clientX;
+  function handleDragEnd() {
+    dragXRef.current = null;
   }
-  function onMM(e: React.MouseEvent) {
-    if (dragX.current === null) return;
-    if ((e.buttons & 1) !== 1) {
-      dragX.current = null;
+  function handleMouseDown(event: React.MouseEvent) {
+    if (event.button === 0) dragXRef.current = event.clientX;
+  }
+  function handleMouseMove(event: React.MouseEvent) {
+    if (dragXRef.current === null) return;
+    if ((event.buttons & 1) !== 1) {
+      dragXRef.current = null;
       return;
     }
-    const d = e.clientX - dragX.current;
-    if (Math.abs(d) < 40) return;
-    d > 0 ? prev() : next();
-    dragX.current = null;
+    const dragDistance = event.clientX - dragXRef.current;
+    if (Math.abs(dragDistance) < 40) return;
+    dragDistance > 0 ? handlePrev() : handleNext();
+    dragXRef.current = null;
   }
-  function onTS(e: React.TouchEvent) {
-    dragX.current = e.touches[0]?.clientX ?? null;
+  function handleTouchStart(event: React.TouchEvent) {
+    dragXRef.current = event.touches[0]?.clientX ?? null;
   }
-  function onTM(e: React.TouchEvent) {
-    const cx = e.touches[0]?.clientX;
-    if (dragX.current === null || cx === undefined) return;
-    const d = cx - dragX.current;
-    if (Math.abs(d) < 40) return;
-    d > 0 ? prev() : next();
-    dragX.current = null;
+  function handleTouchMove(event: React.TouchEvent) {
+    const clientX = event.touches[0]?.clientX;
+    if (dragXRef.current === null || clientX === undefined) return;
+    const dragDistance = clientX - dragXRef.current;
+    if (Math.abs(dragDistance) < 40) return;
+    dragDistance > 0 ? handlePrev() : handleNext();
+    dragXRef.current = null;
   }
 
   return (
     <>
-      <OfficialIndexPopup
-        popups={
-          Array.isArray(indexData.popupBanners) ? indexData.popupBanners : []
-        }
-      />
+      <OfficialIndexPopup popups={ Array.isArray(indexData.popupBanners) ? indexData.popupBanners : [] } />
+
+      {/* 조회 실패 안내: 빈 화면 대신 원인과 재시도를 제공한다. */}
+      {error && (
+        <section className="border-b border-red-100 bg-red-50">
+          <div className="container mx-auto flex flex-wrap items-center justify-between gap-3 px-6 py-3 text-sm text-red-700">
+            <span>{error}</span>
+            <button type="button" onClick={loadIndexData} disabled={loading} className="shrink-0 border border-red-300 bg-white px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60" >
+              다시 시도
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Hero */}
       <section className="relative overflow-hidden min-h-[260px] md:min-h-[360px] lg:min-h-[480px] bg-[#0f1c3f]">
-        {sLen === 0 && (
+        {slideCount === 0 && (
           <div className="absolute inset-0 flex items-center justify-center text-white/60 text-sm">
-            등록된 슬라이드 배너가 없습니다.
+            {loading ? "배너를 불러오는 중입니다." : "등록된 슬라이드 배너가 없습니다."}
           </div>
         )}
-        {sLen > 0 && (
-          <section
-            className="relative h-[260px] md:h-[360px]a lg:h-[480px] w-full select-none"
-            style={{ touchAction: "pan-y" }}
-            aria-label="슬라이드 배너"
-            aria-roledescription="carousel"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowLeft") prev();
-              if (e.key === "ArrowRight") next();
-            }}
-            onMouseDown={onMD}
-            onMouseMove={onMM}
-            onMouseUp={function () {
-              dragX.current = null;
-            }}
-            onMouseLeave={function () {
-              dragX.current = null;
-            }}
-            onTouchStart={onTS}
-            onTouchMove={onTM}
-            onTouchEnd={function () {
-              dragX.current = null;
-            }}
-          >
-            {slides.map(function (b) {
-              const act =
-                b.id === slides[current].id ? "opacity-100" : "opacity-0";
+        {slideCount > 0 && (
+          <section className="relative h-[260px] md:h-[360px] lg:h-[480px] w-full select-none" style={{ touchAction: "pan-y" }} aria-label="슬라이드 배너" aria-roledescription="carousel" tabIndex={0} onKeyDown={(event) => { if (event.key === "ArrowLeft") handlePrev(); if (event.key === "ArrowRight") handleNext(); }} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleDragEnd} onMouseLeave={handleDragEnd} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleDragEnd}>
+            {slides.map(function (banner) {
+              const opacityClassName =
+                banner.id === slides[currentSlideIndex]?.id ? "opacity-100" : "opacity-0";
               return (
-                <div
-                  key={b.id}
-                  className={
-                    "absolute inset-0 transition-opacity duration-700 " + act
-                  }
-                >
-                  <img
-                    src={imgUrl(b.imageUrl, "/img/church-bg.svg")}
-                    alt={S(b.title)}
-                    className="h-full w-full object-contain"
-                  />
+                <div key={banner.id} className={`absolute inset-0 transition-opacity duration-700 ${opacityClassName}`}>
+                  <img src={resolveImageUrl(banner.imageUrl, "/img/church-bg.svg")} alt={toSafeText(banner.title)} className="h-full w-full object-contain" />
                   {/* 하단 그라데이션 마스크 (버튼 가독성) */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
                   <div className="absolute bottom-12 left-1/2 -translate-x-1/2">
-                    <Link
-                      to={"/news/banner/view?rqstNo=" + S(b.id)}
-                      className="inline-block border-2 border-white/70 px-6 py-2 text-base text-white transition-colors hover:bg-white/20"
-                    >
+                    <Link to={"/news/banner/view?rqstNo=" + toSafeText(banner.id)} className="inline-block border-2 border-white/70 px-6 py-2 text-base text-white transition-colors hover:bg-white/20">
                       자세히보기
                     </Link>
                   </div>
                 </div>
               );
             })}
-            <button
-              type="button"
-              onClick={prev}
-              className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center sm:flex"
-            >
-              <ChevronLeft
-                className="h-20 w-20 text-white drop-shadow-md"
-                strokeWidth={2.5}
-              />
+            <button type="button" onClick={handlePrev} className="absolute left-2 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center sm:flex">
+              <ChevronLeft className="h-20 w-20 text-white drop-shadow-md" strokeWidth={2.5} />
             </button>
-            <button
-              type="button"
-              onClick={next}
-              className="absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center sm:flex"
-            >
-              <ChevronRight
-                className="h-20 w-20 text-white drop-shadow-md"
-                strokeWidth={2.5}
-              />
+            <button type="button" onClick={handleNext} className="absolute right-2 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center sm:flex">
+              <ChevronRight className="h-20 w-20 text-white drop-shadow-md" strokeWidth={2.5} />
             </button>
-            {sLen > 1 && (
-              <div
-                className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2"
-                role="tablist"
-                aria-label="슬라이드 인디케이터"
-              >
-                {slides.map(function (b, i) {
-                  return (
-                    <button
-                      type="button"
-                      key={b.id}
-                      role="tab"
-                      aria-selected={i === current}
-                      aria-label={i + 1 + "번째 슬라이드"}
-                      onClick={function () {
-                        setCurrent(i);
-                      }}
-                      className={
-                        "h-2.5 w-6 rounded-[3px] border transition-colors " +
-                        (i === current
-                          ? "border-white bg-white"
-                          : "border-white/70 bg-transparent hover:bg-white/30")
-                      }
-                    />
-                  );
+            {slideCount > 1 && (
+              <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2" role="tablist" aria-label="슬라이드 인디케이터">
+                {slides.map(function (banner, index) {
+                  const indicatorClassName = `h-2.5 w-6 rounded-[3px] border transition-colors ${index === currentSlideIndex ? "border-white bg-white" : "border-white/70 bg-transparent hover:bg-white/30"}`;
+                  return <button type="button" key={banner.id} role="tab" aria-selected={index === currentSlideIndex} aria-label={index + 1 + "번째 슬라이드"} onClick={() => setCurrentSlideIndex(index)} className={indicatorClassName} />;
                 })}
               </div>
             )}
@@ -1236,19 +1063,15 @@ export default function OfficialIndexPage() {
             </p>
           </div>
           <div className="grid grid-cols-3 gap-6 sm:gap-8 lg:grid-cols-6">
-            {QUICK_MENUS.map(function (m) {
-              const Icon = m.icon;
+            {QUICK_MENUS.map(function (menu) {
+              const Icon = menu.icon;
               return (
-                <Link
-                  to={m.to}
-                  key={m.label}
-                  className="group flex flex-col items-center gap-2.5 text-center"
-                >
+                <Link to={menu.to} key={menu.label} className="group flex flex-col items-center gap-2.5 text-center">
                   <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary transition-colors group-hover:bg-brand-primary group-hover:text-white">
                     <Icon className="h-7 w-7" />
                   </span>
                   <span className="text-sm font-semibold text-gray-700 group-hover:text-brand-primary">
-                    {m.label}
+                    {menu.label}
                   </span>
                 </Link>
               );
@@ -1281,29 +1104,23 @@ export default function OfficialIndexPage() {
                   <Clock className="h-4 w-4 text-brand-primary" />
                   예배시간
                 </h3>
-                <Link
-                  to="/worship/time"
-                  className="text-base font-bold text-brand-primary hover:underline"
-                >
+                <Link to="/worship/time" className="text-base font-bold text-brand-primary hover:underline">
                   + 더보기
                 </Link>
               </div>
               <ul className="flex flex-1 flex-col divide-y divide-slate-200 border border-slate-200 px-4">
-                {WORSHIP_SCHEDULE.map(function (w) {
+                {WORSHIP_SCHEDULE.map(function (schedule) {
                   return (
-                    <li
-                      key={w.title}
-                      className="flex flex-1 items-center gap-3 py-3.5"
-                    >
+                    <li key={schedule.title} className="flex flex-1 items-center gap-3 py-3.5">
                       <span className="w-11 shrink-0 rounded bg-brand-primary/10 px-1.5 py-1 text-center text-[11px] font-bold text-brand-primary">
-                        {w.day}
+                        {schedule.day}
                       </span>
                       <span className="shrink-0 text-sm font-semibold text-slate-800">
-                        {w.title}
+                        {schedule.title}
                       </span>
                       <span className="mx-1 flex-1 border-b border-slate-300" />
                       <span className="shrink-0 text-sm text-slate-500">
-                        {w.time}
+                        {schedule.time}
                       </span>
                     </li>
                   );
@@ -1316,16 +1133,9 @@ export default function OfficialIndexPage() {
 
       {/* 공지사항 카드 그리드 */}
       <ChurchNewsCarousel
-        items={indexData.recentAnnouncements.map(function (n) {
-          const img = n.imageUrl
-            ? imgUrl(n.imageUrl, "")
-            : firstImg(n.contentHtml);
-          return {
-            id: n.id,
-            title: n.title,
-            date: n.date,
-            imageUrl: img || undefined,
-          };
+        items={indexData.recentAnnouncements.map(function (announcement) {
+          const imageUrl = announcement.imageUrl ? resolveImageUrl(announcement.imageUrl, "") : firstImageSource(announcement.contentHtml);
+          return { id: announcement.id, title: announcement.title, date: announcement.date, imageUrl: imageUrl || undefined };
         })}
       />
 
@@ -1348,10 +1158,7 @@ export default function OfficialIndexPage() {
                   <BookOpen className="h-4 w-4 text-brand-primary" />
                   주보
                 </h3>
-                <Link
-                  to="/news/bulletin"
-                  className="text-base font-bold text-brand-primary hover:underline"
-                >
+                <Link to="/news/bulletin" className="text-base font-bold text-brand-primary hover:underline">
                   + 더보기
                 </Link>
               </div>
@@ -1360,24 +1167,14 @@ export default function OfficialIndexPage() {
                   {(indexData.recentBulletins.length > 0
                     ? indexData.recentBulletins
                     : [{ id: "", title: "등록된 주보가 없습니다.", date: "" }]
-                  ).map(function (n, i) {
+                  ).map(function (bulletin, bulletinIndex) {
                     return (
-                      <li
-                        key={S(n.id) || i}
-                        className="py-2.5 flex items-center justify-between gap-4"
-                      >
-                        <Link
-                          to={
-                            n.id
-                              ? "/news/bulletin/view?rqstNo=" + S(n.id)
-                              : "/news/bulletin"
-                          }
-                          className="text-sm text-gray-700 hover:text-brand-primary truncate"
-                        >
-                          {S(n.title)}
+                      <li key={toSafeText(bulletin.id) || bulletinIndex} className="py-2.5 flex items-center justify-between gap-4">
+                        <Link to={bulletin.id ? `/news/bulletin/view?rqstNo=${toSafeText(bulletin.id)}` : "/news/bulletin"} className="text-sm text-gray-700 hover:text-brand-primary truncate">
+                          {toSafeText(bulletin.title)}
                         </Link>
                         <span className="text-xs text-gray-400 shrink-0">
-                          {S(n.date)}
+                          {toSafeText(bulletin.date)}
                         </span>
                       </li>
                     );
@@ -1402,28 +1199,16 @@ export default function OfficialIndexPage() {
             <p className="text-base text-gray-500">
               다사랑교회의 주요 활동소식을 전합니다.
             </p>
-            <Link
-              to="/news/gallery"
-              className="absolute right-0 top-1 text-base font-bold text-brand-primary hover:underline"
-            >
+            <Link to="/news/gallery" className="absolute right-0 top-1 text-base font-bold text-brand-primary hover:underline">
               + 더보기
             </Link>
           </div>
           <GalleryAsymmetricGrid
-            items={indexData.recentGalleries.map(function (g, i) {
-              return {
-                id: S(g.id),
-                title: S(g.title),
-                imageUrl: imgUrl(
-                  g.imageUrl || firstImg(g.contentHtml),
-                  GF[i % GF.length],
-                ),
-                date: S(g.date),
-              };
+            items={indexData.recentGalleries.map(function (gallery, galleryIndex) {
+              const imageUrl = resolveImageUrl(gallery.imageUrl || firstImageSource(gallery.contentHtml), GF[galleryIndex % GF.length]);
+              return { id: toSafeText(gallery.id), title: toSafeText(gallery.title), imageUrl, date: toSafeText(gallery.date) };
             })}
-            onItemClick={function (item) {
-              navigate("/news/gallery/view?rqstNo=" + S(item.id));
-            }}
+            onItemClick={(item) => navigate(`/news/gallery/view?rqstNo=${toSafeText(item.id)}`)}
             emptyText="앨범 준비 중"
           />
         </div>

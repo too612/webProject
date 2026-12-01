@@ -26,8 +26,17 @@ export default function ContributionPage() {
         </p>
       )}
       {error && (
-        <p className="border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
+          <Button variant="outline" size="sm" onClick={() => loadInfo()} className="ml-3">
+            다시 불러오기
+          </Button>
+        </div>
+      )}
+
+      {!loading && !error && !info && (
+        <p className="py-8 text-center text-sm text-slate-500">
+          등록된 헌금 안내가 없습니다.
         </p>
       )}
 
@@ -47,10 +56,7 @@ export default function ContributionPage() {
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {info.accounts.map((account) => (
-                <article
-                  key={account.accountType}
-                  className="border border-slate-200 bg-slate-50 p-5"
-                >
+                <article key={account.accountType} className="border border-slate-200 bg-slate-50 p-5">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="font-bold text-brand-dark">
                       {account.accountLabel}
@@ -79,15 +85,7 @@ export default function ContributionPage() {
                       </dd>
                     </div>
                   </dl>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="mt-4 w-full"
-                    disabled={account.accountNumber === "등록 필요"}
-                    onClick={() =>
-                      copyAccount(account.accountNumber, account.accountType)
-                    }
-                  >
+                  <Button variant="outline" size="lg" className="mt-4 w-full" disabled={account.accountNumber === "등록 필요"} onClick={() => copyAccount(account.accountNumber, account.accountType) }>
                     {copiedAccount === account.accountType ? (
                       <Check />
                     ) : (
@@ -120,10 +118,7 @@ export default function ContributionPage() {
             </h2>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {info.rules.map((rule) => (
-                <div
-                  key={rule.purpose}
-                  className="flex items-center justify-between border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
+                <div key={rule.purpose} className="flex items-center justify-between border border-slate-200 bg-white px-3 py-2 text-sm">
                   <span className="text-slate-700">{rule.purpose}</span>
                   <strong className="text-brand-primary">
                     {rule.abbreviation}

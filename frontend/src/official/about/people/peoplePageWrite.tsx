@@ -15,7 +15,7 @@ export default function PeoplePageWrite({
   person,
   onBack,
 }: PeoplePageWriteProps) {
-  const [imageError, setImageError] = useState(false);
+  const [hasImageError, setHasImageError] = useState(false);
 
   return (
     <div className="space-y-5">
@@ -27,19 +27,14 @@ export default function PeoplePageWrite({
       <div className="grid grid-cols-[minmax(96px,1fr)_minmax(20ch,1fr)] md:grid-cols-[18rem_minmax(20ch,1fr)] items-start gap-0 border border-slate-200 overflow-hidden">
         <div className="w-full self-start bg-slate-100 overflow-hidden">
           <div className="w-full aspect-[4/5]">
-            {!person.imageUrl || imageError ? (
+            {!person.imageUrl || hasImageError ? (
               <div className="w-full h-full flex items-center justify-center">
                 <span className="text-6xl font-bold text-slate-400">
                   {person.name.charAt(0)}
                 </span>
               </div>
             ) : (
-              <img
-                src={person.imageUrl}
-                alt={person.name}
-                className="w-full h-full object-contain"
-                onError={() => setImageError(true)}
-              />
+              <img src={person.imageUrl} alt={person.name} className="w-full h-full object-contain" onError={() => setHasImageError(true)} />
             )}
           </div>
         </div>
@@ -59,10 +54,7 @@ export default function PeoplePageWrite({
             <div>
               {person.educations.length > 0 ? (
                 person.educations.map((education, index) => (
-                  <p
-                    key={`${education.schoolName}-${index}`}
-                    className="py-2 text-sm font-normal text-slate-800"
-                  >
+                  <p key={`${education.schoolName}-${index}`} className="py-2 text-sm font-normal text-slate-800">
                     - {education.schoolName} 졸업
                   </p>
                 ))
@@ -76,10 +68,7 @@ export default function PeoplePageWrite({
             <div>
               {person.careers.length > 0 ? (
                 person.careers.map((career, index) => (
-                  <div
-                    key={`${career.companyName}-${career.hireDate}-${index}`}
-                    className="py-2 space-y-1"
-                  >
+                  <div key={`${career.companyName}-${career.hireDate}-${index}`} className="py-2 space-y-1">
                     <p className="text-sm font-normal text-slate-800">
                       - {career.retireDate ? "前)" : "現)"} {career.companyName}{" "}
                       {career.jobTitle || ""}
@@ -108,9 +97,7 @@ function DetailSection({
 }>) {
   return (
     <section className="space-y-3">
-      <h4
-        className={`text-base font-bold text-brand-dark ${titleBorder ? "border-b-2 border-slate-300 pb-3" : ""}`}
-      >
+      <h4 className={`text-base font-bold text-brand-dark ${titleBorder ? "border-b-2 border-slate-300 pb-3" : ""}`}>
         {title}
       </h4>
       {children}

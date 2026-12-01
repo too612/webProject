@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArticleList } from "../../../common/article";
+import type { ArticleItem } from "../../../common/article/ArticleModel";
 import type { GridColumnDef } from "../../../common/grid";
 import { Button, ListPageShell } from "../../../common/ui";
 import {
@@ -21,12 +22,10 @@ const eventTypeColumn: GridColumnDef = {
   cellClass: "text-center",
   sortable: false,
   filter: false,
-  valueGetter: (params: any) => {
+  valueGetter: (params: { data?: ArticleItem }) => {
     try {
-      const metadata =
-        typeof params.data.metadata === "string"
-          ? JSON.parse(params.data.metadata)
-          : params.data.metadata;
+      const rawMetadata = params.data?.metadata;
+      const metadata = typeof rawMetadata === "string" ? JSON.parse(rawMetadata) : rawMetadata;
       const eventType = metadata?.eventType;
       return EVENT_TYPE_LABEL_MAP[eventType] ?? eventType ?? "-";
     } catch {
@@ -36,21 +35,15 @@ const eventTypeColumn: GridColumnDef = {
 };
 
 export default function MemberList() {
+  const actions = (
+    <Button asChild>
+      <Link to={`${MEMBER_NEWS_BASE_PATH}/write`}>글쓰기</Link>
+    </Button>
+  );
+
   return (
-    <ListPageShell
-      actions={
-        <Button asChild>
-          <Link to={`${MEMBER_NEWS_BASE_PATH}/write`}>글쓰기</Link>
-        </Button>
-      }
-    >
-      <ArticleList
-        menuKey={MEMBER_NEWS_MENU_KEY}
-        templateCode={MEMBER_NEWS_TEMPLATE_CODE}
-        basePath={MEMBER_NEWS_BASE_PATH}
-        middleColumns={[eventTypeColumn]}
-        hideDefaultWriteButton
-      />
+    <ListPageShell actions={actions}>
+      <ArticleList menuKey={MEMBER_NEWS_MENU_KEY} templateCode={MEMBER_NEWS_TEMPLATE_CODE} basePath={MEMBER_NEWS_BASE_PATH} middleColumns={[eventTypeColumn]} hideDefaultWriteButton />
     </ListPageShell>
   );
 }

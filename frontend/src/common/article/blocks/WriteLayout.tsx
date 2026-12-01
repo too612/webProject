@@ -11,6 +11,7 @@ interface WriteLayoutProps {
   onCancel: () => void;
   children: ReactNode;
   error?: string | null;
+  onRetry?: () => void;
   loading?: boolean;
   submitDisabled?: boolean;
   cancelDisabled?: boolean;
@@ -21,6 +22,7 @@ export function WriteLayout({
   onCancel,
   children,
   error,
+  onRetry,
   loading,
   submitDisabled,
   cancelDisabled,
@@ -28,7 +30,7 @@ export function WriteLayout({
   return (
     <div className="space-y-5">
       {/* ★ ErrorMessage 공통 컴포넌트 적용 */}
-      {error && <ErrorMessage message={error} className="mb-4" />}
+      {error && <ErrorMessage message={error} className="mb-4" onRetry={onRetry} />}
 
       {/* ★ 로딩 중이면 스피너 표시 */}
       {loading ? (

@@ -14,21 +14,38 @@ import {
   Phone,
   Train,
 } from "lucide-react";
-import { DetailPageShell } from "@/common/ui";
+import { DetailPageShell, Button } from "@/common/ui";
 import { useCorpInfo } from "@/common/corp/corpHook";
 import { useLocationInfo } from "./useLocationInfo";
 import { DEFAULT_LOCATION_PAGE_CONTENT } from "./LocationModel";
 
-// 네이버 지도 SDK 타입 선언
-declare global {
-  interface Window {
-    naver: any;
-  }
+// 네이버 지도 SDK 중 화면에서 쓰는 값만 최소한으로 선언한다.
+interface NaverMapInstance {
+  destroy(): void;
 }
 
-/****************************************************************************************************
- * config/constant method (상수, 타입가드, 값 보정 유틸)
- ****************************************************************************************************/
+interface NaverMarkerInstance {
+  setMap(map: NaverMapInstance | null): void;
+}
+
+interface NaverMapsSdk {
+  LatLng: new (lat: number, lng: number) => object;
+  Map: new (container: HTMLElement, options: Record<string, unknown>) => NaverMapInstance;
+  Marker: new (options: Record<string, unknown>) => NaverMarkerInstance;
+  Size: new (width: number, height: number) => object;
+  Point: new (x: number, y: number) => object;
+  Position: {
+    TOP_RIGHT: unknown;
+  };
+}
+
+declare global {
+  interface Window {
+    naver: {
+      maps: NaverMapsSdk;
+    };
+  }
+}
 
 /****************************************************************************************************
  * component method (state, hook 초기화)
@@ -36,12 +53,12 @@ declare global {
 
 export default function LocationPage() {
   const mapRef = useRef<HTMLDivElement>(null);
-  const markerRef = useRef<any>(null);
+  const markerRef = useRef<NaverMarkerInstance | null>(null);
   const { locationInfo, loading, error, loadLocationInfo } = useLocationInfo();
   const { corpInfo } = useCorpInfo();
   const clientId = "g3nwx8qc5o";
 
-  // Footer.tsx와 동일한 데이터 추출 방식 적용
+  // 회사 정보의 주소와 전화번호를 지도 화면 표시값으로 만든다.
   const fullAddress = corpInfo
     ? `(${corpInfo.postalCode}) ${corpInfo.addressLine1} ${corpInfo.addressLine2}`
     : "";
@@ -116,24 +133,24 @@ export default function LocationPage() {
       {error && (
         <div className="border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
+          <Button variant="outline" size="sm" onClick={() => loadLocationInfo()} className="ml-3">
+            다시 불러오기
+          </Button>
         </div>
       )}
 
-      {locationInfo && (
+      {!loading && !error && !locationInfo && (
+        <div className="py-10 text-center text-sm text-slate-500">
+          등록된 오시는 길 정보가 없습니다.
+        </div>
+      )}
+
+      {locationInfo && !loading && !error && (
         <div className="space-y-6">
           {/* 실제 네이버 지도가 렌더링되는 영역 */}
-          <div
-            ref={mapRef}
-            className="bg-slate-100 border border-slate-200 rounded-none h-72 md:h-96 shadow-inner relative group"
-            role="img"
-            aria-label="교회 위치 지도"
-          >
+          <div ref={mapRef} className="bg-slate-100 border border-slate-200 rounded-none h-72 md:h-96 shadow-inner relative group" role="img" aria-label="교회 위치 지도">
             <div className="absolute bottom-4 right-4 flex gap-2">
-              <button
-                type="button"
-                onClick={initMap}
-                className="bg-white/90 backdrop-blur shadow-sm border border-slate-200 px-3 py-1.5 rounded-md text-xs font-semibold text-slate-700 hover:bg-white transition-colors flex items-center gap-1 z-[100]"
-              >
+              <button type="button" onClick={initMap} className="bg-white/90 backdrop-blur shadow-sm border border-slate-200 px-3 py-1.5 rounded-md text-xs font-semibold text-slate-700 hover:bg-white transition-colors flex items-center gap-1 z-[100]" >
                 <LocateFixed className="h-4 w-4" /> 현위치
               </button>
             </div>
@@ -147,11 +164,7 @@ export default function LocationPage() {
                   <h4 className="font-bold text-brand-dark text-lg">
                     {locationInfo.title}
                   </h4>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyAddress(fullAddress)}
-                    className="text-xs font-semibold text-brand-primary hover:text-brand-dark transition-colors flex items-center gap-1"
-                  >
+                  <button type="button" onClick={() => handleCopyAddress(fullAddress)} className="text-xs font-semibold text-brand-primary hover:text-brand-dark transition-colors flex items-center gap-1">
                     <Copy className="h-4 w-4" /> 주소 복사
                   </button>
                 </div>
@@ -235,20 +248,10 @@ export default function LocationPage() {
                 <h5 className="text-sm font-bold text-slate-800 mb-2 flex items-center gap-2">
                   <Compass className="h-4 w-4" /> 빠른 길찾기
                 </h5>
-                <a
-                  href={locationInfo.naverMapUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full bg-[#03C75A] text-white rounded-md px-5 py-3 text-sm font-bold hover:brightness-95 transition-all shadow-sm flex items-center justify-center gap-2"
-                >
+                <a href={locationInfo.naverMapUrl} target="_blank" rel="noreferrer" className="w-full bg-[#03C75A] text-white rounded-md px-5 py-3 text-sm font-bold hover:brightness-95 transition-all shadow-sm flex items-center justify-center gap-2" >
                   네이버 지도
                 </a>
-                <a
-                  href={locationInfo.kakaoMapUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-full bg-[#FAE100] text-[#3C1E1E] rounded-md px-5 py-3 text-sm font-bold hover:brightness-95 transition-all shadow-sm flex items-center justify-center gap-2"
-                >
+                <a href={locationInfo.kakaoMapUrl} target="_blank" rel="noreferrer" className="w-full bg-[#FAE100] text-[#3C1E1E] rounded-md px-5 py-3 text-sm font-bold hover:brightness-95 transition-all shadow-sm flex items-center justify-center gap-2" >
                   카카오 맵
                 </a>
               </div>
@@ -258,10 +261,7 @@ export default function LocationPage() {
                   더 궁금하신 점이 있나요?
                 </p>
                 <div className="flex flex-col gap-2">
-                  <Link
-                    className="flex items-center justify-between group p-3 rounded-md bg-slate-50 hover:bg-brand-primary/5 transition-colors"
-                    to="/support/faq"
-                  >
+                  <Link className="flex items-center justify-between group p-3 rounded-md bg-slate-50 hover:bg-brand-primary/5 transition-colors" to="/support/faq">
                     <span className="text-sm font-medium text-slate-700 group-hover:text-brand-primary">
                       자주 묻는 질문
                     </span>

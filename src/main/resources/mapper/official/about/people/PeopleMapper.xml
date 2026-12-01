@@ -86,6 +86,14 @@
           AND NOT hp.is_deleted
           AND hp.grade_code IS NOT NULL
           AND hp.service_status_code = '101-010'
+          AND (
+              cg.code_name LIKE '%목사%'
+              OR cp.code_name LIKE '%목사%'
+              OR cg.code_name LIKE '%권사%'
+              OR cp.code_name LIKE '%권사%'
+              OR cg.code_name LIKE '%장로%'
+              OR cp.code_name LIKE '%장로%'
+          )
         ORDER BY
             COALESCE(cg.sort_order, 9999),
             hp.employee_no

@@ -1,12 +1,12 @@
 import { Fragment } from "react";
 import {
   Award,
+  BookOpen,
   ChevronRight,
   ClipboardList,
   Droplets,
   Flower2,
   HandHeart,
-  HeartHandshake,
   type LucideIcon,
 } from "lucide-react";
 import { DetailPageShell } from "../../../common/ui";
@@ -18,7 +18,7 @@ const STEP_ICONS: LucideIcon[] = [
   Flower2,
   HandHeart,
   Award,
-  HeartHandshake,
+  BookOpen,
   Droplets,
 ];
 
@@ -29,11 +29,7 @@ export default function NextstepsPage() {
     <DetailPageShell contentClassName="space-y-8">
       <article className="overflow-hidden">
         <div className="relative">
-          <img
-            src={content.mainImageUrl}
-            alt={content.mainImageAlt}
-            className="w-full min-h-[300px] md:min-h-[420px] object-cover"
-          />
+          <img src={content.mainImageUrl} alt={content.mainImageAlt} className="w-full min-h-[300px] md:min-h-[420px] object-cover" />
         </div>
       </article>
 
@@ -46,10 +42,7 @@ export default function NextstepsPage() {
           <p className="text-base text-gray-500 md:text-lg">
             {content.welcomeSubtitle}
           </p>
-          <div
-            className="mx-auto h-1 w-12 bg-brand-primary"
-            aria-hidden="true"
-          />
+          <div className="mx-auto h-1 w-12 bg-brand-primary" aria-hidden="true" />
           <p className="text-sm leading-relaxed text-gray-600 md:text-base">
             {content.welcomeDefinition}
           </p>
@@ -58,23 +51,20 @@ export default function NextstepsPage() {
         {/* PC: 6단계 가로 개요 (메인화면 새가족안내 디자인 적용) */}
         <section className="hidden lg:block">
           <ol className="flex items-center gap-2">
-            {content.steps.map(function (s, i) {
-              const Icon = STEP_ICONS[i];
+            {content.steps.map(function (section, stepIndex) {
+              const Icon = STEP_ICONS[stepIndex];
               return (
-                <Fragment key={s.step}>
+                <Fragment key={section.step}>
                   <li className="flex flex-1 flex-col items-center gap-2 text-center">
                     <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-brand-primary/30 bg-white text-brand-primary">
                       <Icon className="h-6 w-6" />
                     </span>
                     <span className="text-sm font-semibold text-brand-dark">
-                      {s.title}
+                      {section.title}
                     </span>
                   </li>
-                  {i < content.steps.length - 1 && (
-                    <ChevronRight
-                      className="h-5 w-5 shrink-0 text-slate-300"
-                      aria-hidden="true"
-                    />
+                  {stepIndex < content.steps.length - 1 && (
+                    <ChevronRight className="h-5 w-5 shrink-0 text-slate-300" aria-hidden="true" />
                   )}
                 </Fragment>
               );
@@ -84,25 +74,20 @@ export default function NextstepsPage() {
 
         {/* STEP 1~6 상세 (PC: 카드 / 모바일: 세로 타임라인) */}
         <ol className="relative space-y-10">
-          {content.steps.map(function (s, idx) {
-            const isLast = idx === content.steps.length - 1;
-            const Icon = STEP_ICONS[idx];
+          {content.steps.map(function (section, stepIndex) {
+            const isLast = stepIndex === content.steps.length - 1;
+            const Icon = STEP_ICONS[stepIndex];
+            const imageGridClassName = `grid gap-3 ${section.columns === 3 ? "grid-cols-3" : "grid-cols-2"}`;
             return (
-              <li key={s.step} className="relative">
+              <li key={section.step} className="relative">
                 {/* 모바일 세로 타임라인 노드 */}
-                <div
-                  className="absolute left-5 top-1 -translate-x-1/2 lg:hidden"
-                  aria-hidden="true"
-                >
+                <div className="absolute left-5 top-1 -translate-x-1/2 lg:hidden" aria-hidden="true">
                   <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 border-brand-primary/30 bg-white text-brand-primary ring-4 ring-white">
                     <Icon className="h-5 w-5" />
                   </span>
                 </div>
                 {!isLast && (
-                  <div
-                    className="absolute left-5 top-11 bottom-[-40px] w-0.5 -translate-x-1/2 bg-brand-primary/20 lg:hidden"
-                    aria-hidden="true"
-                  />
+                  <div className="absolute left-5 top-11 bottom-[-40px] w-0.5 -translate-x-1/2 bg-brand-primary/20 lg:hidden" aria-hidden="true" />
                 )}
 
                 <div className="ml-14 space-y-4 border border-slate-200 bg-white p-5 md:p-6 lg:ml-0">
@@ -111,46 +96,27 @@ export default function NextstepsPage() {
                       <Icon className="h-5 w-5" />
                     </span>
                     <h3 className="text-lg font-bold text-brand-dark md:text-2xl">
-                      {s.title}
+                      {section.title}
                     </h3>
                   </div>
 
                   <p className="text-sm leading-relaxed text-gray-700 md:text-base">
-                    {s.detail}
+                    {section.detail}
                   </p>
 
-                  {s.images.length > 0 ? (
-                    <div
-                      className={
-                        "grid gap-3 " +
-                        (s.columns === 3 ? "grid-cols-3" : "grid-cols-2")
-                      }
-                    >
-                      {s.images.map(function (img) {
+                  {section.images.length > 0 ? (
+                    <div className={imageGridClassName}>
+                      {section.images.map(function (image) {
                         return (
-                          <img
-                            key={img.src}
-                            src={img.src}
-                            alt={img.alt}
-                            loading="lazy"
-                            className="aspect-[4/3] w-full object-cover"
-                          />
+                          <img key={image.src} src={image.src} alt={image.alt} loading="lazy" className="aspect-[4/3] w-full object-cover" />
                         );
                       })}
                     </div>
                   ) : (
-                    <div
-                      className={
-                        "grid gap-3 " +
-                        (s.columns === 3 ? "grid-cols-3" : "grid-cols-2")
-                      }
-                    >
-                      {Array.from({ length: s.columns }).map(function (_, i) {
+                    <div className={imageGridClassName}>
+                      {Array.from({ length: section.columns }).map(function (_, placeholderIndex) {
                         return (
-                          <div
-                            key={`${s.step}-placeholder-${i}`}
-                            className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-xs text-slate-400"
-                          >
+                          <div key={`${section.step}-placeholder-${placeholderIndex}`} className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-xs text-slate-400">
                             사진 준비 중
                           </div>
                         );

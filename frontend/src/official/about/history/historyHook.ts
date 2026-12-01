@@ -36,6 +36,11 @@ export function useHistoryContent() {
   // 오래된 조회 응답이 최신 상태를 덮어쓰거나 로딩을 종료하지 않게 한다.
   const latestLoadId = useRef(0);
 
+  // 등록·수정 선택에 쓰는 기존 조회 결과 보유 여부
+  const hasExistingData = Boolean(
+    historyContent && historyContent.timeline.length > 0,
+  );
+
   /****************************************************************************************************
    * tran/data method (조회, 저장, 삭제 API 연동)
    ****************************************************************************************************/
@@ -81,10 +86,6 @@ export function useHistoryContent() {
       }
     },
     [],
-  );
-
-  const hasExistingData = Boolean(
-    historyContent && historyContent.timeline.length > 0,
   );
 
   /**

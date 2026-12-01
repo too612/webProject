@@ -33,7 +33,7 @@ export default function BulletinList() {
     item: ArticleItem,
     allItems: ArticleItem[],
   ) => {
-    const index = allItems.findIndex((i) => i.articleId === item.articleId);
+    const index = allItems.findIndex((galleryItem) => galleryItem.articleId === item.articleId);
     setLightboxState({
       isOpen: true,
       items: allItems,
@@ -58,35 +58,20 @@ export default function BulletinList() {
     }
   };
 
+  const actions = (
+    <Button asChild>
+      <Link to="/news/bulletin/write">주보 등록</Link>
+    </Button>
+  );
+
   return (
     <>
-      <ListPageShell
-        actions={
-          <Button asChild>
-            <Link to="/news/bulletin/write">주보 등록</Link>
-          </Button>
-        }
-      >
-        <ArticleList
-          menuKey="SINGLE_IMAGE"
-          templateCode="SINGLE_IMAGE"
-          basePath="/news/bulletin"
-          onGalleryItemClick={handleGalleryItemClick}
-          onGalleryEditClick={handleEditClick}
-          onGalleryDeleteClick={handleDeleteClick}
-          hideDefaultWriteButton
-        />
+      <ListPageShell actions={actions}>
+        <ArticleList menuKey="SINGLE_IMAGE" templateCode="SINGLE_IMAGE" basePath="/news/bulletin" onGalleryItemClick={handleGalleryItemClick} onGalleryEditClick={handleEditClick} onGalleryDeleteClick={handleDeleteClick} hideDefaultWriteButton />
       </ListPageShell>
 
       {/* 레이어 팝업 */}
-      <ImageLightbox
-        items={lightboxState.items}
-        initialIndex={lightboxState.initialIndex}
-        isOpen={lightboxState.isOpen}
-        onClose={() =>
-          setLightboxState({ isOpen: false, items: [], initialIndex: 0 })
-        }
-      />
+      <ImageLightbox items={lightboxState.items} initialIndex={lightboxState.initialIndex} isOpen={lightboxState.isOpen} onClose={() => setLightboxState({ isOpen: false, items: [], initialIndex: 0 }) } />
     </>
   );
 }

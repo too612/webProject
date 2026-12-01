@@ -13,7 +13,7 @@ import java.util.List;
 @Mapper
 public interface ServiceGroupMapper {
 
-    ServiceGroupDto selectServiceGroup(@Param("scope") TenantScope scope);
+    ServiceGroupDto selectServiceGroup(TenantScope scope);
 
     List<ServiceGroupGroupDto> selectServiceGroups(@Param("tenantId") long tenantId,
             @Param("branchId") long branchId, @Param("parentDeptCd") String parentDeptCd);

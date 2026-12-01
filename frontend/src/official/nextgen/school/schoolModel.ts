@@ -19,9 +19,6 @@ export type SchoolPageContent = {
   worship: {
     cards: { label: string; value: string }[];
   };
-  servingTeam: {
-    rows: { role: string; members: string }[];
-  };
 };
 
 export const DEFAULT_SCHOOL_PAGE_CONTENT: SchoolPageContent = {
@@ -71,18 +68,6 @@ export const DEFAULT_SCHOOL_PAGE_CONTENT: SchoolPageContent = {
       { label: "예배 시간", value: "주일 오전 9시" },
       { label: "예배 장소", value: "지하 1층 아브라함\n소년부실" },
       { label: "대상", value: "12-13세 (초 5-6)" },
-    ],
-  },
-  servingTeam: {
-    rows: [
-      { role: "담당교역자", members: "조성진 전도사" },
-      { role: "팀장", members: "정현호 집사" },
-      { role: "부팀장", members: "서규태 안수집사" },
-      {
-        role: "교사",
-        members:
-          "강규연 강유진 강윤정 구새름 김유경 김준수 문성희 박근영 박준영 박지혜 변민석 사공은 신향 신수정 심보경 안선애 오형석 우승아 이서엘 이지민 임현규 전희은 정명선 정시내 최다은 최창희 최현옥",
-      },
     ],
   },
 };

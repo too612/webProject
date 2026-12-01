@@ -32,7 +32,7 @@ type ImageState = {
   size: PopupImageSize;
 };
 
-function imageSource(value: string): string {
+function imageSource(value: string | null | undefined): string {
   if (!value) return "";
   return value.startsWith("http") || value.startsWith("/")
     ? value
@@ -68,12 +68,12 @@ export default function OfficialIndexPopup({
   const navigationRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const storageErrorShown = useRef(false);
+  const storageErrorShownRef = useRef(false);
 
   const reportStorageError = useCallback((error: unknown) => {
     console.error("공식 홈 팝업 숨김 저장소 오류", error);
-    if (!storageErrorShown.current) {
-      storageErrorShown.current = true;
+    if (!storageErrorShownRef.current) {
+      storageErrorShownRef.current = true;
       toast.error(
         "팝업 숨김 기간을 유지할 수 없습니다. 브라우저 저장소 설정을 확인해주세요.",
       );
@@ -212,8 +212,8 @@ export default function OfficialIndexPopup({
     mobile,
   );
   const shown = visible.slice(page.start, page.end);
-  const open = visible.length > 0;
-  const hasNavigation = visible.length > 0;
+  const isOpen = visible.length > 0;
+  const hasNavigation = isOpen;
   const imageHeight = Math.max(
     0,
     ...layouts.slice(page.start, page.end).map((layout) => layout.height),
@@ -268,7 +268,7 @@ export default function OfficialIndexPopup({
       if (element) observer.observe(element);
     });
     return () => observer.disconnect();
-  }, [contentElement, open, hasNavigation, viewport, page.start, page.end]);
+  }, [contentElement, isOpen, hasNavigation, viewport, page.start, page.end]);
 
   const closeOne = (id: string) => {
     const index = visible.findIndex((popup) => popup.id === id);
@@ -299,12 +299,7 @@ export default function OfficialIndexPopup({
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!value) closeAll();
-      }}
-    >
+    <Dialog open={isOpen} onOpenChange={(value) => { if (!value) closeAll(); }}>
       <DialogPortal>
         <DialogPrimitive.Overlay className="official-popup-overlay bg-brand-dark/60" />
         <DialogPrimitive.Content
@@ -333,13 +328,7 @@ export default function OfficialIndexPopup({
               <DialogTitle className="text-sm font-semibold tracking-wide text-brand-dark">
                 소식안내
               </DialogTitle>
-              <button
-                ref={closeButtonRef}
-                className="official-popup-button rounded-full"
-                type="button"
-                aria-label="팝업 전체 닫기"
-                onClick={closeAll}
-              >
+              <button ref={closeButtonRef} className="official-popup-button rounded-full" type="button" aria-label="팝업 전체 닫기" onClick={closeAll}>
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -357,130 +346,60 @@ export default function OfficialIndexPopup({
                 } catch {
                   // Invalid server policy is shown in the card rather than silently defaulted.
                 }
+                const isScrollable = Boolean(layout.scroll && status === "ready");
+                const imageStyle = { width: "100%", maxWidth: "100%", height: "auto" };
+                const handleImageError = () => {
+                  console.error("팝업 이미지 표시 실패", popup.id);
+                  setImages((previous) => ({
+                    ...previous,
+                    [popup.id]: { ...image, status: "error" },
+                  }));
+                };
+                const handleRetry = () => {
+                  setImages((previous) => {
+                    const nextImages = { ...previous };
+                    delete nextImages[popup.id];
+                    return nextImages;
+                  });
+                  setRetry((value) => value + 1);
+                };
                 return (
-                  <article
-                    className="official-popup-card"
-                    key={popup.id}
-                    style={{ width: layout.width }}
-                    aria-label={popup.title}
-                  >
-                    <div
-                      className="official-popup-image"
-                      data-scroll={layout.scroll && status === "ready"}
-                      style={{ height: imageHeight }}
-                      tabIndex={
-                        layout.scroll && status === "ready" ? 0 : undefined
-                      }
-                      role={
-                        layout.scroll && status === "ready"
-                          ? "region"
-                          : undefined
-                      }
-                      aria-label={
-                        layout.scroll && status === "ready"
-                          ? `${popup.title} 이미지 스크롤`
-                          : undefined
-                      }
-                    >
+                  <article className="official-popup-card" key={popup.id} style={{ width: layout.width }} aria-label={popup.title}>
+                    <div className="official-popup-image" data-scroll={isScrollable} style={{ height: imageHeight }} tabIndex={isScrollable ? 0 : undefined} role={isScrollable ? "region" : undefined} aria-label={isScrollable ? `${popup.title} 이미지 스크롤` : undefined}>
                       {status === "ready" ? (
-                        <a
-                          href={
-                            popup.linkUrl ||
-                            `/news/banner/view?rqstNo=${encodeURIComponent(popup.id)}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`${popup.title} 자세히 보기 (새 탭)`}
-                          style={{ width: layout.imageWidth, maxWidth: "100%" }}
-                        >
-                          <img
-                            src={imageSource(popup.imageUrl)}
-                            alt={popup.title}
-                            width={image.size.width}
-                            height={image.size.height}
-                            style={{
-                              width: "100%",
-                              maxWidth: "100%",
-                              height: "auto",
-                            }}
-                            onError={() => {
-                              console.error("팝업 이미지 표시 실패", popup.id);
-                              setImages((previous) => ({
-                                ...previous,
-                                [popup.id]: { ...image, status: "error" },
-                              }));
-                            }}
-                          />
+                        <a href={popup.linkUrl || `/news/banner/view?rqstNo=${encodeURIComponent(popup.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`${popup.title} 자세히 보기 (새 탭)`} style={{ width: layout.imageWidth, maxWidth: "100%" }}>
+                          <img src={imageSource(popup.imageUrl)} alt={popup.title} width={image.size.width} height={image.size.height} style={imageStyle} onError={handleImageError} />
                         </a>
                       ) : status === "error" ? (
-                        <div
-                          role="alert"
-                          className="flex flex-col items-center gap-2 p-4 text-center text-sm"
-                        >
+                        <div role="alert" className="flex flex-col items-center gap-2 p-4 text-center text-sm">
                           <p className="font-semibold">{popup.title}</p>
                           <p>이미지를 불러오지 못했습니다.</p>
-                          <button
-                            type="button"
-                            className="official-popup-button text-brand-primary"
-                            onClick={() => {
-                              setImages((previous) => {
-                                const next = { ...previous };
-                                delete next[popup.id];
-                                return next;
-                              });
-                              setRetry((value) => value + 1);
-                            }}
-                          >
+                          <button type="button" className="official-popup-button text-brand-primary" onClick={handleRetry}>
                             다시 시도
                           </button>
-                          <a
-                            className="official-popup-button"
-                            href={
-                              popup.linkUrl ||
-                              `/news/banner/view?rqstNo=${encodeURIComponent(popup.id)}`
-                            }
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
+                          <a className="official-popup-button" href={popup.linkUrl || `/news/banner/view?rqstNo=${encodeURIComponent(popup.id)}`} target="_blank" rel="noopener noreferrer">
                             공지 자세히 보기
                           </a>
                         </div>
                       ) : (
-                        <div
-                          role="status"
-                          className="flex items-center gap-2 p-4 text-sm text-slate-500"
-                        >
+                        <div role="status" className="flex items-center gap-2 p-4 text-sm text-slate-500">
                           <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
                           이미지 불러오는 중
                         </div>
                       )}
                     </div>
                     {option === undefined && (
-                      <p
-                        role="alert"
-                        className="px-3 py-2 text-xs text-red-700"
-                      >
+                      <p role="alert" className="px-3 py-2 text-xs text-red-700">
                         팝업 숨김 설정을 확인해주세요.
                       </p>
                     )}
-                    <div
-                      className="official-popup-footer"
-                      ref={index === 0 ? footerRef : undefined}
-                    >
+                    <div className="official-popup-footer" ref={index === 0 ? footerRef : undefined}>
                       {option && option !== "NONE" && (
-                        <button
-                          type="button"
-                          className="official-popup-button flex-1 border-r border-slate-200 text-slate-500"
-                          onClick={() => dismiss(popup, option)}
-                        >
+                        <button type="button" className="official-popup-button flex-1 border-r border-slate-200 text-slate-500" onClick={() => dismiss(popup, option)}>
                           {POPUP_DISMISS_POLICIES[option].label}
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="official-popup-button flex-1"
-                        onClick={() => closeOne(popup.id)}
-                      >
+                      <button type="button" className="official-popup-button flex-1" onClick={() => closeOne(popup.id)}>
                         닫기
                       </button>
                     </div>
@@ -490,29 +409,13 @@ export default function OfficialIndexPopup({
             </div>
             {hasNavigation && (
               <div className="official-popup-navigation" ref={navigationRef}>
-                <button
-                  type="button"
-                  className="official-popup-button"
-                  aria-label="이전 공지"
-                  disabled={page.start === 0}
-                  onClick={() => setActiveId(visible[page.previousStart]?.id)}
-                >
+                <button type="button" className="official-popup-button" aria-label="이전 공지" disabled={page.start === 0} onClick={() => setActiveId(visible[page.previousStart]?.id)}>
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="text-xs text-slate-500"
-                >
+                <p role="status" aria-live="polite" className="text-xs text-slate-500">
                   페이지 {page.index + 1} / {page.total}
                 </p>
-                <button
-                  type="button"
-                  className="official-popup-button"
-                  aria-label="다음 공지"
-                  disabled={page.end === visible.length}
-                  onClick={() => setActiveId(visible[page.end]?.id)}
-                >
+                <button type="button" className="official-popup-button" aria-label="다음 공지" disabled={page.end === visible.length} onClick={() => setActiveId(visible[page.end]?.id)}>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>

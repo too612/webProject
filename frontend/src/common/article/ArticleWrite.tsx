@@ -33,6 +33,8 @@ export function ArticleWrite({
     setForm,
     writeLoading,
     writeError,
+    viewLoading,
+    viewError,
     saveArticle,
     loadView,
     article,
@@ -263,6 +265,7 @@ export function ArticleWrite({
 
   const features = config.write.features;
   const isLoading = writeLoading;
+  const loadFailed = isEdit && Boolean(viewError);
   const isSingleImage = features.useAttachment === "single-image";
   const showAttachment =
     features.useAttachment === "multiple" ||
@@ -272,10 +275,11 @@ export function ArticleWrite({
     <WriteLayout
       onSubmit={onSubmit}
       onCancel={handleCancel}
-      submitDisabled={imageUploads > 0 || discardingDraft}
+      submitDisabled={imageUploads > 0 || discardingDraft || loadFailed}
       cancelDisabled={imageUploads > 0 || discardingDraft}
-      error={writeError}
-      loading={isLoading}
+      error={viewError ?? writeError}
+      onRetry={isEdit ? () => loadView(Number(articleId)) : undefined}
+      loading={isLoading || (isEdit && viewLoading)}
     >
       {imageUploads > 0 && (
         <p role="status" className="text-sm text-slate-500">

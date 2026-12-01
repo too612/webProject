@@ -8,20 +8,15 @@ import { Link } from "react-router-dom";
 import { Button, ListPageShell } from "../../../common/ui";
 
 export default function NoticeList() {
+  const actions = (
+    <Button asChild>
+      <Link to="/news/notice/write">글쓰기</Link>
+    </Button>
+  );
+
   return (
-    <ListPageShell
-      actions={
-        <Button asChild>
-          <Link to="/news/notice/write">글쓰기</Link>
-        </Button>
-      }
-    >
-      <ArticleList
-        menuKey="PINNABLE"
-        templateCode="PINNABLE"
-        basePath="/news/notice"
-        hideDefaultWriteButton
-      />
+    <ListPageShell actions={actions}>
+      <ArticleList menuKey="PINNABLE" templateCode="PINNABLE" basePath="/news/notice" hideDefaultWriteButton />
     </ListPageShell>
   );
 }

@@ -1,0 +1,7 @@
+[    1114ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://localhost:5173/node_modules/.vite/deps/chunk-3ZJ2S23Y.js?v=86a8a4e2:21551
+[    1116ms] [INFO] [AuthDiagnostic] {event: storage-empty, at: 2026-12-01T15:08:47.393Z, path: undefined, method: undefined, httpStatus: undefined} @ http://localhost:5173/src/common/auth/authDiagnostics.ts:13
+[    1338ms] [WARNING] ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition. @ http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=86a8a4e2:4427
+[    1429ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:5173/api/common/corp/getInfo:1
+[    1492ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:5173/api/common/corp/getInfo:1
+[    1564ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:5173/api/common/corp/getInfo:1
+[    1610ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:5173/api/common/corp/getInfo:1

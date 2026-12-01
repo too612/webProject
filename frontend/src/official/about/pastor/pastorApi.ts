@@ -17,10 +17,15 @@ export const pastorApi = {
    * @returns 등록된 프로필. 미등록 상태이면 null
    */
   async getInfo(): Promise<PastorInfo | null> {
-     const response = await client.get<ApiResponse<PastorInfo | null>>('/official/about/pastor/getInfo');
-     const apiResponse = response.data;
-     checkResponse(apiResponse);
-     return apiResponse.data ?? null;
+    const response = await client.get<ApiResponse<PastorInfo | null>>('/official/about/pastor/getInfo');
+    const apiResponse = response.data;
+    checkResponse(apiResponse);
+    const info = apiResponse.data;
+    // 미등록(null)은 정상이지만 배열·원시값처럼 프로필이 아닌 응답은 형식 오류로 알린다.
+    if (info != null && (typeof info !== 'object' || Array.isArray(info))) {
+      throw new Error('목회자 정보 응답 형식이 올바르지 않습니다.');
+    }
+    return info ?? null;
   },
 
   /**
@@ -71,6 +76,7 @@ function createProfileFormData(request: PastorRequest, files: File[]): FormData 
 
 /**
  * HTTP 응답이 정상이어도 업무 응답이 실패이면 Hook에서 처리하도록 오류를 전달한다.
+ * 서버 메시지가 없으면 Hook이 작업별 기본 문구를 붙이도록 빈 메시지로 던진다.
  */
 function checkResponse(response: ApiResponse<unknown>): void {
   if (response?.success === true) {
@@ -81,4 +87,3 @@ function checkResponse(response: ApiResponse<unknown>): void {
   }
   throw new Error();
 }
-

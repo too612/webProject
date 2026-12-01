@@ -146,18 +146,10 @@ export default function WorshipTimeWrite() {
   return (
     <FormPageShell titleSuffix="편집">
       {(actionError || error) && (
-        <div
-          role="alert"
-          className="rounded-none bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700"
-        >
+        <div role="alert" className="rounded-none bg-red-50 border border-red-100 px-4 py-3 text-sm text-red-700">
           {actionError ?? error}
           {!loaded && (
-            <Button
-              variant="outline"
-              onClick={() => void loadWorshipTimeItems()}
-              disabled={loading}
-              className="ml-3"
-            >
+            <Button variant="outline" onClick={() => void loadWorshipTimeItems()} disabled={loading} className="ml-3">
               다시 시도
             </Button>
           )}
@@ -182,20 +174,10 @@ export default function WorshipTimeWrite() {
             </div>
             {editItems.length > 0 && (
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setExpandedKeys(editItems.map((item) => String(item.key)))
-                  }
-                >
+                <Button variant="outline" size="sm" onClick={() => setExpandedKeys(editItems.map((item) => String(item.key))) }>
                   모두 펼치기
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setExpandedKeys([])}
-                >
+                <Button variant="outline" size="sm" onClick={() => setExpandedKeys([])}>
                   모두 접기
                 </Button>
               </div>
@@ -206,19 +188,9 @@ export default function WorshipTimeWrite() {
               등록된 예배 시간 정보가 없습니다. 아래에서 추가하세요.
             </div>
           ) : (
-            <Accordion
-              type="multiple"
-              value={expandedKeys}
-              onValueChange={setExpandedKeys}
-              className="space-y-3"
-            >
+            <Accordion type="multiple" value={expandedKeys} onValueChange={setExpandedKeys} className="space-y-3">
               {editItems.map(({ key, value: item }, index) => (
-                <AccordionItem
-                  key={key}
-                  value={String(key)}
-                  data-worship-item
-                  className="rounded-lg border border-slate-200 bg-white"
-                >
+                <AccordionItem key={key} value={String(key)} data-worship-item className="rounded-lg border border-slate-200 bg-white">
                   <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
                     <div className="min-w-0 flex-1">
                       <AccordionTrigger className="gap-3 py-1 text-left hover:no-underline">
@@ -249,30 +221,13 @@ export default function WorshipTimeWrite() {
                       </AccordionTrigger>
                     </div>
                     <div className="flex shrink-0 items-center justify-end gap-1">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => moveItem(index, -1)}
-                        disabled={index === 0}
-                        aria-label="위로"
-                      >
+                      <Button variant="outline" size="icon" onClick={() => moveItem(index, -1)} disabled={index === 0} aria-label="위로">
                         <ArrowUp className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => moveItem(index, 1)}
-                        disabled={index === editItems.length - 1}
-                        aria-label="아래로"
-                      >
+                      <Button variant="outline" size="icon" onClick={() => moveItem(index, 1)} disabled={index === editItems.length - 1} aria-label="아래로">
                         <ArrowDown className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeItem(key)}
-                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => removeItem(key)} className="text-red-600 hover:bg-red-50 hover:text-red-700">
                         <Trash2 className="mr-1 h-4 w-4" />
                         삭제
                       </Button>
@@ -285,27 +240,12 @@ export default function WorshipTimeWrite() {
                           <Label htmlFor={`worship-${key}-${field.key}`}>
                             {field.label}
                           </Label>
-                          <Input
-                            id={`worship-${key}-${field.key}`}
-                            value={item[field.key] ?? ""}
-                            onChange={(e) =>
-                              updateItem(key, { [field.key]: e.target.value })
-                            }
-                            placeholder={field.placeholder}
-                          />
+                          <Input id={`worship-${key}-${field.key}`} value={item[field.key] ?? ""} onChange={(event) => updateItem(key, { [field.key]: event.target.value })} placeholder={field.placeholder} />
                         </div>
                       ))}
                       <div className="space-y-2 md:col-span-2">
                         <Label htmlFor={`worship-${key}-note`}>비고</Label>
-                        <Textarea
-                          id={`worship-${key}-note`}
-                          value={item.note ?? ""}
-                          onChange={(e) =>
-                            updateItem(key, { note: e.target.value })
-                          }
-                          placeholder="예배 관련 안내나 참고사항을 입력하세요."
-                          rows={2}
-                        />
+                        <Textarea id={`worship-${key}-note`} value={item.note ?? ""} onChange={(event) => updateItem(key, { note: event.target.value })} placeholder="예배 관련 안내나 참고사항을 입력하세요." rows={2} />
                       </div>
                     </div>
                   </AccordionContent>
@@ -313,12 +253,7 @@ export default function WorshipTimeWrite() {
               ))}
             </Accordion>
           )}
-          <Button
-            variant="outline"
-            onClick={addItem}
-            className="w-full border-dashed"
-            aria-label="+ 예배 시간 추가"
-          >
+          <Button variant="outline" onClick={addItem} className="w-full border-dashed" aria-label="+ 예배 시간 추가">
             <Plus className="mr-2 h-4 w-4" />
             예배 시간 추가
           </Button>
@@ -329,23 +264,14 @@ export default function WorshipTimeWrite() {
           <Button onClick={handleSave} disabled={loading || !loaded}>
             저장
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate("/worship/time")}
-            disabled={loading}
-          >
+          <Button variant="outline" onClick={() => navigate("/worship/time")} disabled={loading}>
             취소
           </Button>
         </div>
         {loaded && (
           <div className="flex items-center gap-2">
             {canDelete && (
-              <Button
-                variant="outline"
-                onClick={handleDelete}
-                disabled={loading}
-                className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              >
+              <Button variant="outline" onClick={handleDelete} disabled={loading} className="text-red-600 hover:bg-red-50 hover:text-red-700">
                 전체 삭제
               </Button>
             )}

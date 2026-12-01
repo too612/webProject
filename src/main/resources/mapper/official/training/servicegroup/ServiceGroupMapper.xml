@@ -47,10 +47,7 @@
             parent_dept.dept_nm AS parent_department_name,
             leader.name_ko AS parent_department_leader,
             COALESCE(grade_code.code_name, position_code.code_name, leader.extra_attributes ->> 'role', '부서장') AS parent_department_leader_role,
-            CASE parent_dept.dept_cd
-                WHEN 'D000002' THEN '예배와 교회 운영 전반을 지원하는 실무 부서입니다. 재정, 전도, 차량, 봉사, 새가족, 찬양 사역이 유기적으로 연결되어 공동체의 기본 운영을 담당합니다.'
-                ELSE COALESCE(NULLIF(parent_dept.remark, ''), parent_dept.dept_nm || ' 소개')
-            END AS parent_department_description,
+            COALESCE(NULLIF(parent_dept.remark, ''), parent_dept.dept_nm || ' 소개') AS parent_department_description,
             parent_dept.dept_cd AS parent_dept_cd
         FROM hrm_org_dept parent_dept
         LEFT JOIN hrm_person leader
@@ -66,12 +63,14 @@
               AND leader.position_code = position_code.code AND NOT position_code.is_deleted
               AND position_code.parent_code = '103'
               AND position_code.use_yn = 'Y'
-        WHERE parent_dept.tenant_id = #{scope.tenantId} AND parent_dept.branch_id = #{scope.branchId}
-          AND parent_dept.dept_cd = 'D000002' AND NOT parent_dept.is_deleted
+        WHERE parent_dept.tenant_id = #{ctxTenantId} AND parent_dept.branch_id = #{ctxBranchId}
+          AND parent_dept.dept_level = 2
+          AND parent_dept.dept_nm = '사역국조직'
+          AND NOT parent_dept.is_deleted
           AND parent_dept.use_yn = 'Y'
           AND parent_dept.reorg_key = (
               SELECT reorg_key FROM hrm_org_reorg
-              WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+              WHERE tenant_id = #{ctxTenantId} AND branch_id = #{ctxBranchId}
                 AND reorg_dt &lt;= CURRENT_DATE AND conf_yn = 'Y' AND use_yn = 'Y' AND NOT is_deleted
               ORDER BY reorg_dt DESC, reg_dtm DESC LIMIT 1
           )
@@ -92,6 +91,7 @@
           ON child.tenant_id = parent.tenant_id AND child.branch_id = parent.branch_id
          AND child.reorg_key = parent.reorg_key AND child.parent_dept_key = parent.dept_key
          AND parent.dept_cd = #{parentDeptCd}
+         AND parent.dept_level = 2 AND parent.dept_nm = '사역국조직'
          AND parent.use_yn = 'Y' AND NOT parent.is_deleted
         LEFT JOIN hrm_person leader
                ON child.tenant_id = leader.tenant_id AND child.branch_id = leader.branch_id
@@ -108,7 +108,7 @@
               AND leader_position.use_yn = 'Y'
         WHERE child.tenant_id = #{tenantId} AND child.branch_id = #{branchId}
           AND child.use_yn = 'Y' AND NOT child.is_deleted
-          AND child.dept_level = parent.dept_level + 1
+          AND child.dept_level = 3
           AND child.reorg_key = (
               SELECT reorg_key FROM hrm_org_reorg
               WHERE tenant_id = #{tenantId} AND branch_id = #{branchId}

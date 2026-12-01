@@ -17,6 +17,54 @@ export type CourseContent = {
   steps: ProcessStep[];
 };
 
+export const COURSE_PATHWAYS = [
+  {
+    id: "adult",
+    label: "성인",
+    title: "성인 두날개 프로세스",
+    description: "복음을 만나 공동체에 정착하고, 제자로 성장해 다시 제자를 세우는 여정입니다.",
+    images: [{ label: "성인", src: "/img/official/training/course/course_01.jpg" }],
+    stages: [
+      { stage: "전도", title: "행복모임", name: "Happy Meeting", description: "소그룹을 통해 이웃에게 복음을 전합니다." },
+      { stage: "정착", title: "새가족 돌봄", name: "New Family Care", description: "새가족이 교회 공동체에 적응하도록 돕습니다." },
+      { stage: "양육", title: "양육 과정", name: "Nurturing Course", description: "14주 동안 신앙의 기초와 제자의 삶을 배웁니다." },
+      { stage: "제자", title: "제자학교", name: "Disciple School", description: "그리스도의 제자로서 전도와 섬김을 준비합니다." },
+      { stage: "재생산", title: "리더캠프와 재생산", name: "Leader Camp & Multiplication", description: "셀리더로 세워지고 다른 리더를 양육하는 두 학기 과정입니다." },
+    ],
+  },
+  {
+    id: "youth",
+    label: "청소년",
+    title: "청소년 두날개 프로세스",
+    description: "학교에서 복음을 전하고, 새 친구와 함께 성장해 공동체의 리더로 세워집니다.",
+    images: [{ label: "청소년", src: "/img/official/training/course/course_02.jpg" }],
+    stages: [
+      { stage: "전도", title: "해피스쿨", name: "Happy School", description: "팀으로 학교에 복음을 전하는 8주 과정입니다." },
+      { stage: "정착", title: "서번트스쿨", name: "Servant School", description: "새 친구의 공동체 정착을 돕는 섬김이를 훈련합니다." },
+      { stage: "양육", title: "점핑스쿨", name: "Jumping School", description: "어메이징캠프 이후 7주 동안 믿음의 기초를 다집니다." },
+      { stage: "제자", title: "소어링스쿨", name: "Soaring School", description: "두 학기에 걸쳐 비전과 부르심을 살피는 7주 과정입니다." },
+      { stage: "리더", title: "스카잉스쿨", name: "Skying School", description: "행복모임과 셀을 이끌 리더를 준비하는 7주 과정입니다." },
+    ],
+  },
+  {
+    id: "children",
+    label: "어린이",
+    title: "어린이 두날개 프로세스",
+    description: "학년에 맞는 과정으로 예수님을 알아가고 친구들을 섬기는 제자로 자랍니다.",
+    images: [
+      { label: "전학년", src: "/img/official/training/course/course_03.jpg" },
+      { label: "고학년", src: "/img/official/training/course/course_04.jpg" },
+      { label: "저학년", src: "/img/official/training/course/course_05.jpg" },
+    ],
+    stages: [
+      { stage: "전도", title: "해피키즈", name: "Happy Kids", description: "어린이들이 팀을 이루어 친구들에게 복음을 전합니다." },
+      { stage: "정착", title: "키즈 해피가이드", name: "Kids Happy Guide", description: "새 친구에게 교회를 소개하고 정착을 돕는 4주 과정입니다." },
+      { stage: "양육", title: "스프링·레이징·그로잉 키즈", name: "Spring / Raising / Growing Kids", description: "학년에 따라 두 학기로 진행하는 6주 기초 양육 과정입니다." },
+      { stage: "제자", title: "드림키즈스쿨", name: "Dream Kids School", description: "두 학기의 6주 과정에서 예수님을 주님으로 고백하고 어린이 리더로 자랍니다." },
+    ],
+  },
+] as const;
+
 export const DEFAULT_COURSE_CONTENT: CourseContent = {
   headline: "세계비전두날개프로세스",
   summary:

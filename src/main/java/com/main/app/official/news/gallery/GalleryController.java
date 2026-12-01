@@ -13,23 +13,23 @@ public class GalleryController {
     private final GalleryService galleryService;
 
     @GetMapping
-    public ApiResponse<GalleryDto> getGallery() { return ApiResponse.ok(galleryService.getGallery()); }
+    public ApiResponse<GalleryDto> getInfo() { return ApiResponse.ok(galleryService.getInfo()); }
 
     @PostMapping
-    public ApiResponse<Void> createGallery(@RequestBody GalleryRequest request) throws Exception {
-        galleryService.createGallery(request);
+    public ApiResponse<Void> setCreate(@RequestBody GalleryRequest request) {
+        galleryService.setCreate(request);
         return ApiResponse.ok(null, "갤러리 정보를 등록했습니다.");
     }
 
     @PutMapping
-    public ApiResponse<Void> updateGallery(@RequestBody GalleryRequest request) throws Exception {
-        galleryService.updateGallery(request);
+    public ApiResponse<Void> setUpdate(@RequestBody GalleryRequest request) {
+        galleryService.setUpdate(request);
         return ApiResponse.ok(null, "갤러리 정보를 수정했습니다.");
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> deleteGallery(@PathVariable String id) throws Exception {
-        galleryService.deleteGallery(id);
+    public ApiResponse<Void> delRemove(@PathVariable String id) {
+        galleryService.delRemove(id);
         return ApiResponse.ok(null, "갤러리 정보를 삭제했습니다.");
     }
 }

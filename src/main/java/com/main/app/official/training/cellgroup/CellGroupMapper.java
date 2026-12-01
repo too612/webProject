@@ -1,6 +1,7 @@
 package com.main.app.official.training.cellgroup;
 
 import com.main.app.official.training.cellgroup.dto.CellGroupDto;
+import com.main.app.official.training.cellgroup.dto.CellGroupCategoryDto;
 import com.main.app.official.training.cellgroup.dto.CellGroupGroupDto;
 import com.main.app.official.training.cellgroup.dto.CellGroupMemberDto;
 import com.main.app.official.training.cellgroup.dto.CellGroupRequest;
@@ -15,8 +16,11 @@ public interface CellGroupMapper {
 
     CellGroupDto selectCellGroup(@Param("scope") TenantScope scope);
 
+    List<CellGroupCategoryDto> selectCellCategories(@Param("tenantId") long tenantId,
+            @Param("branchId") long branchId);
+
     List<CellGroupGroupDto> selectCellGroups(@Param("tenantId") long tenantId,
-            @Param("branchId") long branchId, @Param("parentDeptCd") String parentDeptCd);
+            @Param("branchId") long branchId);
 
     List<CellGroupMemberDto> selectCellMembers(@Param("tenantId") long tenantId,
             @Param("branchId") long branchId, @Param("deptCode") String deptCode);

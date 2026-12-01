@@ -22,7 +22,7 @@ export default function BannerList() {
   };
 
   const handleDeleteClick = async (item: ArticleItem) => {
-    if (!confirm(`"${item.title}" 배너를 삭제하시겠습니까?`)) return;
+    if (!window.confirm(`"${item.title}" 배너를 삭제하시겠습니까?`)) return;
     try {
       await articleApi.delete(item.articleId);
       toast.success("삭제되었습니다.");
@@ -33,18 +33,17 @@ export default function BannerList() {
         searchType: searchType || undefined,
         keyword: keyword || undefined,
       });
-    } catch (e) {
-      console.error("삭제 실패:", e);
+    } catch {
       toast.error("삭제에 실패했습니다.");
     }
   };
 
-  // ★ 순서 변경 (위/아래 버튼 방식)
+  // 슬라이드 배너 순서를 위/아래 버튼으로 변경한다.
   const handleReorderSlides = async (newItems: ArticleItem[]) => {
     const slideIds = newItems.map((item) => item.articleId);
     try {
       await articleApi.reorderSlides(slideIds);
-      setRefreshKey((k) => k + 1);
+      setRefreshKey((previousKey) => previousKey + 1);
       toast.success("순서가 변경되었습니다.");
       loadList({
         page,
@@ -53,8 +52,7 @@ export default function BannerList() {
         searchType: searchType || undefined,
         keyword: keyword || undefined,
       });
-    } catch (e) {
-      console.error("순서 변경 실패:", e);
+    } catch {
       toast.error("순서 변경에 실패했습니다.");
     }
   };
@@ -70,54 +68,34 @@ export default function BannerList() {
     });
   };
 
+  const actions = (
+    <Button asChild>
+      <Link to={`/news/banner/write?type=${filterType}`}>배너등록</Link>
+    </Button>
+  );
+
+  // 배너 유형 필터를 목록 헤더 오른쪽에 표시한다.
+  const headerExtra = (
+    <div className="flex items-center gap-4 bg-white border border-slate-200 rounded-md px-4 py-2.5">
+      <span className="text-sm font-medium text-slate-600">배너유형</span>
+      <div className="flex gap-4">
+        <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
+          <input type="radio" name="filterType" value="POPUP" checked={filterType === "POPUP"} onChange={() => handleFilterChange("POPUP")} />
+          <span className="inline-block w-2 h-2 rounded-full bg-purple-500" />
+          <span>팝업</span>
+        </label>
+        <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
+          <input type="radio" name="filterType" value="SLIDE" checked={filterType === "SLIDE"} onChange={() => handleFilterChange("SLIDE")} />
+          <span className="inline-block w-2 h-2 rounded-full bg-blue-500" />
+          <span>슬라이드</span>
+        </label>
+      </div>
+    </div>
+  );
+
   return (
-    <ListPageShell
-      actions={
-        <Button asChild>
-          <Link to={`/news/banner/write?type=${filterType}`}>배너등록</Link>
-        </Button>
-      }
-    >
-      <ArticleList
-        menuKey="BANNER"
-        templateCode={filterType}
-        basePath="/news/banner"
-        onGalleryEditClick={handleEditClick}
-        onGalleryDeleteClick={handleDeleteClick}
-        onReorderSlides={handleReorderSlides}
-        enableDragDrop={filterType === "SLIDE"}
-        refreshKey={refreshKey}
-        hideDefaultWriteButton
-        headerExtra={
-          <div className="flex items-center gap-4 bg-white border border-slate-200 rounded-md px-4 py-2.5">
-            <span className="text-sm font-medium text-slate-600">배너유형</span>
-            <div className="flex gap-4">
-              <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-                <input
-                  type="radio"
-                  name="filterType"
-                  value="POPUP"
-                  checked={filterType === "POPUP"}
-                  onChange={() => handleFilterChange("POPUP")}
-                />
-                <span className="inline-block w-2 h-2 rounded-full bg-purple-500" />
-                <span>팝업</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-                <input
-                  type="radio"
-                  name="filterType"
-                  value="SLIDE"
-                  checked={filterType === "SLIDE"}
-                  onChange={() => handleFilterChange("SLIDE")}
-                />
-                <span className="inline-block w-2 h-2 rounded-full bg-blue-500" />
-                <span>슬라이드</span>
-              </label>
-            </div>
-          </div>
-        }
-      />
+    <ListPageShell actions={actions}>
+      <ArticleList menuKey="BANNER" templateCode={filterType} basePath="/news/banner" onGalleryEditClick={handleEditClick} onGalleryDeleteClick={handleDeleteClick} onReorderSlides={handleReorderSlides} enableDragDrop={filterType === "SLIDE"} refreshKey={refreshKey} hideDefaultWriteButton headerExtra={headerExtra} />
     </ListPageShell>
   );
 }

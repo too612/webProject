@@ -13,23 +13,23 @@ public class NextstepsController {
     private final NextstepsService nextstepsService;
 
     @GetMapping
-    public ApiResponse<NextstepsDto> getNextsteps() { return ApiResponse.ok(nextstepsService.getNextsteps()); }
+    public ApiResponse<NextstepsDto> getInfo() { return ApiResponse.ok(nextstepsService.getInfo()); }
 
     @PostMapping
-    public ApiResponse<Void> createNextsteps(@RequestBody NextstepsRequest request) throws Exception {
-        nextstepsService.createNextsteps(request);
+    public ApiResponse<Void> setCreate(@RequestBody NextstepsRequest request) {
+        nextstepsService.setCreate(request);
         return ApiResponse.ok(null, "새가족안내를 등록했습니다.");
     }
 
     @PutMapping
-    public ApiResponse<Void> updateNextsteps(@RequestBody NextstepsRequest request) throws Exception {
-        nextstepsService.updateNextsteps(request);
+    public ApiResponse<Void> setUpdate(@RequestBody NextstepsRequest request) {
+        nextstepsService.setUpdate(request);
         return ApiResponse.ok(null, "새가족안내를 수정했습니다.");
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> deleteNextsteps(@PathVariable String id) throws Exception {
-        nextstepsService.deleteNextsteps(id);
+    public ApiResponse<Void> delRemove(@PathVariable String id) {
+        nextstepsService.delRemove(id);
         return ApiResponse.ok(null, "새가족안내를 삭제했습니다.");
     }
 }

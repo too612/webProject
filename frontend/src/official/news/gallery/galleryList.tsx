@@ -10,20 +10,15 @@ import { Link } from "react-router-dom";
 import { Button, ListPageShell } from "../../../common/ui";
 
 export default function GalleryList() {
+  const actions = (
+    <Button asChild>
+      <Link to="/news/gallery/write">앨범 등록</Link>
+    </Button>
+  );
+
   return (
-    <ListPageShell
-      actions={
-        <Button asChild>
-          <Link to="/news/gallery/write">앨범 등록</Link>
-        </Button>
-      }
-    >
-      <ArticleList
-        menuKey="GALLERY"
-        templateCode="GALLERY"
-        basePath="/news/gallery"
-        hideDefaultWriteButton
-      />
+    <ListPageShell actions={actions}>
+      <ArticleList menuKey="GALLERY" templateCode="GALLERY" basePath="/news/gallery" hideDefaultWriteButton />
     </ListPageShell>
   );
 }

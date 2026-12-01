@@ -4,19 +4,29 @@ export type CellMember = {
 };
 
 export type CellGroup = {
+  deptCode?: string | null;
+  categoryCode: string;
+  categoryName: string;
   title: string;
-  subtitle?: string;
+  subtitle?: string | null;
   description: string;
-  pastorName?: string;
-  elderName?: string;
+  pastorName?: string | null;
+  elderName?: string | null;
   members: CellMember[];
-  meetingInfo?: string;
-  imageUrl?: string;
+  meetingInfo?: string | null;
+  imageUrl?: string | null;
+  imageUrls?: string[] | null;
+};
+
+export type CellGroupCategory = {
+  code: string;
+  name: string;
 };
 
 export type CellGroupContent = {
   headline: string;
   summary: string;
+  categories: CellGroupCategory[];
   groups: CellGroup[];
 };
 
@@ -24,6 +34,7 @@ export const DEFAULT_CELL_GROUP_CONTENT: CellGroupContent = {
   headline: "셀가족 공동체",
   summary:
     "성도모임부 하위 셀가족 공동체가 말씀과 교제로 연결되어 함께 성장합니다.",
+  categories: [],
   groups: [],
 };
 
@@ -50,6 +61,7 @@ export type CellGroupDetail = {
   schedule: CellGroupScheduleStep[];
 };
 
+/** 이전 정적 분류 자료다. 현재 화면은 API categories를 사용한다. */
 export const CELL_FILTER_TABS = [
   { key: "all", label: "전체" },
   { key: "남성", label: "남성" },
@@ -59,6 +71,56 @@ export const CELL_FILTER_TABS = [
 
 export type CellFilterTabKey = (typeof CELL_FILTER_TABS)[number]["key"];
 
+const IMAGE_FALLBACK_BY_CELL_CODE: Partial<Record<string, string>> = {
+  D000009: "/img/official/training/cellgroup/cellgroup_m01.png",
+  D000010: "/img/official/training/cellgroup/cellgroup_m02.png",
+  D000011: "/img/official/training/cellgroup/cellgroup_m03.png",
+  D000012: "/img/official/training/cellgroup/cellgroup_m04.png",
+  D000013: "/img/official/training/cellgroup/cellgroup_w01.png",
+  D000014: "/img/official/training/cellgroup/cellgroup_w02.png",
+  D000015: "/img/official/training/cellgroup/cellgroup_w03.png",
+  D000016: "/img/official/training/cellgroup/cellgroup_w04.png",
+  D000017: "/img/official/training/cellgroup/cellgroup_w05.png",
+  D000018: "/img/official/training/cellgroup/cellgroup_w06.png",
+  D000019: "/img/official/training/cellgroup/cellgroup_y01.png",
+  D000020: "/img/official/training/cellgroup/cellgroup_y02.png",
+};
+
+const IMAGE_FALLBACK_BY_CELL_NAME: Partial<Record<string, string>> = {
+  남A1: "/img/official/training/cellgroup/cellgroup_m01.png",
+  남A2: "/img/official/training/cellgroup/cellgroup_m02.png",
+  남A3: "/img/official/training/cellgroup/cellgroup_m03.png",
+  남A4: "/img/official/training/cellgroup/cellgroup_m04.png",
+  여A1: "/img/official/training/cellgroup/cellgroup_w01.png",
+  여A2: "/img/official/training/cellgroup/cellgroup_w02.png",
+  여A3: "/img/official/training/cellgroup/cellgroup_w03.png",
+  여A4: "/img/official/training/cellgroup/cellgroup_w04.png",
+  여A5: "/img/official/training/cellgroup/cellgroup_w05.png",
+  여A6: "/img/official/training/cellgroup/cellgroup_w06.png",
+  청A1: "/img/official/training/cellgroup/cellgroup_y01.png",
+  청A2: "/img/official/training/cellgroup/cellgroup_y02.png",
+};
+
+export const CELL_GROUP_GALLERY_PREVIEW_IMAGES = Object.values(IMAGE_FALLBACK_BY_CELL_NAME)
+  .filter((url): url is string => typeof url === "string").slice(0, 5);
+
+export function getCellGroupTitle(group: CellGroup): string {
+  const title = group.title.trim();
+  return title.endsWith("셀") ? title : `${title}셀`;
+}
+
+export function resolveCellGroupImageUrl(group: CellGroup): string | undefined {
+  return group.imageUrl?.trim()
+    || group.imageUrls?.find((url) => url.trim())?.trim()
+    || IMAGE_FALLBACK_BY_CELL_NAME[group.title.trim().replace(/셀$/, "")]
+    || (!group.deptCode ? IMAGE_FALLBACK_BY_CELL_CODE[group.subtitle || ""] : undefined);
+}
+
+export function getCellGroupCategory(group: CellGroup): string {
+  return group.categoryName;
+}
+
+/** 이전 예시 자료 보존용이다. 현재 화면의 분류와 상세에서는 사용하지 않는다. */
 export const CELL_GROUP_DETAIL_BY_CELL_CODE: Record<string, CellGroupDetail> = {
   D000009: {
     category: "남성",
@@ -291,4 +353,3 @@ export const CELL_GROUP_DETAIL_BY_CELL_CODE: Record<string, CellGroupDetail> = {
     ],
   },
 };
-
