@@ -354,6 +354,15 @@ class AccountMapperDatabaseTest {
                                                           effective_from, created_by)
                             VALUES (101,1,'TERMS','v1','A','A content',now(),'test'),
                                    (101,2,'TERMS','v1','B','B content',now(),'test');
+                            INSERT INTO sys_terms_policy (tenant_id, branch_id, terms_type, terms_version, title, content,
+                                                          effective_from, effective_to, created_by)
+                            VALUES (101,1,'TERMS','future','Future','Future',now() + interval '1 day',NULL,'test'),
+                                   (101,1,'TERMS','expired','Expired','Expired',now() - interval '2 days',
+                                    now() - interval '1 day','test'),
+                                   (101,1,'PRIVACY','expired','Expired privacy','Expired privacy',
+                                    now() - interval '2 days',now() - interval '1 day','test'),
+                                   (101,1,'MARKETING','future','Future marketing','Future marketing',
+                                    now() + interval '1 day',NULL,'test');
                             INSERT INTO sys_role (tenant_id, branch_id, role_id, role_name, reg_user)
                             VALUES (101,1,'ROLE','A','test'),(101,2,'ROLE','B','test');
                             INSERT INTO sys_program (tenant_id, branch_id, program_id, program_name, category_code, reg_user)
@@ -461,6 +470,42 @@ class AccountMapperDatabaseTest {
                             OffsetDateTime.parse("2020-01-02T00:00:00Z").atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
                     assertThat(users.selectActiveTermsPolicies(a)).extracting("title").containsExactly("A");
                     assertThat(users.selectActiveTermsPolicies(b)).extracting("title").containsExactly("B");
+                    assertThat(users.selectActiveTermsVersion(a, "TERMS")).isEqualTo("v1");
+                    assertThat(users.selectActiveTermsVersion(a, "PRIVACY")).isNull();
+                    assertThat(users.selectActiveTermsVersion(a, "MARKETING")).isNull();
+                    statement.execute("""
+                            INSERT INTO sys_terms_policy (tenant_id, branch_id, terms_type, terms_version, title, content,
+                                                          effective_from, created_by)
+                            VALUES (101,1,'MARKETING','v1','Marketing','Marketing content',now(),'test')
+                            """);
+                    var marketing = new UserTermsConsentDto();
+                    marketing.setUserSeq(first.getUserSeq());
+                    marketing.setTermsType("MARKETING");
+                    marketing.setTermsVersion("v1");
+                    marketing.setIsRequired(false);
+                    marketing.setIsAgreed(true);
+                    marketing.setConsentSource("MYPAGE");
+                    assertThat(users.insertUserTermsConsent(a, "same", marketing)).isEqualTo(1);
+                    assertThat(users.updateMarketingAgreement(a, "same", true)).isEqualTo(1);
+                    assertThat(users.revokeLatestMarketingConsent(a, first.getUserSeq(), "same", "127.0.0.1")).isEqualTo(1);
+                    assertThat(users.updateMarketingAgreement(a, "same", false)).isEqualTo(1);
+                    session.clearCache();
+                    assertThat(users.selectUserByUserId(a, "same").getAgreeMarketing()).isFalse();
+                    try (var rows = statement.executeQuery("""
+                            SELECT is_agreed, revoked_at IS NOT NULL, updated_by
+                            FROM sys_user_terms_consent WHERE terms_type = 'MARKETING'
+                            """)) {
+                        assertThat(rows.next()).isTrue();
+                        assertThat(rows.getBoolean(1)).isTrue();
+                        assertThat(rows.getBoolean(2)).isTrue();
+                        assertThat(rows.getString(3)).isEqualTo("same");
+                    }
+                    assertThat(users.insertUserTermsConsent(a, "same", marketing)).isEqualTo(1);
+                    assertThat(users.updateMarketingAgreement(a, "same", true)).isEqualTo(1);
+                    session.clearCache();
+                    assertThat(users.selectUserByUserId(a, "same").getAgreeMarketing()).isTrue();
+                    assertThat(users.selectLatestAgreedTerms(a, first.getUserSeq()))
+                            .extracting("termsType").containsExactly("MARKETING", "TERMS");
                     assertThat(permissions.selectEffectivePermissionsByUserId(a, "same").getFirst().getCanRead()).isTrue();
                     assertThat(permissions.selectEffectivePermissionsByUserId(b, "same").getFirst().getCanRead()).isFalse();
                     users.updateLastLoginDt(a, "same");

@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { registerApi } from "./registerApi";
 import {
@@ -95,7 +95,11 @@ export function useRegister() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("error");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoadingTerms, setIsLoadingTerms] = useState(false);
+  const [isLoadingTerms, setIsLoadingTerms] = useState(true);
+  const [termsRetry, setTermsRetry] = useState(0);
+  const usernameRef = useRef("");
+  const emailRef = useRef("");
+  const submittingRef = useRef(false);
   const [termsPolicies, setTermsPolicies] = useState<
     Partial<Record<TermsType, TermsPolicyItem>>
   >({});
@@ -105,12 +109,16 @@ export function useRegister() {
 
     const loadTerms = async () => {
       setIsLoadingTerms(true);
+      setAgreeTerms(false);
+      setAgreePrivacy(false);
+      setAgreeMarketing(false);
       try {
         const policies = await registerApi.getActiveTermsPolicies();
         if (!mounted) {
           return;
         }
         setTermsPolicies(policies);
+        setMessage("");
       } catch (error) {
         if (!mounted) {
           return;
@@ -133,21 +141,7 @@ export function useRegister() {
     return () => {
       mounted = false;
     };
-  }, []);
-
-  const passwordValidation = useMemo(() => {
-    if (!password) {
-      return { text: "", type: "" as ValidationType };
-    }
-
-    const valid = PASSWORD_PATTERN.test(password);
-    return {
-      text: valid
-        ? "사용 가능한 비밀번호 형식입니다."
-        : "8-20자의 영문, 숫자, 특수문자를 조합해주세요.",
-      type: valid ? ("success" as const) : ("error" as const),
-    };
-  }, [password]);
+  }, [termsRetry]);
 
   const passwordConfirmValidation = useMemo(() => {
     if (!passwordConfirm) {
@@ -166,7 +160,7 @@ export function useRegister() {
     };
   }, [password, passwordConfirm]);
 
-  const agreeAll = agreeTerms && agreePrivacy && agreeMarketing;
+  const agreeAll = agreeTerms && agreePrivacy && (!termsPolicies.MARKETING || agreeMarketing);
 
   const formatPhoneNumber = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -176,6 +170,7 @@ export function useRegister() {
   };
 
   const onUsernameChange = (value: string) => {
+    usernameRef.current = value;
     setUsername(value);
     setUserIdChecked(false);
     setUserIdValidation("");
@@ -183,6 +178,7 @@ export function useRegister() {
   };
 
   const onEmailChange = (value: string) => {
+    emailRef.current = value;
     setEmail(value);
     setEmailChecked(false);
     setEmailValidation("");
@@ -207,15 +203,18 @@ export function useRegister() {
       return;
     }
 
+    const checkedValue = username;
     try {
       setIsCheckingUserId(true);
-      const available = await registerApi.checkUserId(username.trim());
+      const available = await registerApi.checkUserId(checkedValue.trim());
+      if (usernameRef.current !== checkedValue) return;
       setUserIdValidation(
         available ? "사용 가능한 아이디입니다." : "이미 사용중인 아이디입니다.",
       );
       setUserIdValidationType(available ? "success" : "error");
       setUserIdChecked(available);
     } catch (error) {
+      if (usernameRef.current !== checkedValue) return;
       setUserIdValidation(
         error instanceof Error
           ? error.message
@@ -237,15 +236,18 @@ export function useRegister() {
       return;
     }
 
+    const checkedValue = email;
     try {
       setIsCheckingEmail(true);
-      const available = await registerApi.checkEmail(email.trim());
+      const available = await registerApi.checkEmail(checkedValue.trim());
+      if (emailRef.current !== checkedValue) return;
       setEmailValidation(
         available ? "사용 가능한 이메일입니다." : "이미 사용중인 이메일입니다.",
       );
       setEmailValidationType(available ? "success" : "error");
       setEmailChecked(available);
     } catch (error) {
+      if (emailRef.current !== checkedValue) return;
       setEmailValidation(
         error instanceof Error
           ? error.message
@@ -261,7 +263,7 @@ export function useRegister() {
   const handleToggleAgreeAll = (checked: boolean) => {
     setAgreeTerms(checked);
     setAgreePrivacy(checked);
-    setAgreeMarketing(checked);
+    setAgreeMarketing(checked && !!termsPolicies.MARKETING);
   };
 
   const handleSearchAddress = async () => {
@@ -296,6 +298,7 @@ export function useRegister() {
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     setMessage("");
     setMessageType("error");
 
@@ -352,7 +355,12 @@ export function useRegister() {
       focusField("agreeTerms");
       return;
     }
+    if (isLoadingTerms || !termsPolicies.TERMS || !termsPolicies.PRIVACY || (agreeMarketing && !termsPolicies.MARKETING)) {
+      setMessage("현재 유효한 약관을 확인한 뒤 다시 시도해 주세요.");
+      return;
+    }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -370,6 +378,11 @@ export function useRegister() {
         agreeTerms,
         agreePrivacy,
         agreeMarketing,
+        termsVersions: {
+          TERMS: termsPolicies.TERMS.termsVersion,
+          PRIVACY: termsPolicies.PRIVACY.termsVersion,
+          ...(termsPolicies.MARKETING && { MARKETING: termsPolicies.MARKETING.termsVersion }),
+        },
       });
 
       navigate("/auth/login", {
@@ -385,6 +398,7 @@ export function useRegister() {
           : "회원가입 처리 중 오류가 발생했습니다.",
       );
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -410,11 +424,11 @@ export function useRegister() {
     emailValidation,
     emailValidationType,
     isCheckingEmail,
-    passwordValidation,
     passwordConfirmValidation,
     agreeAll,
     isLoadingTerms,
     termsPolicies,
+    retryTerms: () => setTermsRetry((value) => value + 1),
     message,
     messageType,
     isSubmitting,

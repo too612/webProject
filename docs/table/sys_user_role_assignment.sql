@@ -55,5 +55,5 @@ COMMENT ON COLUMN public.sys_user_role_assignment.updated_by IS '최종 수정 �
 COMMENT ON COLUMN public.sys_user_role_assignment.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.sys_user_role_assignment.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.sys_user_role_assignment OWNER TO "DEV";
-GRANT ALL ON TABLE public.sys_user_role_assignment TO "DEV";
+ALTER TABLE public.sys_user_role_assignment OWNER TO church_owner;
+GRANT ALL ON TABLE public.sys_user_role_assignment TO church_owner;

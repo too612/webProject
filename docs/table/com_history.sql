@@ -68,5 +68,5 @@ COMMENT ON COLUMN public.com_history.updated_by IS '최종 수정 작업자 식�
 COMMENT ON COLUMN public.com_history.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.com_history.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.com_history OWNER TO "DEV";
-GRANT ALL ON TABLE public.com_history TO "DEV";
+ALTER TABLE public.com_history OWNER TO church_owner;
+GRANT ALL ON TABLE public.com_history TO church_owner;

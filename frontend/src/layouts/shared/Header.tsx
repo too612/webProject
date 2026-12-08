@@ -273,10 +273,10 @@ export default function Header() {
   // 모바일 메뉴바 맨 하층부에 도킹 배치될 패밀리 사이트 드롭다운 옵션 태그용 정적 데이터 주소록 정보 배열입니다.
   const familySiteOptions = [
     { value: "", label: "FAMILY SITE" },
-    { value: "https://busan.psh.or.kr", label: "부산비전센터" },
-    { value: "https://ilsan.psh.or.kr", label: "일산드림센터" },
-    { value: "https://twowings.or.kr", label: "두날개교회" },
-    { value: "https://youtube.com", label: "유튜브 채널" },
+    { value: "https://www.youtube.com/@dsr87450", label: "유튜브 채널" },
+    { value: "http://psh.or.kr/", label: "풍성한교회" },
+    { value: "http://two.or.kr/", label: "두날개선교회" },
+    { value: "https://www.danielprayer.org", label: "다니엘기도회" },
   ];
 
   // 패밀리 사이트 셀렉트 박스의 동적 가로폭 규격을 ch 단위로 산출합니다.

@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class CorpDto {
     private String corpName;
+    private String domainName;
     private String postalCode;
     private String addressLine1;
     private String addressLine2;

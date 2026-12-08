@@ -1,5 +1,6 @@
 import { Alert, AlertDescription, Input } from "../../ui";
 import { useFindPassword } from "./findPasswordHook";
+import { PasswordChecklist, PasswordInput } from "../password/PasswordInput";
 
 export default function FindPasswordPage() {
   const {
@@ -13,7 +14,6 @@ export default function FindPasswordPage() {
     message,
     messageType,
     isSubmitting,
-    passwordValidation,
     setUserId,
     setEmail,
     setCode,
@@ -140,21 +140,17 @@ export default function FindPasswordPage() {
               >
                 새 비밀번호
               </label>
-              <Input
+              <PasswordInput
                 id="newPassword"
-                type="password"
+                visibilityLabel="새 비밀번호"
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 placeholder="새 비밀번호를 입력하세요"
                 required
+                maxLength={20}
               />
-              {passwordValidation && (
-                <p
-                  className={`text-xs ${passwordValidation.includes("사용 가능") ? "text-green-600" : "text-red-600"}`}
-                >
-                  {passwordValidation}
-                </p>
-              )}
+              <PasswordChecklist value={newPassword} />
             </div>
 
             <div className="space-y-1.5">
@@ -164,14 +160,19 @@ export default function FindPasswordPage() {
               >
                 새 비밀번호 확인
               </label>
-              <Input
+              <PasswordInput
                 id="confirmPassword"
-                type="password"
+                visibilityLabel="새 비밀번호 확인"
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 placeholder="새 비밀번호를 다시 입력하세요"
                 required
+                maxLength={20}
               />
+              {confirmPassword && <p className={`text-xs ${newPassword === confirmPassword ? "text-green-700" : "text-red-600"}`}>
+                {newPassword === confirmPassword ? "비밀번호가 일치합니다." : "비밀번호가 일치하지 않습니다."}
+              </p>}
             </div>
 
             <button

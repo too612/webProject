@@ -1,4 +1,4 @@
--- Run only against a disposable, empty database named bootstrap_test_* with role "DEV".
+-- Run only against a disposable, empty database named bootstrap_test_* with church_owner and church_app roles.
 \set ON_ERROR_STOP on
 SELECT current_database() AS confirm_database,
        left(current_database(), 15) = 'bootstrap_test_' AS bootstrap_safe
@@ -11,8 +11,9 @@ DO $$ BEGIN RAISE EXCEPTION 'A disposable bootstrap_test_* database is required'
 \set source_utc_offset_minutes 540
 \set source_created_by fixture
 \set source_creators '{"10":"fixture","11":"fixture","12":"fixture"}'
-\ir '..\\..\\..\\..\\docs\\table\\create_all.sql'
-\ir '..\\..\\..\\..\\docs\\table_seed\\load_all.sql'
+\set church_domain '192.0.2.10'
+\ir ../../../../docs/table/create_all.sql
+\ir ../../../../docs/table_seed/load_all.sql
 
 DO $test$
 DECLARE
@@ -24,6 +25,20 @@ DECLARE
 BEGIN
     IF (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') <> 49 THEN
         RAISE EXCEPTION 'Expected 49 application tables';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tableowner <> 'church_owner')
+       OR NOT has_table_privilege('church_app', 'public.com_corp', 'SELECT')
+       OR NOT has_table_privilege('church_app', 'public.com_corp', 'INSERT')
+       OR NOT has_table_privilege('church_app', 'public.com_corp', 'UPDATE')
+       OR NOT has_table_privilege('church_app', 'public.com_corp', 'DELETE')
+       OR has_table_privilege('church_app', 'public.com_corp', 'TRUNCATE')
+       OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid = 'public.fn_sys_user_terms_consent_snapshot()'::regprocedure
+                      AND pg_get_userbyid(proowner) = 'church_owner')
+       OR NOT has_sequence_privilege('church_app', pg_get_serial_sequence('public.sys_user', 'user_seq'), 'USAGE') THEN
+        RAISE EXCEPTION 'Application owner or permissions are invalid';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.com_corp WHERE domain_name = '192.0.2.10') THEN
+        RAISE EXCEPTION 'Supplied church host was not inserted';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.sys_user WHERE user_id = 'admin')
        OR (SELECT count(*) FROM public.sys_user_terms_consent) <> 3

@@ -6,6 +6,9 @@ import { useLogin } from "../src/common/auth/login/loginHook";
 import { useAuthStore } from "../src/common/auth/authStore";
 import client from "../src/common/api/api.client";
 import Header from "../src/layouts/shared/Header";
+import RegisterPage from "../src/common/auth/register/registerPage";
+import TermsReconsentPage from "../src/common/auth/terms/termsReconsentPage";
+import NotificationsPage from "../src/mypage/user/notifications/notificationsPage";
 
 function Login() {
   const login = useLogin();
@@ -28,6 +31,9 @@ function Fixture() {
       <button onClick={() => useAuthStore.getState().setAuth({ userId: "test-user" })}>New login</button>
       <Routes>
         <Route path="/auth/login" element={<Login />} />
+        <Route path="/auth/register" element={<RegisterPage />} />
+        <Route path="/auth/terms/reconsent" element={<TermsReconsentPage />} />
+        <Route path="/notifications-test" element={<NotificationsPage />} />
         <Route path="/erp" element={<ProtectedRoute service="erp"><p>ERP content</p></ProtectedRoute>} />
         <Route path="/community" element={<ProtectedRoute service="community"><p>Community content</p></ProtectedRoute>} />
         <Route path="/mypage" element={<ProtectedRoute service="mypage"><p>Mypage content</p></ProtectedRoute>} />

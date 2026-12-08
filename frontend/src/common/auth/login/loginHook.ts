@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../authHook";
 import { useAuthStore } from "../authStore";
 import { loginApi } from "./loginApi";
+import { termsApi } from "../terms/termsApi";
 import type { LoginFeedbackType, LoginLocationState } from "./loginModel";
 
 export function useLogin() {
@@ -63,7 +64,15 @@ export function useLogin() {
       );
 
       const nextPath = locationState?.from ?? "/";
-      navigate(nextPath, { replace: true });
+      let requiresReconsent = true;
+      try {
+        requiresReconsent = (await termsApi.status()).requiresReconsent;
+      } catch {
+        // The consent page retries and displays status errors without discarding the login.
+      }
+      navigate(requiresReconsent ? "/auth/terms/reconsent" : nextPath, {
+        replace: true, state: requiresReconsent ? { from: nextPath } : undefined,
+      });
     } catch (error) {
       setFeedbackType("error");
       setFeedbackMessage(

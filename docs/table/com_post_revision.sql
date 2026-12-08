@@ -64,5 +64,5 @@ COMMENT ON COLUMN public.com_post_revision.updated_by IS '최종 수정 작업�
 COMMENT ON COLUMN public.com_post_revision.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.com_post_revision.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.com_post_revision OWNER TO "DEV";
-GRANT ALL ON TABLE public.com_post_revision TO "DEV";
+ALTER TABLE public.com_post_revision OWNER TO church_owner;
+GRANT ALL ON TABLE public.com_post_revision TO church_owner;

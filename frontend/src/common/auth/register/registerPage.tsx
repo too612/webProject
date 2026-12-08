@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription, Input } from "../../ui";
 import { useRegister } from "./registerHook";
+import { PasswordChecklist, PasswordInput } from "../password/PasswordInput";
 
 export default function RegisterPage() {
   const {
@@ -24,11 +25,11 @@ export default function RegisterPage() {
     emailValidation,
     emailValidationType,
     isCheckingEmail,
-    passwordValidation,
     passwordConfirmValidation,
     agreeAll,
     isLoadingTerms,
     termsPolicies,
+    retryTerms,
     message,
     messageType,
     isSubmitting,
@@ -129,9 +130,9 @@ export default function RegisterPage() {
               >
                 비밀번호<span className="text-red-500">*</span>
               </label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="8자 이상의 영문, 숫자, 특수문자 조합"
@@ -141,13 +142,7 @@ export default function RegisterPage() {
               <span className="text-xs text-gray-500">
                 8-20자의 영문, 숫자, 특수문자 조합
               </span>
-              {passwordValidation.text && (
-                <span
-                  className={`text-xs mt-0.5 ${passwordValidation.type === "success" ? "text-green-600" : "text-red-600"}`}
-                >
-                  {passwordValidation.text}
-                </span>
-              )}
+              <PasswordChecklist value={password} />
             </div>
 
             <div className="space-y-1.5">
@@ -157,9 +152,10 @@ export default function RegisterPage() {
               >
                 비밀번호 확인<span className="text-red-500">*</span>
               </label>
-              <Input
+              <PasswordInput
                 id="passwordConfirm"
-                type="password"
+                visibilityLabel="비밀번호 확인"
+                autoComplete="new-password"
                 value={passwordConfirm}
                 onChange={(event) => setPasswordConfirm(event.target.value)}
                 placeholder="비밀번호를 한번 더 입력하세요"
@@ -364,6 +360,12 @@ export default function RegisterPage() {
             <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
               약관 동의
             </h3>
+            {!isLoadingTerms && (!terms || !privacy) && (
+              <p role="alert" className="text-sm text-red-600">
+                현재 유효한 필수 약관을 불러오지 못했습니다.
+                <button type="button" onClick={retryTerms} className="ml-2 underline">다시 시도</button>
+              </p>
+            )}
             <div className="space-y-3 border border-slate-200 rounded-md p-4 bg-slate-50/50">
               <label
                 className="flex items-center gap-2 text-sm font-semibold text-gray-700"
@@ -372,6 +374,7 @@ export default function RegisterPage() {
                 <input
                   id="agreeAll"
                   type="checkbox"
+                  disabled={isLoadingTerms || !terms || !privacy}
                   checked={agreeAll}
                   onChange={(event) =>
                     handleToggleAgreeAll(event.target.checked)
@@ -388,6 +391,7 @@ export default function RegisterPage() {
                   <input
                     id="agreeTerms"
                     type="checkbox"
+                    disabled={isLoadingTerms || !terms}
                     checked={agreeTerms}
                     onChange={(event) => setAgreeTerms(event.target.checked)}
                   />
@@ -395,11 +399,11 @@ export default function RegisterPage() {
                     이용약관 동의 (필수)<span className="text-red-500">*</span>
                   </span>
                 </label>
-                <div className="text-xs text-gray-600 leading-relaxed bg-slate-50 border border-slate-200 rounded p-2.5 max-h-24 overflow-y-auto">
+                {terms && <p className="text-xs text-gray-500">버전: {terms.termsVersion}</p>}
+                <div className="whitespace-pre-line text-xs text-gray-600 leading-relaxed bg-slate-50 border border-slate-200 rounded p-2.5 max-h-48 overflow-y-auto">
                   {isLoadingTerms
                     ? "약관 정보를 불러오는 중입니다."
-                    : (terms?.content ??
-                      "회원가입 시 제공되는 계정 정보는 서비스 운영 및 본인 확인 목적에 한해 사용됩니다. 비정상적인 접근 또는 타인 명의 도용이 확인될 경우 계정 이용이 제한될 수 있습니다. 서비스 정책 위반 시 게시물 또는 계정이 제한될 수 있으며, 관련 절차는 운영 정책을 따릅니다.")}
+                    : (terms?.content ?? "현재 유효한 약관이 없습니다.")}
                 </div>
               </div>
 
@@ -411,6 +415,7 @@ export default function RegisterPage() {
                   <input
                     id="agreePrivacy"
                     type="checkbox"
+                    disabled={isLoadingTerms || !privacy}
                     checked={agreePrivacy}
                     onChange={(event) => setAgreePrivacy(event.target.checked)}
                   />
@@ -418,11 +423,11 @@ export default function RegisterPage() {
                     개인정보 수집 및 이용 동의 (필수)<span className="text-red-500">*</span>
                   </span>
                 </label>
-                <div className="text-xs text-gray-600 leading-relaxed bg-slate-50 border border-slate-200 rounded p-2.5 max-h-24 overflow-y-auto">
+                {privacy && <p className="text-xs text-gray-500">버전: {privacy.termsVersion}</p>}
+                <div className="whitespace-pre-line text-xs text-gray-600 leading-relaxed bg-slate-50 border border-slate-200 rounded p-2.5 max-h-48 overflow-y-auto">
                   {isLoadingTerms
                     ? "약관 정보를 불러오는 중입니다."
-                    : (privacy?.content ??
-                      "수집 항목: 아이디, 이름, 이메일, 휴대폰 번호, 주소(선택 입력 항목 포함). 이용 목적: 회원 식별, 공지 전달, 문의 응대, 서비스 제공 및 품질 개선. 보관 기간: 관계 법령 또는 내부 정책에 따른 보관 기간 경과 시 지체 없이 파기합니다.")}
+                    : (privacy?.content ?? "현재 유효한 약관이 없습니다.")}
                 </div>
               </div>
 
@@ -434,6 +439,7 @@ export default function RegisterPage() {
                   <input
                     id="agreeMarketing"
                     type="checkbox"
+                    disabled={isLoadingTerms || !marketing}
                     checked={agreeMarketing}
                     onChange={(event) =>
                       setAgreeMarketing(event.target.checked)
@@ -441,11 +447,11 @@ export default function RegisterPage() {
                   />
                   <span>마케팅 정보 수신 동의 (선택)</span>
                 </label>
-                <div className="text-xs text-gray-600 leading-relaxed bg-slate-50 border border-slate-200 rounded p-2.5 max-h-24 overflow-y-auto">
+                {marketing && <p className="text-xs text-gray-500">버전: {marketing.termsVersion}</p>}
+                <div className="whitespace-pre-line text-xs text-gray-600 leading-relaxed bg-slate-50 border border-slate-200 rounded p-2.5 max-h-48 overflow-y-auto">
                   {isLoadingTerms
                     ? "약관 정보를 불러오는 중입니다."
-                    : (marketing?.content ??
-                      "행사, 소식, 이벤트 정보를 이메일 또는 문자로 받아볼 수 있습니다. 선택 항목이므로 동의하지 않아도 회원가입 및 기본 서비스 이용에는 제한이 없습니다. 수신 동의는 마이페이지에서 언제든지 변경할 수 있습니다.")}
+                    : (marketing?.content ?? "현재 유효한 약관이 없습니다.")}
                 </div>
               </div>
             </div>
@@ -454,7 +460,7 @@ export default function RegisterPage() {
           <button
             className="w-full bg-brand-primary text-white rounded-md py-2.5 text-sm font-semibold hover:bg-brand-primary/90 disabled:opacity-40 transition-colors"
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isLoadingTerms || !terms || !privacy}
           >
             {isSubmitting ? "회원가입 처리 중..." : "회원가입"}
           </button>

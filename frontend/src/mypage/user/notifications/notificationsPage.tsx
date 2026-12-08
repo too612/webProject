@@ -1,5 +1,4 @@
 import { useMypageNotificationsPage } from "./notificationsHook";
-import { MYPAGE_NOTIFICATION_ITEMS } from "./notificationsModel";
 import { ActionButton, Button } from "../../../common/ui";
 import { WorkspaceActions } from "../../../common/workspace/workspaceHook";
 
@@ -7,9 +6,12 @@ export default function NotificationsPage() {
   const {
     settings,
     loading,
+    loaded,
     saving,
     error,
     message,
+    policy,
+    retryLoad,
     handleToggle,
     handleSave,
     handleReset,
@@ -21,7 +23,7 @@ export default function NotificationsPage() {
         <ActionButton
           action="save"
           loading={saving}
-          disabled={loading || saving}
+          disabled={loading || saving || !loaded}
           onClick={handleSave}
         />
         <Button
@@ -34,12 +36,13 @@ export default function NotificationsPage() {
       </WorkspaceActions>
       <div className="space-y-1">
         <h2 className="text-lg font-bold text-brand-dark">알림 설정</h2>
-        <p className="text-sm text-gray-500">알림 방식과 주기를 설정하세요</p>
+        <p className="text-sm text-gray-500">마케팅 정보 수신 동의를 관리합니다.</p>
       </div>
 
       {error && (
         <div className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-3">
           {error}
+          <button type="button" className="ml-3 underline" onClick={retryLoad}>다시 불러오기</button>
         </div>
       )}
       {message && (
@@ -54,32 +57,30 @@ export default function NotificationsPage() {
             불러오는 중...
           </p>
         ) : (
-          MYPAGE_NOTIFICATION_ITEMS.map((item) => (
             <div
-              key={item.key}
               className="flex items-center justify-between gap-4 py-3 border-b border-gray-100 last:border-b-0"
             >
               <div>
                 <h3 className="text-sm font-medium text-gray-800">
-                  {item.title}
+                  마케팅 정보 수신 동의
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">{item.desc}</p>
+                <p className="text-xs text-gray-500 mt-0.5">선택 동의이며 언제든 철회할 수 있습니다.</p>
+                {policy && <div className="mt-3 max-h-48 overflow-y-auto whitespace-pre-line text-xs text-gray-600">{policy.content}</div>}
               </div>
               <button
                 type="button"
                 role="switch"
-                aria-label={item.title}
-                aria-checked={settings[item.key]}
-                onClick={() => handleToggle(item.key)}
-                disabled={saving}
-                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${settings[item.key] ? "bg-brand-primary" : "bg-gray-300"} disabled:opacity-50`}
+                aria-label="마케팅 정보 수신 동의"
+                aria-checked={settings.newsletter}
+                onClick={() => handleToggle("newsletter")}
+                disabled={saving || !loaded}
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${settings.newsletter ? "bg-brand-primary" : "bg-gray-300"} disabled:opacity-50`}
               >
                 <span
-                  className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${settings[item.key] ? "translate-x-5" : "translate-x-0"}`}
+                  className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${settings.newsletter ? "translate-x-5" : "translate-x-0"}`}
                 />
               </button>
             </div>
-          ))
         )}
       </div>
     </div>

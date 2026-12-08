@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription, Input } from "../../ui";
 import { useLogin } from "./loginHook";
+import { PasswordInput } from "../password/PasswordInput";
 
 export default function LoginPage() {
   const {
@@ -46,6 +47,7 @@ export default function LoginPage() {
             </label>
             <Input
               id="username"
+              autoComplete="username"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               placeholder="아이디를 입력하세요"
@@ -60,9 +62,9 @@ export default function LoginPage() {
             >
               비밀번호
             </label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="비밀번호를 입력하세요"
@@ -70,7 +72,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="flex items-start justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-start justify-between gap-3 pt-1">
             <label
               className="inline-flex items-center gap-2 text-sm text-gray-600"
               htmlFor="rememberMe"

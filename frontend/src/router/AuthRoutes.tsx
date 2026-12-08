@@ -8,6 +8,7 @@ const FindIdPage = lazy(() => import("../common/auth/findId/findIdPage"));
 const FindPasswordPage = lazy(
   () => import("../common/auth/findPassword/findPasswordPage"),
 );
+const TermsReconsentPage = lazy(() => import("../common/auth/terms/termsReconsentPage"));
 
 export const authRoutes: RouteObject[] = [
   {
@@ -33,6 +34,10 @@ export const authRoutes: RouteObject[] = [
       {
         path: "find-password",
         element: <FindPasswordPage />,
+      },
+      {
+        path: "terms/reconsent",
+        element: <TermsReconsentPage />,
       },
     ],
   },

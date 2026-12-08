@@ -28,6 +28,9 @@ $frontendPort = 5173
 $backendWindowTitle = 'webProject-backend-bootRun'
 $backendWatchWindowTitle = 'webProject-backend-continuous'
 $frontendWindowTitle = 'webProject-frontend-dev'
+$backendMarker = 'gradlew\.bat\s+bootRun'
+$backendWatchMarker = 'gradlew\.bat\s+classes\s+--continuous'
+$frontendMarker = 'npm(?:\.cmd)?\s+run\s+dev'
 
 if (-not (Test-Path $stateDir)) {
     New-Item -Path $stateDir -ItemType Directory -Force | Out-Null
@@ -83,6 +86,30 @@ function Get-ProcessSafe([Nullable[int]]$ProcessId) {
     }
 }
 
+function Get-ManagedProcess([Nullable[int]]$ProcessId, [string]$Marker) {
+    $process = Get-ProcessSafe -ProcessId $ProcessId
+    if (-not $process) {
+        return $null
+    }
+
+    try {
+        $details = Get-CimInstance Win32_Process -Filter "ProcessId = $ProcessId" -ErrorAction Stop
+    }
+    catch {
+        Write-Warn "프로세스 식별에 실패하여 PID $ProcessId 를 관리하지 않습니다: $($_.Exception.Message)"
+        return $null
+    }
+
+    if ($details.CommandLine -and
+        $details.CommandLine -match [Regex]::Escape($projectRoot) -and
+        $details.CommandLine -match $Marker) {
+        return $process
+    }
+
+    Write-Warn "프로젝트 개발 프로세스와 일치하지 않는 PID $ProcessId 를 건너뜁니다."
+    return $null
+}
+
 function Get-ListenerByPort([int]$Port) {
     try {
         return Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Select-Object -First 1
@@ -114,9 +141,9 @@ function Show-Status {
         $frontendPid = if ($state.frontendPid) { [int]$state.frontendPid } else { $null }
     }
 
-    $backendProcess = Get-ProcessSafe -ProcessId $backendPid
-    $backendWatchProcess = Get-ProcessSafe -ProcessId $backendWatchPid
-    $frontendProcess = Get-ProcessSafe -ProcessId $frontendPid
+    $backendProcess = Get-ManagedProcess -ProcessId $backendPid -Marker $backendMarker
+    $backendWatchProcess = Get-ManagedProcess -ProcessId $backendWatchPid -Marker $backendWatchMarker
+    $frontendProcess = Get-ManagedProcess -ProcessId $frontendPid -Marker $frontendMarker
 
     $backendPortPid = Get-OwnerPidByPort -Port $backendPort
     $frontendPortPid = Get-OwnerPidByPort -Port $frontendPort
@@ -154,8 +181,8 @@ function Show-Status {
     }
 }
 
-function Close-ProcessWindow([Nullable[int]]$ProcessId, [string]$Name) {
-    $process = Get-ProcessSafe -ProcessId $ProcessId
+function Close-ProcessWindow([Nullable[int]]$ProcessId, [string]$Name, [string]$Marker) {
+    $process = Get-ManagedProcess -ProcessId $ProcessId -Marker $Marker
     if (-not $process) {
         Write-Info "$Name 프로세스가 이미 종료되어 있습니다."
         return
@@ -199,11 +226,7 @@ function Close-ProcessWindow([Nullable[int]]$ProcessId, [string]$Name) {
 
 function Stop-ResidualDevWindows {
     $projectRootPattern = [Regex]::Escape($projectRoot)
-    $markers = @(
-        'gradlew\.bat\s+bootRun',
-        'gradlew\.bat\s+classes\s+--continuous',
-        'npm\s+run\s+dev'
-    )
+    $markers = @($backendMarker, $backendWatchMarker, $frontendMarker)
 
     try {
         $candidates = Get-CimInstance Win32_Process -ErrorAction Stop |
@@ -237,7 +260,7 @@ function Stop-ResidualDevWindows {
     }
 }
 
-function Stop-ProcessByWindowTitle([string]$WindowTitle, [string]$Name) {
+function Stop-ProcessByWindowTitle([string]$WindowTitle, [string]$Name, [string]$Marker) {
     if ([string]::IsNullOrWhiteSpace($WindowTitle)) {
         return
     }
@@ -247,6 +270,9 @@ function Stop-ProcessByWindowTitle([string]$WindowTitle, [string]$Name) {
         Where-Object { $_.MainWindowTitle -eq $WindowTitle }
 
         foreach ($target in $targets) {
+            if (-not (Get-ManagedProcess -ProcessId $target.Id -Marker $Marker)) {
+                continue
+            }
             Write-Warn "$Name 창 프로세스를 제목으로 정리합니다. (PID: $($target.Id), Title: $WindowTitle)"
             try {
                 & taskkill.exe /PID $($target.Id) /T /F | Out-Null
@@ -275,12 +301,12 @@ function Stop-Servers {
         $frontendPid = if ($state.frontendPid) { [int]$state.frontendPid } else { $null }
     }
 
-    Close-ProcessWindow -ProcessId $backendWatchPid -Name '백엔드 연속 컴파일'
-    Close-ProcessWindow -ProcessId $backendPid -Name '백엔드'
-    Close-ProcessWindow -ProcessId $frontendPid -Name '프론트'
-    Stop-ProcessByWindowTitle -WindowTitle $backendWatchWindowTitle -Name '백엔드 연속 컴파일'
-    Stop-ProcessByWindowTitle -WindowTitle $backendWindowTitle -Name '백엔드'
-    Stop-ProcessByWindowTitle -WindowTitle $frontendWindowTitle -Name '프론트'
+    Close-ProcessWindow -ProcessId $backendWatchPid -Name '백엔드 연속 컴파일' -Marker $backendWatchMarker
+    Close-ProcessWindow -ProcessId $backendPid -Name '백엔드' -Marker $backendMarker
+    Close-ProcessWindow -ProcessId $frontendPid -Name '프론트' -Marker $frontendMarker
+    Stop-ProcessByWindowTitle -WindowTitle $backendWatchWindowTitle -Name '백엔드 연속 컴파일' -Marker $backendWatchMarker
+    Stop-ProcessByWindowTitle -WindowTitle $backendWindowTitle -Name '백엔드' -Marker $backendMarker
+    Stop-ProcessByWindowTitle -WindowTitle $frontendWindowTitle -Name '프론트' -Marker $frontendMarker
     Stop-ResidualDevWindows
 
     Remove-State
@@ -308,7 +334,7 @@ function Start-Servers {
         "Set-Location -LiteralPath '$backendDir'; " + `
         "`$env:JAVA_TOOL_OPTIONS='-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8'; " + `
         ".\\gradlew.bat bootRun"
-    $frontendCommand = $encInit + "`$host.UI.RawUI.WindowTitle='$frontendWindowTitle'; Set-Location -LiteralPath '$frontendDir'; npm run dev"
+    $frontendCommand = $encInit + "`$host.UI.RawUI.WindowTitle='$frontendWindowTitle'; Set-Location -LiteralPath '$frontendDir'; npm.cmd run dev"
 
     Write-Info '백엔드 연속 컴파일 창을 시작합니다.'
     $backendWatchProc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-Command', $backendWatchCommand) -PassThru
@@ -331,9 +357,9 @@ function Start-Servers {
 
     Save-State -State $newState
 
-    Write-Ok "백엔드 시작됨 (콘솔 PID: $($backendProc.Id))"
-    Write-Ok "백엔드 연속 컴파일 시작됨 (콘솔 PID: $($backendWatchProc.Id))"
-    Write-Ok "프론트 시작됨 (콘솔 PID: $($frontendProc.Id))"
+    Write-Ok "백엔드 콘솔 시작됨 (PID: $($backendProc.Id))"
+    Write-Ok "백엔드 연속 컴파일 콘솔 시작됨 (PID: $($backendWatchProc.Id))"
+    Write-Ok "프론트 콘솔 시작됨 (PID: $($frontendProc.Id))"
     Write-Info '초기 기동에는 시간이 필요합니다. status로 포트 리스닝 상태를 확인하세요.'
 }
 
@@ -341,10 +367,14 @@ function Stop-ForceKill {
     $state = Get-State
 
     if ($state) {
-        foreach ($pidValue in @($state.backendWatchPid, $state.backendPid, $state.frontendPid)) {
-            if ($pidValue) {
+        foreach ($entry in @(
+            @{ ProcessId = $state.backendWatchPid; Marker = $backendWatchMarker },
+            @{ ProcessId = $state.backendPid; Marker = $backendMarker },
+            @{ ProcessId = $state.frontendPid; Marker = $frontendMarker }
+        )) {
+            if ($entry.ProcessId -and (Get-ManagedProcess -ProcessId ([int]$entry.ProcessId) -Marker $entry.Marker)) {
                 try {
-                    Stop-Process -Id ([int]$pidValue) -Force -ErrorAction SilentlyContinue
+                    Stop-Process -Id ([int]$entry.ProcessId) -Force -ErrorAction SilentlyContinue
                 }
                 catch {
                 }
@@ -369,9 +399,9 @@ function Stop-ForceKill {
         }
     }
 
-    Stop-ProcessByWindowTitle -WindowTitle $backendWatchWindowTitle -Name '백엔드 연속 컴파일'
-    Stop-ProcessByWindowTitle -WindowTitle $backendWindowTitle -Name '백엔드'
-    Stop-ProcessByWindowTitle -WindowTitle $frontendWindowTitle -Name '프론트'
+    Stop-ProcessByWindowTitle -WindowTitle $backendWatchWindowTitle -Name '백엔드 연속 컴파일' -Marker $backendWatchMarker
+    Stop-ProcessByWindowTitle -WindowTitle $backendWindowTitle -Name '백엔드' -Marker $backendMarker
+    Stop-ProcessByWindowTitle -WindowTitle $frontendWindowTitle -Name '프론트' -Marker $frontendMarker
 
     Stop-ResidualDevWindows
 

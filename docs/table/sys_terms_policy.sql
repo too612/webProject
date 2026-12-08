@@ -64,5 +64,5 @@ COMMENT ON COLUMN public.sys_terms_policy.updated_by IS '최종 수정 작업자
 COMMENT ON COLUMN public.sys_terms_policy.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.sys_terms_policy.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.sys_terms_policy OWNER TO "DEV";
-GRANT ALL ON TABLE public.sys_terms_policy TO "DEV";
+ALTER TABLE public.sys_terms_policy OWNER TO church_owner;
+GRANT ALL ON TABLE public.sys_terms_policy TO church_owner;

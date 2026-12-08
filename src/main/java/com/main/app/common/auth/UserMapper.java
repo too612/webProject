@@ -21,6 +21,19 @@ public interface UserMapper {
      */
     UserDto selectUserByUserId(@Param("scope") TenantScope scope, @Param("userId") String userId);
 
+    UserDto selectUserByUserIdForUpdate(@Param("scope") TenantScope scope, @Param("userId") String userId);
+
+    int updateMarketingAgreement(@Param("scope") TenantScope scope, @Param("userId") String userId,
+            @Param("agreed") boolean agreed);
+
+    int updateRequiredAgreements(@Param("scope") TenantScope scope, @Param("userId") String userId);
+
+    int revokeLatestMarketingConsent(@Param("scope") TenantScope scope, @Param("userSeq") Long userSeq,
+            @Param("userId") String userId, @Param("ip") String ip);
+
+    List<UserTermsConsentDto> selectLatestAgreedTerms(@Param("scope") TenantScope scope,
+            @Param("userSeq") Long userSeq);
+
     UserDto.CurrentUser selectCurrentUser(@Param("scope") TenantScope scope, @Param("userId") String userId);
 
     /**

@@ -66,6 +66,39 @@
         SELECT <include refid="userColumns"/> FROM sys_user
         WHERE <include refid="activeUser"/> AND user_id = #{userId}
     </select>
+    <select id="selectUserByUserIdForUpdate" resultMap="userResultMap" flushCache="true">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
+        FOR UPDATE
+    </select>
+    <update id="updateMarketingAgreement">
+        UPDATE sys_user SET agree_marketing = #{agreed}, updated_by = #{userId}, updated_at = NOW()
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
+    </update>
+    <update id="updateRequiredAgreements">
+        UPDATE sys_user SET agree_terms = TRUE, agree_privacy = TRUE, updated_by = #{userId}, updated_at = NOW()
+        WHERE <include refid="activeUser"/> AND user_id = #{userId}
+    </update>
+    <update id="revokeLatestMarketingConsent">
+        UPDATE sys_user_terms_consent
+        SET revoked_at = NOW(), updated_by = #{userId}, updated_at = NOW(),
+            updated_ip = CAST(#{ip} AS inet)
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND consent_id = (
+            SELECT consent_id FROM sys_user_terms_consent
+            WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+              AND user_seq = #{userSeq} AND terms_type = 'MARKETING'
+              AND is_agreed AND revoked_at IS NULL AND NOT is_deleted
+            ORDER BY agreed_at DESC, consent_id DESC LIMIT 1
+          )
+    </update>
+    <select id="selectLatestAgreedTerms" resultType="com.main.app.common.auth.dto.UserTermsConsentDto">
+        SELECT DISTINCT ON (terms_type) terms_type AS "termsType", terms_version AS "termsVersion"
+        FROM sys_user_terms_consent
+        WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+          AND user_seq = #{userSeq} AND NOT is_deleted AND revoked_at IS NULL AND is_agreed
+        ORDER BY terms_type, agreed_at DESC, consent_id DESC
+    </select>
     <select id="selectCurrentUser" resultMap="currentUserResultMap">
         SELECT u.user_seq, u.user_id, u.user_name, u.email, u.phone,
                CASE WHEN u.use_yn = 'Y' THEN 'A' ELSE 'I' END AS status, u.employee_no,
@@ -115,14 +148,15 @@
         SELECT terms_version FROM sys_terms_policy
         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
           AND terms_type = #{termsType} AND is_active AND NOT is_deleted
-          AND (effective_to IS NULL OR effective_to > NOW())
+          AND effective_from &lt;= NOW() AND (effective_to IS NULL OR effective_to > NOW())
         ORDER BY effective_from DESC, terms_id DESC LIMIT 1
     </select>
     <select id="selectActiveTermsPolicies" resultMap="termsPolicyResultMap">
         SELECT DISTINCT ON (terms_type) terms_type, terms_version, title, content, is_required
         FROM sys_terms_policy
         WHERE tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
-          AND is_active AND NOT is_deleted AND (effective_to IS NULL OR effective_to > NOW())
+          AND is_active AND NOT is_deleted AND effective_from &lt;= NOW()
+          AND (effective_to IS NULL OR effective_to > NOW())
         ORDER BY terms_type, effective_from DESC, terms_id DESC
     </select>
     <insert id="insertUser" useGeneratedKeys="true" keyProperty="user.userSeq" keyColumn="user_seq">

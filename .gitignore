@@ -45,6 +45,9 @@ frontend/*.tsbuildinfo
 logs/*.log
 logs/*.gz
 
+### Local Server Operations ###
+/docs/md/server-operations*.local.md
+
 ### Temp / Debug Output (root-level) ###
 /*.log
 /*.out

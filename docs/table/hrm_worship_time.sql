@@ -74,5 +74,5 @@ COMMENT ON COLUMN public.hrm_worship_time.updated_by IS '최종 수정 작업자
 COMMENT ON COLUMN public.hrm_worship_time.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.hrm_worship_time.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.hrm_worship_time OWNER TO "DEV";
-GRANT ALL ON TABLE public.hrm_worship_time TO "DEV";
+ALTER TABLE public.hrm_worship_time OWNER TO church_owner;
+GRANT ALL ON TABLE public.hrm_worship_time TO church_owner;

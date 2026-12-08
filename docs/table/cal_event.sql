@@ -82,5 +82,5 @@ COMMENT ON COLUMN public.cal_event.updated_by IS '최종 수정 작업자 식별
 COMMENT ON COLUMN public.cal_event.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.cal_event.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.cal_event OWNER TO "DEV";
-GRANT ALL ON TABLE public.cal_event TO "DEV";
+ALTER TABLE public.cal_event OWNER TO church_owner;
+GRANT ALL ON TABLE public.cal_event TO church_owner;

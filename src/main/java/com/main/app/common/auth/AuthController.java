@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
@@ -128,6 +130,14 @@ public class AuthController {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.fail(HttpStatus.BAD_REQUEST.value(), "필수 약관 동의가 필요합니다."));
         }
+        if (!request.getUsername().matches("[A-Za-z0-9]{4,20}")
+                || !PASSWORD_PATTERN.matcher(request.getPassword()).matches()
+                || !request.getPhone().matches("\\d{3}-\\d{4}-\\d{4}")
+                || request.getUserName().length() > 50 || request.getEmail().length() > 100
+                || !request.getEmail().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.fail(HttpStatus.BAD_REQUEST.value(), "입력 형식을 확인해 주세요."));
+        }
 
         if (!userService.isUserIdAvailable(request.getUsername())) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -157,7 +167,17 @@ public class AuthController {
         String consentIp = resolveClientIp(httpServletRequest);
         String userAgent = httpServletRequest.getHeader("User-Agent");
 
-        boolean registered = userService.registerUser(user, consentIp, userAgent);
+        boolean registered;
+        try {
+            registered = userService.registerUser(user, consentIp, userAgent, request.getTermsVersions());
+        } catch (DuplicateKeyException exception) {
+            String detail = exception.getMostSpecificCause().getMessage();
+            if (detail != null && (detail.contains("uq_sys_user_user_id") || detail.contains("uq_sys_user_email"))) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(ApiResponse.fail(HttpStatus.CONFLICT.value(), "이미 사용 중인 아이디 또는 이메일입니다."));
+            }
+            throw exception;
+        }
         if (!registered) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.fail(HttpStatus.INTERNAL_SERVER_ERROR.value(), "회원가입 처리에 실패했습니다."));
@@ -170,7 +190,7 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok(payload, "회원가입이 완료되었습니다."));
     }
 
-    private String resolveClientIp(HttpServletRequest request) {
+    public static String resolveClientIp(HttpServletRequest request) {
         String xForwardedFor = request.getHeader("X-Forwarded-For");
         if (xForwardedFor != null && !xForwardedFor.isBlank()) {
             return xForwardedFor.split(",")[0].trim();
@@ -202,6 +222,20 @@ public class AuthController {
     public ApiResponse<Map<String, TermsPolicyDto>> getActiveTermsPolicies() {
         return ApiResponse.ok(userService.getActiveTermsPolicyMap());
     }
+
+    @GetMapping("/terms/status")
+    public ApiResponse<UserService.TermsStatus> getTermsStatus(HttpServletRequest request) {
+        return ApiResponse.ok(userService.getTermsStatus(userService.requireCurrentUser(request).userId()));
+    }
+
+    @PostMapping("/terms/consent")
+    public ApiResponse<?> consentToTerms(@RequestBody TermsConsentRequest body, HttpServletRequest request) {
+        userService.consentToTerms(userService.requireCurrentUser(request).userId(), body.items(),
+                resolveClientIp(request), request.getHeader("User-Agent"));
+        return ApiResponse.ok(null, "약관 동의가 저장되었습니다.");
+    }
+
+    public record TermsConsentRequest(List<UserService.TermsConsent> items) {}
 
     @PostMapping("/find-id/send-code")
         public ApiResponse<Map<String, Object>> sendFindIdCode(
@@ -493,6 +527,15 @@ public class AuthController {
         private Boolean agreeTerms;
         private Boolean agreePrivacy;
         private Boolean agreeMarketing;
+        private Map<String, String> termsVersions;
+
+        public Map<String, String> getTermsVersions() {
+            return termsVersions;
+        }
+
+        public void setTermsVersions(Map<String, String> termsVersions) {
+            this.termsVersions = termsVersions;
+        }
 
         public String getUsername() {
             return username;

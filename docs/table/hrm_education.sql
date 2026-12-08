@@ -91,5 +91,5 @@ COMMENT ON COLUMN public.hrm_education.updated_by IS '최종 수정 작업자 �
 COMMENT ON COLUMN public.hrm_education.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.hrm_education.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.hrm_education OWNER TO "DEV";
-GRANT ALL ON TABLE public.hrm_education TO "DEV";
+ALTER TABLE public.hrm_education OWNER TO church_owner;
+GRANT ALL ON TABLE public.hrm_education TO church_owner;

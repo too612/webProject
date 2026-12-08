@@ -38,7 +38,10 @@ export const registerApi = {
           params: { userId },
         },
       );
-      return response.data.data?.available ?? false;
+      if (!response.data.success || typeof response.data.data?.available !== "boolean") {
+        throw new Error(response.data.message || "아이디 중복 확인 응답이 올바르지 않습니다.");
+      }
+      return response.data.data.available;
     } catch (error) {
       throw new Error(
         getApiErrorMessage(error, "요청 처리 중 오류가 발생했습니다."),
@@ -54,7 +57,10 @@ export const registerApi = {
           params: { email },
         },
       );
-      return response.data.data?.available ?? false;
+      if (!response.data.success || typeof response.data.data?.available !== "boolean") {
+        throw new Error(response.data.message || "이메일 중복 확인 응답이 올바르지 않습니다.");
+      }
+      return response.data.data.available;
     } catch (error) {
       throw new Error(
         getApiErrorMessage(error, "요청 처리 중 오류가 발생했습니다."),
@@ -70,7 +76,10 @@ export const registerApi = {
         await client.get<
           ApiResponse<Partial<Record<TermsType, TermsPolicyItem>>>
         >("/auth/terms/active");
-      return response.data.data ?? {};
+      if (!response.data.success || !response.data.data) {
+        throw new Error(response.data.message || "약관 응답이 올바르지 않습니다.");
+      }
+      return response.data.data;
     } catch (error) {
       throw new Error(
         getApiErrorMessage(error, "약관 정보를 불러오지 못했습니다."),

@@ -82,5 +82,5 @@ COMMENT ON COLUMN public.sys_scheduler_execution.updated_by IS '최종 수정 �
 COMMENT ON COLUMN public.sys_scheduler_execution.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.sys_scheduler_execution.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.sys_scheduler_execution OWNER TO "DEV";
-GRANT ALL ON TABLE public.sys_scheduler_execution TO "DEV";
+ALTER TABLE public.sys_scheduler_execution OWNER TO church_owner;
+GRANT ALL ON TABLE public.sys_scheduler_execution TO church_owner;

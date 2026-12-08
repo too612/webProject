@@ -23,6 +23,8 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -157,6 +159,101 @@ public class UserService {
         return count == 0;
     }
 
+    public record TermsStatus(Map<String, TermsPolicyDto> policies, Map<String, String> agreedVersions,
+            boolean requiresReconsent, boolean marketingAgreed) {}
+    public record TermsConsent(String termsType, String termsVersion, Boolean isAgreed) {}
+
+    @Transactional(readOnly = true)
+    public TermsStatus getTermsStatus(String userId) {
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        UserDto user = userMapper.selectUserByUserId(scope, userId);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자 정보를 찾을 수 없습니다.");
+        }
+        Map<String, TermsPolicyDto> policies = getActiveTermsPolicyMap();
+        if (!policies.containsKey("TERMS") || !policies.containsKey("PRIVACY")) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "현재 유효한 필수 약관을 확인할 수 없습니다.");
+        }
+        Map<String, String> versions = userMapper.selectLatestAgreedTerms(scope, user.getUserSeq()).stream()
+                .collect(Collectors.toMap(UserTermsConsentDto::getTermsType, UserTermsConsentDto::getTermsVersion));
+        boolean required = List.of("TERMS", "PRIVACY").stream()
+                .anyMatch(type -> !Objects.equals(policies.get(type).getTermsVersion(), versions.get(type)));
+        return new TermsStatus(policies, versions, required, Boolean.TRUE.equals(user.getAgreeMarketing()));
+    }
+
+    @Transactional
+    public void consentToTerms(String userId, List<TermsConsent> selections, String consentIp, String userAgent) {
+        if (selections == null || selections.stream().anyMatch(Objects::isNull)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "약관 동의 정보가 필요합니다.");
+        }
+        Map<String, TermsConsent> selected = new LinkedHashMap<>();
+        for (TermsConsent item : selections) {
+            if (item.termsType() == null || !List.of("TERMS", "PRIVACY", "MARKETING").contains(item.termsType())
+                    || selected.putIfAbsent(item.termsType(), item) != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "약관 동의 항목이 올바르지 않습니다.");
+            }
+        }
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        UserDto user = userMapper.selectUserByUserIdForUpdate(scope, userId);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자 정보를 찾을 수 없습니다.");
+        }
+        Map<String, TermsPolicyDto> policies = getActiveTermsPolicyMap();
+        for (String type : List.of("TERMS", "PRIVACY")) {
+            TermsConsent item = selected.get(type);
+            if (item == null || !Boolean.TRUE.equals(item.isAgreed())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "필수 약관 동의가 필요합니다.");
+            }
+        }
+        for (TermsConsent item : selected.values()) {
+            TermsPolicyDto policy = policies.get(item.termsType());
+            if (policy == null || !Objects.equals(policy.getTermsVersion(), item.termsVersion())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "약관이 변경되었습니다. 다시 확인해 주세요.");
+            }
+        }
+        String ip = trimToNullAndMax(consentIp, CONSENT_IP_MAX_LENGTH);
+        String agent = trimToNullAndMax(userAgent, USER_AGENT_MAX_LENGTH);
+        for (TermsConsent item : selected.values()) {
+            if (Boolean.TRUE.equals(item.isAgreed())) {
+                insertConsent(user, item.termsType(), !"MARKETING".equals(item.termsType()),
+                        true, ip, agent, "MYPAGE", item.termsVersion());
+                if ("MARKETING".equals(item.termsType())
+                        && userMapper.updateMarketingAgreement(scope, userId, true) != 1) {
+                    throw new IllegalStateException("마케팅 동의 상태 저장에 실패했습니다.");
+                }
+            }
+        }
+        if (userMapper.updateRequiredAgreements(scope, userId) != 1) {
+            throw new IllegalStateException("필수 약관 동의 상태 저장에 실패했습니다.");
+        }
+    }
+
+    @Transactional
+    public void updateMarketingAgreement(String userId, boolean agreed, String policyVersion,
+            String consentIp, String userAgent) {
+        TenantScope scope = tenantDomains.requireCurrentScope();
+        UserDto user = userMapper.selectUserByUserIdForUpdate(scope, userId);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자 정보를 찾을 수 없습니다.");
+        }
+        if (Boolean.TRUE.equals(user.getAgreeMarketing()) == agreed) {
+            return;
+        }
+        if (agreed) {
+            String activeVersion = userMapper.selectActiveTermsVersion(scope, "MARKETING");
+            if (activeVersion == null || !activeVersion.equals(policyVersion)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "마케팅 약관이 변경되었거나 유효하지 않습니다. 다시 확인해 주세요.");
+            }
+            insertConsent(user, "MARKETING", false, true, trimToNullAndMax(consentIp, CONSENT_IP_MAX_LENGTH),
+                    trimToNullAndMax(userAgent, USER_AGENT_MAX_LENGTH), "MYPAGE", activeVersion);
+        } else {
+            userMapper.revokeLatestMarketingConsent(scope, user.getUserSeq(), userId, consentIp);
+        }
+        if (userMapper.updateMarketingAgreement(scope, userId, agreed) != 1) {
+            throw new IllegalStateException("마케팅 동의 상태 저장에 실패했습니다.");
+        }
+    }
+
     /**
      * 회원 가입
      * 
@@ -164,7 +261,7 @@ public class UserService {
      * @return 등록 성공 여부
      */
     @Transactional
-    public boolean registerUser(UserDto user, String consentIp, String userAgent) {
+    public boolean registerUser(UserDto user, String consentIp, String userAgent, Map<String, String> versions) {
         try {
             // 입력값 검증
             if (user.getUserId() == null || user.getUserId().isEmpty()) {
@@ -175,6 +272,23 @@ public class UserService {
             }
             if (user.getEmail() == null || user.getEmail().isEmpty()) {
                 throw new IllegalArgumentException("이메일이 비어 있습니다.");
+            }
+            if (versions != null) {
+                for (String type : List.of("TERMS", "PRIVACY")) {
+                    String active = userMapper.selectActiveTermsVersion(tenantDomains.requireCurrentScope(), type);
+                    if (active == null || !active.equals(versions.get(type))) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "약관이 변경되었거나 유효하지 않습니다. 다시 확인해 주세요.");
+                    }
+                }
+                String marketingVersion = versions.get("MARKETING");
+                if (marketingVersion != null || Boolean.TRUE.equals(user.getAgreeMarketing())) {
+                    String active = userMapper.selectActiveTermsVersion(tenantDomains.requireCurrentScope(), "MARKETING");
+                    if (active == null || !active.equals(marketingVersion)) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "약관이 변경되었거나 유효하지 않습니다. 다시 확인해 주세요.");
+                    }
+                }
+            } else {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "확인한 약관 버전이 필요합니다.");
             }
 
             // 비밀번호 암호화
@@ -216,7 +330,7 @@ public class UserService {
             log.debug("회원가입 저장 완료: 저장결과={}", result);
 
             if (result > 0) {
-                saveConsentHistory(user, consentIp, userAgent);
+                saveConsentHistory(user, consentIp, userAgent, versions);
             }
 
             return result > 0;
@@ -226,35 +340,27 @@ public class UserService {
         }
     }
 
-    @Transactional
-    public boolean registerUser(UserDto user) {
-        return registerUser(user, null, null);
-    }
-
-    private void saveConsentHistory(UserDto user, String consentIp, String userAgent) {
+    private void saveConsentHistory(UserDto user, String consentIp, String userAgent, Map<String, String> versions) {
         String normalizedIp = trimToNullAndMax(consentIp, CONSENT_IP_MAX_LENGTH);
         String normalizedUa = trimToNullAndMax(userAgent, USER_AGENT_MAX_LENGTH);
 
-        insertConsent(user, "TERMS", true, Boolean.TRUE.equals(user.getAgreeTerms()), normalizedIp, normalizedUa);
-        insertConsent(user, "PRIVACY", true, Boolean.TRUE.equals(user.getAgreePrivacy()), normalizedIp, normalizedUa);
-        insertConsent(user, "MARKETING", false, Boolean.TRUE.equals(user.getAgreeMarketing()), normalizedIp, normalizedUa);
+        insertConsent(user, "TERMS", true, Boolean.TRUE.equals(user.getAgreeTerms()), normalizedIp, normalizedUa, "SIGNUP", versions.get("TERMS"));
+        insertConsent(user, "PRIVACY", true, Boolean.TRUE.equals(user.getAgreePrivacy()), normalizedIp, normalizedUa, "SIGNUP", versions.get("PRIVACY"));
+        if (versions.get("MARKETING") != null) {
+            insertConsent(user, "MARKETING", false, Boolean.TRUE.equals(user.getAgreeMarketing()), normalizedIp, normalizedUa, "SIGNUP", versions.get("MARKETING"));
+        }
     }
 
     private void insertConsent(UserDto user, String termsType, boolean isRequired, boolean isAgreed,
-            String consentIp, String userAgent) {
+            String consentIp, String userAgent, String source, String termsVersion) {
         TenantScope scope = tenantDomains.requireCurrentScope();
-        String termsVersion = userMapper.selectActiveTermsVersion(scope, termsType);
-        if (termsVersion == null || termsVersion.isBlank()) {
-            throw new IllegalStateException("활성 약관 버전을 찾을 수 없습니다. termsType=" + termsType);
-        }
-
         UserTermsConsentDto consent = new UserTermsConsentDto();
         consent.setUserSeq(user.getUserSeq());
         consent.setTermsType(termsType);
         consent.setTermsVersion(termsVersion);
         consent.setIsRequired(isRequired);
         consent.setIsAgreed(isAgreed);
-        consent.setConsentSource("SIGNUP");
+        consent.setConsentSource(source);
         consent.setConsentIp(consentIp);
         consent.setUserAgent(userAgent);
 

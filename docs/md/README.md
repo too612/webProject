@@ -20,6 +20,7 @@
 
 | 문서 | 목적 |
 |---|---|
+| [PostgreSQL 빈 DB 초기 생성](../table/README.md) | 테이블과 단일 기관 기준 seed의 실행 및 확인 절차 |
 | [workspace-layout.md](core/workspace-layout.md) | ERP·마이페이지·커뮤니티·시스템 작업공간의 탭·URL·미저장 폼 계약 |
 | [grid-excel.md](core/grid-excel.md) | 그리드 엑셀 다운로드 API, 검증, 운영 제한 |
 | [attachment.md](core/attachment.md) | 공통 첨부 서비스·파일 정책·저장 경로 |

@@ -133,5 +133,5 @@ COMMENT ON COLUMN public.com_post.updated_by IS '최종 수정 작업자 식별�
 COMMENT ON COLUMN public.com_post.updated_at IS '최종 수정 시각';
 COMMENT ON COLUMN public.com_post.updated_ip IS '최종 수정 요청 IP 주소';
 
-ALTER TABLE public.com_post OWNER TO "DEV";
-GRANT ALL ON TABLE public.com_post TO "DEV";
+ALTER TABLE public.com_post OWNER TO church_owner;
+GRANT ALL ON TABLE public.com_post TO church_owner;

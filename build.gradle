@@ -9,7 +9,6 @@ version = '0.0.1-SNAPSHOT'
 
 java {
     toolchain {
-        // Gradle 8.14 + Spring Boot 4.0.6 기반의 최신 Java 25(LTS) 공식 지원 반영
         languageVersion = JavaLanguageVersion.of(25)
     }
 }

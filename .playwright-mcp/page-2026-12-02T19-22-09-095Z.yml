@@ -1,0 +1,200 @@
+- generic [ref=e2]:
+  - generic [ref=e7]:
+    - banner [ref=e8]:
+      - generic [ref=e10]:
+        - link "다사랑교회 홈" [ref=e11] [cursor=pointer]:
+          - /url: /
+          - img "다사랑교회 로고" [ref=e12]
+        - button "메뉴 열기" [ref=e13] [cursor=pointer]
+      - navigation [ref=e16]:
+        - link "다사랑교회 홈" [ref=e18] [cursor=pointer]:
+          - /url: /
+          - img "다사랑교회 로고" [ref=e19]
+        - list [ref=e21]:
+          - listitem [ref=e22]:
+            - generic [ref=e23]:
+              - link "교회소개" [ref=e24] [cursor=pointer]:
+                - /url: /about/pastor
+              - button "대분류 펼치기" [ref=e25] [cursor=pointer]
+          - listitem [ref=e32]:
+            - generic [ref=e33]:
+              - link "예배∙말씀" [ref=e34] [cursor=pointer]:
+                - /url: /worship/time
+              - button "대분류 펼치기" [ref=e35] [cursor=pointer]
+          - listitem [ref=e42]:
+            - generic [ref=e43]:
+              - link "양육∙훈련" [ref=e44] [cursor=pointer]:
+                - /url: /training/course
+              - button "대분류 펼치기" [ref=e45] [cursor=pointer]
+          - listitem [ref=e52]:
+            - generic [ref=e53]:
+              - link "다음세대" [ref=e54] [cursor=pointer]:
+                - /url: /nextgen/school
+              - button "대분류 펼치기" [ref=e55] [cursor=pointer]
+          - listitem [ref=e62]:
+            - generic [ref=e63]:
+              - link "다사랑소식" [ref=e64] [cursor=pointer]:
+                - /url: /news/notice
+              - button "대분류 펼치기" [ref=e65] [cursor=pointer]
+        - generic [ref=e72]:
+          - generic [ref=e73]:
+            - link "로그인" [ref=e74] [cursor=pointer]:
+              - /url: /auth/login
+            - generic [ref=e75]: "|"
+            - link "회원가입" [ref=e76] [cursor=pointer]:
+              - /url: /auth/register
+          - combobox [ref=e78] [cursor=pointer]:
+            - option "FAMILY SITE" [selected]
+            - option "부산비전센터"
+            - option "일산드림센터"
+            - option "두날개교회"
+            - option "유튜브 채널"
+    - generic [ref=e80]:
+      - generic [ref=e81]: Request failed with status code 404
+      - button "다시 시도" [ref=e82]
+    - generic [ref=e83]: 등록된 슬라이드 배너가 없습니다.
+    - generic [ref=e86]:
+      - generic [ref=e87]:
+        - paragraph [ref=e88]: DASARANG CHURCH
+        - heading "다사랑교회" [level=2] [ref=e89]
+        - paragraph [ref=e90]: 예배와 찬양이 중심이 된 교회입니다.
+      - generic [ref=e91]:
+        - link "주일설교" [ref=e92] [cursor=pointer]:
+          - /url: /worship/sermons
+        - link "새가족등록" [ref=e98] [cursor=pointer]:
+          - /url: /news/nextsteps
+        - link "주보" [ref=e104] [cursor=pointer]:
+          - /url: /news/bulletin
+        - link "온라인헌금" [ref=e109] [cursor=pointer]:
+          - /url: /about/contribution
+        - link "예배시간" [ref=e114] [cursor=pointer]:
+          - /url: /worship/time
+        - link "오시는 길" [ref=e119] [cursor=pointer]:
+          - /url: /about/location
+    - generic [ref=e127]:
+      - generic [ref=e128]:
+        - heading "처음오셨나요?" [level=2] [ref=e129]
+        - paragraph [ref=e130]: 새가족 여러분을 주님의 이름으로 환영합니다. 첫 방문부터 새가족 등록까지 다사랑교회가 자세히 안내해 드립니다.
+        - link "새가족 안내 자세히 보기" [ref=e131] [cursor=pointer]:
+          - /url: /news/nextsteps
+      - generic [ref=e134]:
+        - paragraph [ref=e140]: 새가족등록
+        - paragraph [ref=e150]: 환영·영접
+        - paragraph [ref=e160]: 1:1 섬김이
+        - paragraph [ref=e166]: 새가족수료
+        - paragraph [ref=e173]: 양육훈련
+        - paragraph [ref=e181]: 세례식
+    - generic [ref=e183]:
+      - generic [ref=e184]:
+        - heading "환영합니다" [level=2] [ref=e185]
+        - paragraph [ref=e186]: 다사랑교회에 오신 모든 분들을 주님의 이름으로 진심으로 환영합니다.
+      - generic [ref=e187]:
+        - generic [ref=e188]:
+          - tablist "예배 영상 종류" [ref=e190]:
+            - tab "주일낮예배" [selected] [ref=e191]
+            - tab "주일저녁예배" [ref=e193]
+            - tab "수요예배" [ref=e195]
+            - tab "금요심야기도회" [ref=e197]
+          - tabpanel "주일낮예배" [ref=e199]:
+            - button "(25) 이는 내 것이니라 영상 재생" [ref=e200]:
+              - generic [ref=e205]:
+                - paragraph [ref=e206]: 주일낮예배
+                - paragraph [ref=e207]: (25) 이는 내 것이니라
+                - paragraph [ref=e208]: 출애굽기 13:1-16 · 김형수 담임목사 · 2026년 10월25일
+        - generic [ref=e213]:
+          - generic [ref=e214]:
+            - heading "예배시간" [level=3] [ref=e215]
+            - link "+ 더보기" [ref=e219] [cursor=pointer]:
+              - /url: /worship/time
+          - list [ref=e220]:
+            - listitem [ref=e221]:
+              - generic [ref=e222]: 매일
+              - generic [ref=e223]: 새벽예배
+              - generic [ref=e225]: 오전 5:00
+            - listitem [ref=e226]:
+              - generic [ref=e227]: 주일
+              - generic [ref=e228]: 주일낮예배
+              - generic [ref=e230]: 오전 11:00
+            - listitem [ref=e231]:
+              - generic [ref=e232]: 주일
+              - generic [ref=e233]: 주일저녁예배
+              - generic [ref=e235]: 오후 7:00
+            - listitem [ref=e236]:
+              - generic [ref=e237]: 수요
+              - generic [ref=e238]: 수요예배
+              - generic [ref=e240]: 오후 7:30
+            - listitem [ref=e241]:
+              - generic [ref=e242]: 금요
+              - generic [ref=e243]: 금요심야예배
+              - generic [ref=e245]: 오후 9:30
+    - generic [ref=e247]:
+      - generic [ref=e248]:
+        - heading "공지사항" [level=2] [ref=e249]
+        - paragraph [ref=e250]: 다사랑교회의 공지사항을 전합니다.
+        - link "+ 더보기" [ref=e251] [cursor=pointer]:
+          - /url: /news/notice
+      - paragraph [ref=e252]: 등록된 공지사항이 없습니다.
+    - generic [ref=e254]:
+      - generic [ref=e255]:
+        - heading "교회소식" [level=2] [ref=e256]
+        - paragraph [ref=e257]: 다사랑교회의 주요소식을 전합니다.
+      - generic [ref=e258]:
+        - generic [ref=e259]:
+          - generic [ref=e260]:
+            - heading "주보" [level=3] [ref=e261]
+            - link "+ 더보기" [ref=e264] [cursor=pointer]:
+              - /url: /news/bulletin
+          - list [ref=e266]:
+            - listitem [ref=e267]:
+              - link "등록된 주보가 없습니다." [ref=e268] [cursor=pointer]:
+                - /url: /news/bulletin
+        - generic [ref=e269]:
+          - generic [ref=e270]:
+            - heading "성도소식" [level=3] [ref=e271]
+            - link "+ 더보기" [ref=e274] [cursor=pointer]:
+              - /url: /news/member
+          - alert [ref=e276]:
+            - paragraph [ref=e277]: 등록된 도메인이 아닙니다.
+            - button "다시 시도" [ref=e278]
+    - generic [ref=e280]:
+      - generic [ref=e281]:
+        - heading "다사랑앨범" [level=2] [ref=e282]
+        - paragraph [ref=e283]: 다사랑교회의 주요 활동소식을 전합니다.
+        - link "+ 더보기" [ref=e284] [cursor=pointer]:
+          - /url: /news/gallery
+      - paragraph [ref=e285]: 앨범 준비 중
+    - contentinfo [ref=e286]:
+      - generic [ref=e287]:
+        - generic [ref=e288]:
+          - generic [ref=e289]:
+            - link "- 홈" [ref=e290] [cursor=pointer]:
+              - /url: /
+              - img "- 로고" [ref=e291]
+            - generic [ref=e292]:
+              - paragraph [ref=e293]: "교회 : - | 사업자번호 : - | 담임목사 : -"
+              - paragraph [ref=e294]: "주소 : (-) - -"
+              - paragraph [ref=e295]: "전화 : -"
+          - generic [ref=e296]:
+            - generic [ref=e297]:
+              - link [ref=e298] [cursor=pointer]:
+                - /url: "#"
+                - img "Naver" [ref=e299]
+              - link [ref=e300] [cursor=pointer]:
+                - /url: https://www.youtube.com/@dsr87450
+                - img "YouTube" [ref=e301]
+              - link [ref=e302] [cursor=pointer]:
+                - /url: "#"
+                - img "Kakao" [ref=e303]
+              - link [ref=e304] [cursor=pointer]:
+                - /url: https://www.instagram.com/dsrang_church?igsh=MzcyNjZvbXd1djJq
+                - img "Instagram" [ref=e305]
+            - generic [ref=e306]: FAMILY SITE ▼
+            - generic [ref=e308]:
+              - generic [ref=e309] [cursor=pointer]: 개인정보처리방침
+              - generic [ref=e310]: "|"
+              - generic [ref=e311] [cursor=pointer]: 이메일무단수집거부
+        - generic [ref=e312]: Copyright 2026 DASARANG CHURCH. All Rights Reserved.
+    - complementary "채팅 도우미" [ref=e313]:
+      - button "챗봇 열기" [ref=e314] [cursor=pointer]
+      - button "챗봇 아이콘 닫기" [ref=e315] [cursor=pointer]: ×
+  - region "Notifications alt+T"

@@ -14,8 +14,12 @@ BEGIN
     IF current_database() <> current_setting('bootstrap.target_database') THEN
         RAISE EXCEPTION 'Connected database does not match the confirmed target';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'DEV') THEN
-        RAISE EXCEPTION 'Required database role "DEV" does not exist';
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'church_owner' AND NOT rolcanlogin AND NOT rolsuper) THEN
+        RAISE EXCEPTION 'Required non-login, non-superuser role church_owner does not exist';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'church_app' AND rolcanlogin AND NOT rolsuper
+                   AND NOT rolcreatedb AND NOT rolcreaterole) THEN
+        RAISE EXCEPTION 'Required non-administrative login role church_app does not exist';
     END IF;
 END
 $check$;
@@ -72,4 +76,8 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 \ir sys_user_role.sql
 \ir sys_user_role_assignment.sql
 \ir sys_user_terms_consent.sql
+ALTER FUNCTION public.fn_sys_user_terms_consent_snapshot() OWNER TO church_owner;
+GRANT USAGE ON SCHEMA public TO church_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO church_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO church_app;
 COMMIT;

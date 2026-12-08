@@ -258,12 +258,12 @@ export default function LocationPage() {
 
               <div className="p-6 border border-slate-100 bg-white space-y-4">
                 <p className="text-xs text-slate-400 font-medium">
-                  더 궁금하신 점이 있나요?
+                  더 자세한 교회소식이 궁금하신가요?
                 </p>
                 <div className="flex flex-col gap-2">
-                  <Link className="flex items-center justify-between group p-3 rounded-md bg-slate-50 hover:bg-brand-primary/5 transition-colors" to="/support/faq">
+                  <Link className="flex items-center justify-between group p-3 rounded-md bg-slate-50 hover:bg-brand-primary/5 transition-colors" to="/news/gallery">
                     <span className="text-sm font-medium text-slate-700 group-hover:text-brand-primary">
-                      자주 묻는 질문
+                      다사랑앨범
                     </span>
                     <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-brand-primary" />
                   </Link>

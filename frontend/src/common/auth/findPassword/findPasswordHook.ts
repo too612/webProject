@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { findPasswordApi } from "./findPasswordApi";
 import { PASSWORD_PATTERN, type FindPasswordStep } from "./findPasswordModel";
@@ -18,15 +18,6 @@ export function useFindPassword() {
     "success",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const passwordValidation = useMemo(() => {
-    if (!newPassword) {
-      return "";
-    }
-    return PASSWORD_PATTERN.test(newPassword)
-      ? "사용 가능한 비밀번호 형식입니다."
-      : "8-20자의 영문, 숫자, 특수문자를 조합해주세요.";
-  }, [newPassword]);
 
   const onSubmitUserInfo = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -137,7 +128,6 @@ export function useFindPassword() {
     message,
     messageType,
     isSubmitting,
-    passwordValidation,
     setUserId,
     setEmail,
     setCode,

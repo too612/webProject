@@ -14,6 +14,7 @@ export interface RegisterRequest {
   agreeTerms: boolean;
   agreePrivacy: boolean;
   agreeMarketing?: boolean;
+  termsVersions: Record<"TERMS" | "PRIVACY", string> & Partial<Record<"MARKETING", string>>;
 }
 
 export type TermsType = "TERMS" | "PRIVACY" | "MARKETING";

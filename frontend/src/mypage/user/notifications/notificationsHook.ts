@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { mypageNotificationsApi } from "./notificationsApi";
+import { registerApi } from "../../../common/auth/register/registerApi";
+import type { TermsPolicyItem } from "../../../common/auth/register/registerModel";
 import { useWorkspaceDirty } from "../../../common/workspace/workspaceHook";
 import {
   EMPTY_MYPAGE_NOTIFICATION_SETTINGS,
@@ -13,9 +15,12 @@ export function useMypageNotificationsPage() {
   const [initialSettings, setInitialSettings] =
     useState<MypageNotificationSettings>(EMPTY_MYPAGE_NOTIFICATION_SETTINGS);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [policy, setPolicy] = useState<TermsPolicyItem | null>(null);
+  const [retry, setRetry] = useState(0);
   useWorkspaceDirty(
     JSON.stringify(settings) !== JSON.stringify(initialSettings),
   );
@@ -23,14 +28,16 @@ export function useMypageNotificationsPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    setLoaded(false);
     setError("");
 
-    mypageNotificationsApi
-      .getNotificationSettings()
-      .then((data) => {
+    Promise.all([mypageNotificationsApi.getNotificationSettings(), registerApi.getActiveTermsPolicies()])
+      .then(([data, policies]) => {
         if (!mounted) return;
         setSettings(data);
         setInitialSettings(data);
+        setPolicy(policies.MARKETING ?? null);
+        setLoaded(true);
       })
       .catch((e) => {
         if (!mounted) return;
@@ -47,19 +54,23 @@ export function useMypageNotificationsPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [retry]);
 
   const handleToggle = useCallback((key: keyof MypageNotificationSettings) => {
     setSettings((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
   const handleSave = useCallback(() => {
+    if (settings.newsletter && !initialSettings.newsletter && !policy) {
+      setError("현재 유효한 마케팅 동의 내용을 확인할 수 없습니다.");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
 
     mypageNotificationsApi
-      .updateNotificationSettings(settings)
+      .updateNotificationSettings(settings, policy?.termsVersion)
       .then(() => {
         setInitialSettings(settings);
         setMessage("알림 설정이 저장되었습니다.");
@@ -72,7 +83,7 @@ export function useMypageNotificationsPage() {
       .finally(() => {
         setSaving(false);
       });
-  }, [settings]);
+  }, [settings, initialSettings, policy]);
 
   const handleReset = useCallback(() => {
     setSettings(initialSettings);
@@ -83,9 +94,12 @@ export function useMypageNotificationsPage() {
   return {
     settings,
     loading,
+    loaded,
     saving,
     error,
     message,
+    policy,
+    retryLoad: () => setRetry((value) => value + 1),
     handleToggle,
     handleSave,
     handleReset,
