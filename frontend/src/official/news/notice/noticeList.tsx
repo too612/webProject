@@ -6,12 +6,13 @@
 import { ArticleList } from "../../../common/article";
 import { Link } from "react-router-dom";
 import { Button, ListPageShell } from "../../../common/ui";
+import { OfficialAction } from "../../officialPermission";
 
 export default function NoticeList() {
   const actions = (
-    <Button asChild>
+    <OfficialAction programId="PROGRAM_NOTICE" action="CREATE"><Button asChild>
       <Link to="/news/notice/write">글쓰기</Link>
-    </Button>
+    </Button></OfficialAction>
   );
 
   return (

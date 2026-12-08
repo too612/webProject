@@ -138,6 +138,7 @@ export function EventCalendar({
   }
 
   function openCreateDialog(defaultStart?: Date) {
+    if (!onCreateEvent) return;
     setEditingEvent(null);
     setDialogDefaultStart(defaultStart ?? currentDate);
     setDetailAnchor(null);
@@ -146,6 +147,7 @@ export function EventCalendar({
   }
 
   function openEditDialog(occ: CalendarEventOccurrence) {
+    if (!onUpdateEvent) return;
     setEditingEvent(occ.event);
     setDialogDefaultStart(null);
     setDetailAnchor(null);
@@ -159,11 +161,13 @@ export function EventCalendar({
   }
 
   async function handleSubmit(values: EventFormValues) {
-    if (editingEvent) await onUpdateEvent?.(values);
-    else await onCreateEvent?.(values);
+    const handler = editingEvent ? onUpdateEvent : onCreateEvent;
+    if (!handler) throw new Error("일정을 저장할 권한이 없습니다.");
+    await handler(values);
   }
 
   async function handleDelete(eventId: string): Promise<boolean> {
+    if (!onDeleteEvent) throw new Error("일정을 삭제할 권한이 없습니다.");
     const event = events.find((item) => item.id === eventId);
     if (
       !window.confirm(
@@ -174,7 +178,7 @@ export function EventCalendar({
     ) {
       return false;
     }
-    await onDeleteEvent?.(eventId);
+    await onDeleteEvent(eventId);
     setDetailAnchor(null);
     setDetailOccurrence(null);
     return true;
@@ -190,7 +194,7 @@ export function EventCalendar({
         onPrev={goPrev}
         onNext={goNext}
         onToday={goToday}
-        onCreateEvent={() => openCreateDialog()}
+        onCreateEvent={onCreateEvent ? () => openCreateDialog() : undefined}
         onMonthSelect={handleMonthSelect}
       />
 
@@ -292,8 +296,8 @@ export function EventCalendar({
           setDetailAnchor(null);
           setDetailOccurrence(null);
         }}
-        onEdit={openEditDialog}
-        onDelete={(occ) => handleDelete(occ.event.id)}
+        onEdit={onUpdateEvent ? openEditDialog : undefined}
+        onDelete={onDeleteEvent ? (occ) => handleDelete(occ.event.id) : undefined}
       />
 
       <CalendarEventDialog
@@ -309,7 +313,7 @@ export function EventCalendar({
         initialEvent={editingEvent}
         defaultStart={dialogDefaultStart}
         onSubmit={handleSubmit}
-        onDelete={handleDelete}
+        onDelete={onDeleteEvent ? handleDelete : undefined}
       />
     </div>
   );

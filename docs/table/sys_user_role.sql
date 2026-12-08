@@ -3,7 +3,7 @@
 CREATE TABLE public.sys_user_role (
 	tenant_id bigint NOT NULL,
 	branch_id bigint NOT NULL,
-	user_id varchar(50) NOT NULL,
+	user_id varchar(20) NOT NULL,
 	role_id varchar(30) NOT NULL,
 	is_primary bool DEFAULT true NOT NULL,
 	is_active bool DEFAULT true NOT NULL,
@@ -35,7 +35,9 @@ CREATE TABLE public.sys_user_role (
 
 	-- FOREIGN KEY
 	CONSTRAINT fk_sys_user_role_role FOREIGN KEY (tenant_id, branch_id, role_id)
-		REFERENCES public.sys_role (tenant_id, branch_id, role_id) ON DELETE CASCADE
+		REFERENCES public.sys_role (tenant_id, branch_id, role_id),
+	CONSTRAINT fk_sys_user_role_user_id FOREIGN KEY (tenant_id, branch_id, user_id)
+		REFERENCES public.sys_user (tenant_id, branch_id, user_id)
 );
 
 CREATE INDEX ix_sys_user_role_role ON public.sys_user_role USING btree (tenant_id, branch_id, role_id, is_active);

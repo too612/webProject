@@ -3,7 +3,7 @@
  * Description : 설교 상세 (ArticleView Wrapper)
  */
 import { Link } from "react-router-dom";
-import { ArticleView } from "../../../common/article";
+import { OfficialArticleView } from "../../officialArticleView";
 import { Button, DetailPageShell } from "../../../common/ui";
 
 export default function SermonsView() {
@@ -17,7 +17,7 @@ export default function SermonsView() {
 
   return (
     <DetailPageShell titleSuffix="상세" actions={actions}>
-      <ArticleView basePath="/worship/sermons" menuKey="DEFAULT" templateCode="DEFAULT" hideDefaultHeader />
+      <OfficialArticleView programId="PROGRAM_SERMONS" basePath="/worship/sermons" menuKey="DEFAULT" templateCode="DEFAULT" hideDefaultHeader />
     </DetailPageShell>
   );
 }

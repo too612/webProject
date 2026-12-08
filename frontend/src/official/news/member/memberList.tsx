@@ -3,6 +3,7 @@ import { ArticleList } from "../../../common/article";
 import type { ArticleItem } from "../../../common/article/ArticleModel";
 import type { GridColumnDef } from "../../../common/grid";
 import { Button, ListPageShell } from "../../../common/ui";
+import { OfficialAction } from "../../officialPermission";
 import {
   MEMBER_EVENT_TYPE_OPTIONS,
   MEMBER_NEWS_BASE_PATH,
@@ -36,9 +37,9 @@ const eventTypeColumn: GridColumnDef = {
 
 export default function MemberList() {
   const actions = (
-    <Button asChild>
+    <OfficialAction programId="PROGRAM_MEMBER" action="CREATE"><Button asChild>
       <Link to={`${MEMBER_NEWS_BASE_PATH}/write`}>글쓰기</Link>
-    </Button>
+    </Button></OfficialAction>
   );
 
   return (

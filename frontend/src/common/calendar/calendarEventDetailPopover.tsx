@@ -9,8 +9,8 @@ interface CalendarEventDetailPopoverProps {
   anchor: HTMLElement | null;
   occurrence: CalendarEventOccurrence | null;
   onClose: () => void;
-  onEdit: (occ: CalendarEventOccurrence) => void;
-  onDelete: (occ: CalendarEventOccurrence) => boolean | void | Promise<boolean | void>;
+  onEdit?: (occ: CalendarEventOccurrence) => void;
+  onDelete?: (occ: CalendarEventOccurrence) => boolean | void | Promise<boolean | void>;
 }
 
 export function CalendarEventDetailPopover({
@@ -29,7 +29,7 @@ export function CalendarEventDetailPopover({
   }, [occurrence?.event.id]);
 
   async function handleDelete() {
-    if (!occurrence) return;
+    if (!occurrence || !onDelete) return;
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -68,10 +68,10 @@ export function CalendarEventDetailPopover({
               <h3 className="text-base font-semibold leading-tight">{occurrence.event.title}</h3>
             </div>
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(occurrence)} aria-label="수정">
+              {onEdit && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(occurrence)} aria-label="수정">
                 <Pencil className="h-3.5 w-3.5" />
-              </Button>
-              <Button
+              </Button>}
+              {onDelete && <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
@@ -80,7 +80,7 @@ export function CalendarEventDetailPopover({
                 aria-label="삭제"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              </Button>}
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label="닫기">
                 <X className="h-3.5 w-3.5" />
               </Button>

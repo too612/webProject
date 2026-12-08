@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, Clock, MapPin, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthPermission } from "../../../common/auth/authPermission";
 import {
+  AsyncFeedback,
   Button,
   FormPageShell,
   Input,
@@ -48,9 +49,9 @@ export default function WorshipTimeWrite() {
     saveWorshipTimeItems,
     removeWorshipTimeItems,
   } = useWorshipTimeItems();
-  const { hasAction } = useAuthPermission("PROGRAM_HOME");
-  const canEdit = hasAction("edit");
-  const canDelete = hasAction("delete");
+  const permission = useAuthPermission("PROGRAM_WORSHIP_TIME");
+  const canEdit = permission.hasAction("edit");
+  const canDelete = permission.hasAction("delete");
   const [editItems, setEditItems] = useState<EditItem[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const nextKey = useRef(0);
@@ -138,6 +139,14 @@ export default function WorshipTimeWrite() {
       );
     }
   };
+
+  if (permission.loading || permission.error) {
+    return (
+      <FormPageShell>
+        <AsyncFeedback loading={permission.loading} error={permission.error ?? ""} onRetry={permission.reload} />
+      </FormPageShell>
+    );
+  }
 
   if (!canEdit) {
     return <Navigate to="/worship/time" replace />;

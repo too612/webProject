@@ -194,7 +194,7 @@ class AttachmentServiceTest {
 
     @Test
     void editorAndLegacyImmediateUploadKeepTheirOwnUsage() {
-        var controller = new AttachmentController(service);
+        var controller = new AttachmentController(service, mock(com.main.app.common.auth.PermissionService.class));
         var editor = transaction(false).execute(status ->
                 controller.uploadFile("post", "temp", imageFile("image.png"), "editor").getBody().getData());
         var legacy = transaction(false).execute(status ->
@@ -207,7 +207,7 @@ class AttachmentServiceTest {
 
     @Test
     void immediatePostUploadCannotBypassTheBoardAttachmentLimit() {
-        var controller = new AttachmentController(service);
+        var controller = new AttachmentController(service, mock(com.main.app.common.auth.PermissionService.class));
         for (String usage : List.of("attachment", "other", "")) {
             assertThatThrownBy(() -> transaction(false).executeWithoutResult(status ->
                     controller.uploadFile("post", "42", file("one.txt"), usage)))
@@ -604,7 +604,7 @@ class AttachmentServiceTest {
         file.setFilePath(legacy.toString());
         when(mapper.selectFile(scope, 14L)).thenReturn(file);
 
-        var response = new AttachmentController(service).downloadFile(14L);
+        var response = new AttachmentController(service, mock(com.main.app.common.auth.PermissionService.class)).downloadFile(14L);
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("legacy");

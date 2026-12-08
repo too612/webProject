@@ -10,8 +10,10 @@ import { articleApi } from "../../../common/article/ArticleApi";
 import type { ArticleItem } from "../../../common/article/ArticleModel";
 import { useArticle } from "../../../common/article/ArticleHook";
 import { Button, ListPageShell } from "../../../common/ui";
+import { useAuthPermission } from "../../../common/auth/authPermission";
 
 export default function BannerList() {
+  const { hasAction } = useAuthPermission("PROGRAM_BANNER");
   const [refreshKey, setRefreshKey] = useState(0);
   const navigate = useNavigate();
   const { loadList, page, searchType, keyword } = useArticle();
@@ -69,7 +71,7 @@ export default function BannerList() {
   };
 
   const actions = (
-    <Button asChild>
+    hasAction("CREATE") && <Button asChild>
       <Link to={`/news/banner/write?type=${filterType}`}>배너등록</Link>
     </Button>
   );
@@ -95,7 +97,7 @@ export default function BannerList() {
 
   return (
     <ListPageShell actions={actions}>
-      <ArticleList menuKey="BANNER" templateCode={filterType} basePath="/news/banner" onGalleryEditClick={handleEditClick} onGalleryDeleteClick={handleDeleteClick} onReorderSlides={handleReorderSlides} enableDragDrop={filterType === "SLIDE"} refreshKey={refreshKey} hideDefaultWriteButton headerExtra={headerExtra} />
+      <ArticleList menuKey="BANNER" templateCode={filterType} basePath="/news/banner" onGalleryEditClick={hasAction("UPDATE") ? handleEditClick : undefined} onGalleryDeleteClick={hasAction("DELETE") ? handleDeleteClick : undefined} onReorderSlides={hasAction("UPDATE") ? handleReorderSlides : undefined} enableDragDrop={filterType === "SLIDE" && hasAction("UPDATE")} refreshKey={refreshKey} hideDefaultWriteButton headerExtra={headerExtra} />
     </ListPageShell>
   );
 }

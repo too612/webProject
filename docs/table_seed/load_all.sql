@@ -63,7 +63,8 @@ BEGIN
         'hrm_person', 'hrm_person_concurrent', 'hrm_person_assignment',
         'hrm_reorganization', 'hrm_worship_time', 'org_history_year',
         'org_history_event', 'sys_country', 'sys_country_code', 'sys_menu',
-        'sys_program', 'sys_role', 'sys_role_program_permission',
+        'sys_program', 'sys_role', 'sys_program_action', 'sys_role_program_action',
+        'sys_user_program_action', 'sys_permission_history',
         'sys_scheduler_job', 'sys_scheduler_history', 'sys_terms_policy',
         'sys_user', 'sys_user_role', 'sys_user_terms_consent'
     ]
@@ -97,8 +98,10 @@ $check$;
 \ir sys_user_terms_consent_seed.sql
 \ir sys_role_seed.sql
 \ir sys_program_seed.sql
-\ir sys_role_program_permission_seed.sql
+\ir sys_program_action_seed.sql
+\ir sys_role_program_action_seed.sql
 \ir sys_user_role_seed.sql
+\ir sys_user_program_action_seed.sql
 \ir sys_menu_seed.sql
 \ir sys_scheduler_job_seed.sql
 \ir sys_scheduler_history_seed.sql

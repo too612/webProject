@@ -9,6 +9,7 @@ import { ArticleList } from "../../../common/article";
 import type { GridColumnDef } from "../../../common/grid";
 import { Link } from "react-router-dom";
 import { Button, ListPageShell } from "../../../common/ui";
+import { OfficialAction } from "../../officialPermission";
 
 const WORSHIP_TYPE_LABEL_MAP: Record<string, string> = {
   SUNDAY: "주일예배",
@@ -50,9 +51,9 @@ const worshipTypeColumn: GridColumnDef = {
 
 export default function SermonsList() {
   const actions = (
-    <Button asChild>
+    <OfficialAction programId="PROGRAM_SERMONS" action="CREATE"><Button asChild>
       <Link to="/worship/sermons/write">글쓰기</Link>
-    </Button>
+    </Button></OfficialAction>
   );
 
   return (

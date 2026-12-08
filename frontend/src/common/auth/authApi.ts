@@ -1,6 +1,6 @@
 import client from "../../common/api/api.client";
 import type { ApiResponse } from "../../common/api/api.types";
-import type { ServiceAccess, UserType } from "./authModel";
+import type { PermissionEntry, ServiceAccess, UserType } from "./authModel";
 import { getApiErrorMessage } from "../api/apiError";
 
 type GetCurrentUserApiResponse = UserType;
@@ -24,6 +24,18 @@ export function getServiceAccess(session: CheckSessionApiResponse): ServiceAcces
 }
 
 export const authApi = {
+  getProgramPermission: async (programId: string): Promise<PermissionEntry> => {
+    const response = await client.get<ApiResponse<PermissionEntry>>(
+      `/auth/permissions/programs/${encodeURIComponent(programId)}`,
+    );
+    const entry = response.data.data;
+    if (!response.data.success || entry?.programId !== programId || !Array.isArray(entry.actions)
+      || !entry.actions.every((action) => typeof action === "string" && /^[A-Z][A-Z0-9_]*$/.test(action))) {
+      throw new Error("프로그램 권한 응답이 올바르지 않습니다.");
+    }
+    return entry;
+  },
+
   logout: async (): Promise<boolean> => {
     try {
       await client.post("/auth/logout");

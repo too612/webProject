@@ -7,6 +7,7 @@ import { Navigate, type RouteObject } from "react-router-dom";
 import MainLayout from "../layouts/shared/MainLayout";
 import SubmenuLayout from "../layouts/site/SubmenuLayout";
 import ProtectedRoute from "./ProtectedRoute";
+import { OfficialArticleWrite } from "../official/officialPermission";
 
 const OfficialIndexPage = lazy(
   () => import("../official/index/officialIndexPage"),
@@ -131,7 +132,7 @@ export const officialRoutes: RouteObject[] = [
           { path: "live", element: <LivePage /> },
           { path: "sermons", element: <SermonsList /> },
           { path: "sermons/view", element: <SermonsView /> },
-          { path: "sermons/write", element: <ProtectedRoute><SermonsWrite /></ProtectedRoute> },
+          { path: "sermons/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_SERMONS"><SermonsWrite /></OfficialArticleWrite></ProtectedRoute> },
         ],
       },
       {
@@ -153,13 +154,13 @@ export const officialRoutes: RouteObject[] = [
             element: <SchoolPage />,
           },
           { path: "school/view", element: <SchoolView /> },
-          { path: "school/write", element: <ProtectedRoute><SchoolWrite /></ProtectedRoute> },
+          { path: "school/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_SCHOOL"><SchoolWrite /></OfficialArticleWrite></ProtectedRoute> },
           {
             path: "youth",
             element: <YouthPage />,
           },
           { path: "youth/view", element: <YouthView /> },
-          { path: "youth/write", element: <ProtectedRoute><YouthWrite /></ProtectedRoute> },
+          { path: "youth/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_YOUTH"><YouthWrite /></OfficialArticleWrite></ProtectedRoute> },
         ],
       },
       {
@@ -168,23 +169,23 @@ export const officialRoutes: RouteObject[] = [
         children: [
           { path: "notice", element: <NoticeList /> },
           { path: "notice/view", element: <NoticeView /> },
-          { path: "notice/write", element: <ProtectedRoute><NoticeWrite /></ProtectedRoute> },
+          { path: "notice/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_NOTICE"><NoticeWrite /></OfficialArticleWrite></ProtectedRoute> },
           { path: "gallery", element: <GalleryList /> },
           { path: "gallery/view", element: <GalleryView /> },
-          { path: "gallery/write", element: <ProtectedRoute><GalleryWrite /></ProtectedRoute> },
+          { path: "gallery/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_GALLERY"><GalleryWrite /></OfficialArticleWrite></ProtectedRoute> },
           { path: "bulletin", element: <BulletinList /> },
           { path: "bulletin/view", element: <BulletinView /> },
-          { path: "bulletin/write", element: <ProtectedRoute><BulletinWrite /></ProtectedRoute> },
+          { path: "bulletin/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_BULLETIN"><BulletinWrite /></OfficialArticleWrite></ProtectedRoute> },
           { path: "member", element: <MemberList /> },
           { path: "member/view", element: <MemberView /> },
-          { path: "member/write", element: <ProtectedRoute><MemberWrite /></ProtectedRoute> },
+          { path: "member/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_MEMBER"><MemberWrite /></OfficialArticleWrite></ProtectedRoute> },
           // ★ 배너 관리
           { path: "banner", element: <BannerList /> },
           { path: "banner/view", element: <BannerView /> },
-          { path: "banner/write", element: <ProtectedRoute><BannerWrite /></ProtectedRoute> },
+          { path: "banner/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_BANNER"><BannerWrite /></OfficialArticleWrite></ProtectedRoute> },
           { path: "mission", element: <MissionPage /> },
           { path: "mission/view", element: <MissionView /> },
-          { path: "mission/write", element: <ProtectedRoute><MissionWrite /></ProtectedRoute> },
+          { path: "mission/write", element: <ProtectedRoute><OfficialArticleWrite programId="PROGRAM_MISSION"><MissionWrite /></OfficialArticleWrite></ProtectedRoute> },
           { path: "nextsteps", element: <NextstepsPage /> },
           { path: "eventcalendar", element: <EventCalendarPage /> },
         ],

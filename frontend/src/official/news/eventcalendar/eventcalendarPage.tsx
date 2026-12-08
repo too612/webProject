@@ -10,6 +10,7 @@ import { DetailPageShell } from "../../../common/ui";
 import { EventCalendar } from "../../../common/calendar";
 import type { EventFormValues } from "../../../common/calendar";
 import { useEventCalendar } from "./eventcalendarHook";
+import { useAuthPermission } from "../../../common/auth/authPermission";
 import {
   toCalendarCategories,
   toCalendarEvents,
@@ -21,6 +22,7 @@ import {
  ****************************************************************************************************/
 
 export default function EventCalendarPage() {
+  const { hasAction } = useAuthPermission("PROGRAM_EVENTCALENDAR");
   const { events, categories, loading, error, loadAll, saveEvent, removeEvent } =
     useEventCalendar();
 
@@ -60,7 +62,7 @@ export default function EventCalendarPage() {
         </p>
       ) : (
         <div className="h-[min(72vh,760px)] min-h-[420px] sm:min-h-[520px]">
-          <EventCalendar categories={calendarCategories} events={calendarEvents} onCreateEvent={handleSave} onUpdateEvent={handleSave} onDeleteEvent={handleDelete} />
+          <EventCalendar categories={calendarCategories} events={calendarEvents} onCreateEvent={hasAction("CREATE") ? handleSave : undefined} onUpdateEvent={hasAction("UPDATE") ? handleSave : undefined} onDeleteEvent={hasAction("DELETE") ? handleDelete : undefined} />
         </div>
       )}
     </DetailPageShell>

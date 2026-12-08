@@ -12,7 +12,7 @@ interface CalendarHeaderProps {
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
-  onCreateEvent: () => void;
+  onCreateEvent?: () => void;
   onMonthSelect: (year: number, month: number) => void;
 }
 
@@ -136,10 +136,10 @@ export function CalendarHeader({
             </button>
           ))}
         </div>
-        <Button size="sm" onClick={onCreateEvent} className="gap-1.5 rounded-lg bg-slate-700 text-white hover:bg-slate-600">
+        {onCreateEvent && <Button size="sm" onClick={onCreateEvent} className="gap-1.5 rounded-lg bg-slate-700 text-white hover:bg-slate-600">
           <Plus className="h-4 w-4" />
           새 일정
-        </Button>
+        </Button>}
       </div>
     </div>
   );

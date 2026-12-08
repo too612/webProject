@@ -62,11 +62,11 @@ export default function PastorPage() {
   const resetAttachments = profileImageAttachment.reset;
 
   // 버튼을 표시하거나 활성화할 때 사용할 화면 권한을 확인한다.
-  const { hasAction } = useAuthPermission("PROGRAM_HOME");
-  const canEdit = hasAction("edit");
-  const canSave = hasAction("save");
-  const canCancel = hasAction("cancel");
-  const canDeleteAction = hasAction("delete");
+  const permission = useAuthPermission("PROGRAM_PASTOR");
+  const saveAction = info ? "UPDATE" : "CREATE";
+  const canEdit = permission.hasAction(saveAction);
+  const canSave = permission.hasAction(saveAction);
+  const canDeleteAction = permission.hasAction("DELETE");
 
   // 현재 상태를 바탕으로 화면에 표시할 방식, 이미지 URL, 스타일을 계산한다.
   const selectedDisplayMode = resolveDisplayMode(form.displayMode);
@@ -220,20 +220,22 @@ export default function PastorPage() {
     <div className="flex items-center gap-2">
       {/* 조회·편집 상태에 맞는 버튼 */}
       {!isEditMode && canEdit && (
-        <Button data-action="edit" onClick={handleEditStart} disabled={loading || !isProfileReady}>
+        <Button data-action={saveAction} onClick={handleEditStart} disabled={loading || !isProfileReady}>
           편집
         </Button>
       )}
       {isEditMode && (
         <>
-          <Button data-action="save" onClick={handleSave} disabled={loading || !canSave}>
-            저장
-          </Button>
-          <Button data-action="cancel" variant="outline" onClick={handleEditCancel} disabled={loading || !canCancel}>
+          {canSave && (
+            <Button data-action={saveAction} onClick={handleSave} disabled={loading}>
+              저장
+            </Button>
+          )}
+          <Button data-action="cancel" variant="outline" onClick={handleEditCancel} disabled={loading}>
             취소
           </Button>
-          {info && (
-            <Button data-action="delete" variant="destructive" onClick={handleDelete} disabled={loading || !canDeleteAction}>
+          {info && canDeleteAction && (
+            <Button data-action="DELETE" variant="destructive" onClick={handleDelete} disabled={loading || !canDeleteAction}>
               삭제
             </Button>
           )}
@@ -244,6 +246,7 @@ export default function PastorPage() {
 
   return (
     <DetailPageShell actions={actions}>
+      <AsyncFeedback error={permission.error ?? ""} onRetry={permission.reload} />
       {/* 조회 상태와 작업 메시지 */}
       {!isEditMode && (
         <AsyncFeedback loading={loading && !isProfileReady} loadingMessage="담임목사 정보를 불러오는 중..." error={loadError ?? ""} onRetry={() => { void loadProfile(); }} />

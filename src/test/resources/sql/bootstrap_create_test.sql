@@ -23,8 +23,8 @@ DECLARE
     sequence_last bigint;
     sequence_called boolean;
 BEGIN
-    IF (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') <> 49 THEN
-        RAISE EXCEPTION 'Expected 49 application tables';
+    IF (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') <> 48 THEN
+        RAISE EXCEPTION 'Expected 48 application tables';
     END IF;
     IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tableowner <> 'church_owner')
        OR NOT has_table_privilege('church_app', 'public.com_corp', 'SELECT')
@@ -32,6 +32,9 @@ BEGIN
        OR NOT has_table_privilege('church_app', 'public.com_corp', 'UPDATE')
        OR NOT has_table_privilege('church_app', 'public.com_corp', 'DELETE')
        OR has_table_privilege('church_app', 'public.com_corp', 'TRUNCATE')
+       OR has_table_privilege('church_app', 'public.sys_permission_history', 'UPDATE')
+       OR has_table_privilege('church_app', 'public.sys_permission_history', 'DELETE')
+       OR has_table_privilege('church_app', 'public.sys_permission_history', 'TRUNCATE')
        OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE oid = 'public.fn_sys_user_terms_consent_snapshot()'::regprocedure
                       AND pg_get_userbyid(proowner) = 'church_owner')
        OR NOT has_sequence_privilege('church_app', pg_get_serial_sequence('public.sys_user', 'user_seq'), 'USAGE') THEN

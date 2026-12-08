@@ -28,7 +28,7 @@ class AttachmentZipTest {
         var second = file(2L, "folder\\second.txt", Files.writeString(directory.resolve("two"), "second"));
         when(service.getFileList("post", "42")).thenReturn(List.of(first, second));
 
-        var response = new AttachmentController(service).downloadZip("post", "42");
+        var response = new AttachmentController(service, mock(com.main.app.common.auth.PermissionService.class)).downloadZip("post", "42");
         var output = new ByteArrayOutputStream();
         response.getBody().writeTo(output);
         try (var zip = new ZipInputStream(new ByteArrayInputStream(output.toByteArray()))) {
@@ -47,7 +47,7 @@ class AttachmentZipTest {
                 file(1L, "first.txt", Files.writeString(directory.resolve("one"), "first")),
                 file(2L, "missing.txt", directory.resolve("missing"))));
 
-        assertThatThrownBy(() -> new AttachmentController(service).downloadZip("post", "42"))
+        assertThatThrownBy(() -> new AttachmentController(service, mock(com.main.app.common.auth.PermissionService.class)).downloadZip("post", "42"))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
     }
 

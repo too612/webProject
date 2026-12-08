@@ -31,6 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import org.springframework.web.server.ResponseStatusException;
 
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.auth.PermissionService;
 import com.main.app.common.attachment.dto.AttachmentDto;
 
 import lombok.extern.slf4j.Slf4j;
@@ -41,8 +42,10 @@ import lombok.extern.slf4j.Slf4j;
 public class AttachmentController {
 
     private final AttachmentService attachmentService;
-    public AttachmentController(AttachmentService attachmentService) {
+    private final PermissionService permissionService;
+    public AttachmentController(AttachmentService attachmentService, PermissionService permissionService) {
         this.attachmentService = attachmentService;
+        this.permissionService = permissionService;
     }
 
     /**
@@ -59,6 +62,7 @@ public class AttachmentController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "fileUsage", defaultValue = "attachment") String fileUsage) {
 
+        if ("pastor".equals(pgmId)) permissionService.requirePermission("PROGRAM_PASTOR", "CREATE", "UPDATE");
         AttachmentDto saved = attachmentService.uploadFile(pgmId, refId, file, null, fileUsage);
         return ResponseEntity.ok(ApiResponse.ok(saved, "파일이 업로드되었습니다."));
     }
@@ -185,6 +189,10 @@ public class AttachmentController {
      */
     @DeleteMapping("/{fileId}")
     public ResponseEntity<ApiResponse<Void>> deleteFile(@PathVariable("fileId") Long fileId) {
+        AttachmentDto target = attachmentService.getFile(fileId);
+        if (target != null && "pastor".equals(target.getPgmId())) {
+            permissionService.requirePermission("PROGRAM_PASTOR", "UPDATE");
+        }
         boolean deleted = attachmentService.softDeleteFile(fileId);
         if (!deleted) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)

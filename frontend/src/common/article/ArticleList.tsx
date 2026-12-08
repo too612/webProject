@@ -653,7 +653,7 @@ export function ArticleList({
         </div>
 
         <div className="sm:hidden flex justify-end">
-          {btn.write?.visible !== false && (
+          {!hideDefaultWriteButton && btn.write?.visible !== false && (
             <Button asChild>
               <Link id={btn.write?.id || "btn_write"} to={`${basePath}/write`}>
                 {btn.write?.label || "글쓰기"}

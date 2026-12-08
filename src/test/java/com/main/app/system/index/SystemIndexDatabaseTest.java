@@ -22,7 +22,7 @@ class SystemIndexDatabaseTest {
     @Test
     void inspectDocumentedSourcesWithoutChangingData() {
         for (String table : new String[] {"sys_menu", "com_code", "sys_role", "sys_program",
-                "sys_role_program_permission"}) {
+                "sys_role_program_action"}) {
             boolean exists = Boolean.TRUE.equals(jdbcTemplate.queryForObject(
                     "SELECT to_regclass(?) IS NOT NULL", Boolean.class, table));
             assertThat(exists).as("Required system source %s exists", table).isTrue();
@@ -31,7 +31,7 @@ class SystemIndexDatabaseTest {
                     WHERE table_schema = current_schema() AND table_name = ?
                     ORDER BY ordinal_position
                     """, String.class, table);
-            assertThat(columns).contains("reg_dtm", "upd_dtm");
+            assertThat(columns).contains(table.equals("sys_role_program_action") ? "created_at" : "reg_dtm");
         }
     }
 
@@ -57,7 +57,6 @@ class SystemIndexDatabaseTest {
                 .isEqualTo(data.getProgramCount());
         assertThat(data.getProgramStatus().stream().filter(item -> item.getLabel().equals("사용"))
                 .mapToLong(SystemIndexDto.Distribution::getCount).sum()).isEqualTo(data.getActiveProgramCount());
-        assertThat(data.getRoleCoverage()).hasSize(Math.toIntExact(data.getActiveRoleCount()));
         assertThat(data.getRoleCoverage()).allSatisfy(item -> {
             assertThat(item.getLabel()).isNotBlank();
             assertThat(item.getReadCount()).isBetween(0L, data.getActiveProgramCount());
@@ -65,12 +64,24 @@ class SystemIndexDatabaseTest {
         });
         var permissions = jdbcTemplate.queryForList("""
                 SELECT r.role_name AS label,
-                       (SELECT COUNT(*) FROM sys_role_program_permission a JOIN sys_program p USING (program_id)
-                         WHERE a.role_id = r.role_id AND a.is_open AND p.is_active AND a.can_read) AS read_count,
-                       (SELECT COUNT(*) FROM sys_role_program_permission a JOIN sys_program p USING (program_id)
-                         WHERE a.role_id = r.role_id AND a.is_open AND p.is_active AND a.can_write) AS write_count
-                  FROM sys_role r WHERE r.is_active ORDER BY r.sort_order, r.role_id
+                       (SELECT COUNT(*) FROM sys_role_program_action a
+                        JOIN sys_program p USING (tenant_id,branch_id,program_id)
+                        JOIN sys_program_action pa USING (tenant_id,branch_id,program_id,action_code)
+                         WHERE a.tenant_id=r.tenant_id AND a.branch_id=r.branch_id AND a.role_id=r.role_id
+                           AND a.is_allowed AND NOT a.is_deleted AND p.is_active AND NOT p.is_deleted
+                           AND p.open_status_code='ACTIVE' AND pa.is_active AND NOT pa.is_deleted
+                           AND a.action_code='READ') AS read_count,
+                       (SELECT COUNT(*) FROM sys_role_program_action a
+                        JOIN sys_program p USING (tenant_id,branch_id,program_id)
+                        JOIN sys_program_action pa USING (tenant_id,branch_id,program_id,action_code)
+                         WHERE a.tenant_id=r.tenant_id AND a.branch_id=r.branch_id AND a.role_id=r.role_id
+                           AND a.is_allowed AND NOT a.is_deleted AND p.is_active AND NOT p.is_deleted
+                           AND p.open_status_code='ACTIVE' AND pa.is_active AND NOT pa.is_deleted
+                           AND a.action_code='CREATE') AS write_count
+                  FROM sys_role r WHERE r.is_active AND NOT r.is_deleted
+                  ORDER BY r.sort_order,r.role_id,r.tenant_id,r.branch_id
                 """);
+        assertThat(data.getRoleCoverage()).hasSize(permissions.size());
         for (int i = 0; i < permissions.size(); i++) {
             var expected = permissions.get(i);
             var actual = data.getRoleCoverage().get(i);

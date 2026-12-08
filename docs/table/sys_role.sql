@@ -8,6 +8,9 @@ CREATE TABLE public.sys_role (
 	sort_order int4 DEFAULT 0 NOT NULL,
 	is_active bool DEFAULT true NOT NULL,
 	description text NULL,
+	parent_role_id varchar(30) NULL,
+	is_permission_admin boolean NOT NULL DEFAULT false,
+	can_assign_children boolean NOT NULL DEFAULT false,
 	reg_user varchar(50) NOT NULL,
 	reg_dtm timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	reg_ip inet NULL,
@@ -25,6 +28,7 @@ CREATE TABLE public.sys_role (
 	updated_ip inet GENERATED ALWAYS AS (upd_ip) STORED,
 
 	-- CHECK
+	CONSTRAINT ck_sys_role_parent CHECK (parent_role_id IS NULL OR parent_role_id != role_id),
 	CONSTRAINT ck_sys_role_creator CHECK (length(trim(created_by)) > 0),
 	CONSTRAINT ck_sys_role_deletion CHECK (
 		(NOT is_deleted AND deleted_at IS NULL AND deleted_by IS NULL)
@@ -46,6 +50,9 @@ COMMENT ON COLUMN public.sys_role.role_name IS '권한명';
 COMMENT ON COLUMN public.sys_role.sort_order IS '정렬 순서';
 COMMENT ON COLUMN public.sys_role.is_active IS '사용 여부';
 COMMENT ON COLUMN public.sys_role.description IS '권한 설명';
+COMMENT ON COLUMN public.sys_role.parent_role_id IS '같은 기관·사업장 내 상위 역할; 권한 상속 없이 표시 및 직계 하위 역할 부여 범위에 사용';
+COMMENT ON COLUMN public.sys_role.is_permission_admin IS '현재 기관·사업장 중앙 권한관리 여부; 일반 프로그램 권한은 자동 부여하지 않음';
+COMMENT ON COLUMN public.sys_role.can_assign_children IS '직계 하위 비관리자 역할의 신규 사용자 연결 부여 허용 여부';
 COMMENT ON COLUMN public.sys_role.reg_user IS '등록자';
 COMMENT ON COLUMN public.sys_role.reg_dtm IS '등록일시';
 COMMENT ON COLUMN public.sys_role.reg_ip IS '등록 IP';

@@ -59,6 +59,7 @@
 		   AND branch_id = #{ctxBranchId}
 		   AND NOT is_deleted
 		   AND is_active
+		   AND pastor_profile_deleted
 	</update>
 
 	<update id="updateProfile">

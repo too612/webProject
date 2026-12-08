@@ -1,49 +1,242 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.main.app.common.auth.PermissionMapper">
-
-    <resultMap id="userPermissionResultMap" type="com.main.app.common.auth.dto.UserPermissionDto">
-        <result property="programId" column="program_id"/>
-        <result property="programName" column="program_name"/>
-        <result property="canRead" column="can_read"/>
-        <result property="canWrite" column="can_write"/>
-        <result property="canUpdate" column="can_update"/>
-        <result property="canDelete" column="can_delete"/>
-        <result property="isOpen" column="is_open"/>
-    </resultMap>
-
-    <select id="selectRoleIdsByUserId" resultType="String">
-        SELECT ur.role_id
-          FROM sys_user_role ur
-          JOIN sys_user u ON u.tenant_id = ur.tenant_id AND u.branch_id = ur.branch_id AND u.user_id = ur.user_id
-          JOIN sys_role r ON r.tenant_id = ur.tenant_id AND r.branch_id = ur.branch_id AND r.role_id = ur.role_id
-         WHERE ur.tenant_id = #{scope.tenantId} AND ur.branch_id = #{scope.branchId}
-           AND ur.user_id = #{userId}
-           AND ur.is_active AND NOT ur.is_deleted AND u.use_yn = 'Y' AND NOT u.is_deleted
-           AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
-           AND r.is_active AND NOT r.is_deleted
+    <sql id="scope">
+        tenant_id = #{scope.tenantId} AND branch_id = #{scope.branchId}
+    </sql>
+    <sql id="activeUser">
+        SELECT u.user_seq, u.user_id FROM sys_user u
+        JOIN com_corp c ON c.tenant_id = u.tenant_id AND c.branch_id = u.branch_id
+        WHERE u.tenant_id = #{scope.tenantId} AND u.branch_id = #{scope.branchId}
+          AND u.user_id = #{userId} AND u.use_yn = 'Y' AND NOT u.is_deleted
+          AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
+          AND c.is_active AND NOT c.is_deleted
+    </sql>
+    <sql id="activeRoles">
+        SELECT r.* FROM sys_role r
+        JOIN sys_user_role ur ON ur.tenant_id = r.tenant_id AND ur.branch_id = r.branch_id AND ur.role_id = r.role_id
+        WHERE r.tenant_id = #{scope.tenantId} AND r.branch_id = #{scope.branchId}
+          AND ur.user_id IN (SELECT user_id FROM active_user)
+          AND ur.is_active AND NOT ur.is_deleted AND r.is_active AND NOT r.is_deleted
+    </sql>
+    <select id="selectActiveUserSeq" resultType="Long">
+        SELECT user_seq FROM (<include refid="activeUser"/>) active_user
     </select>
-
-    <select id="selectEffectivePermissionsByUserId" resultMap="userPermissionResultMap">
-        SELECT p.program_id,
-               p.program_name,
-               rpp.can_read,
-               rpp.can_write,
-               rpp.can_update,
-               rpp.can_delete,
-               rpp.is_open
-          FROM sys_user_role ur
-          JOIN sys_user u ON u.tenant_id = ur.tenant_id AND u.branch_id = ur.branch_id AND u.user_id = ur.user_id
-          JOIN sys_role r ON r.tenant_id = ur.tenant_id AND r.branch_id = ur.branch_id AND r.role_id = ur.role_id
-          JOIN sys_role_program_permission rpp
-            ON ur.tenant_id = rpp.tenant_id AND ur.branch_id = rpp.branch_id AND ur.role_id = rpp.role_id
-          JOIN sys_program p
-            ON p.tenant_id = rpp.tenant_id AND p.branch_id = rpp.branch_id AND p.program_id = rpp.program_id
-         WHERE ur.tenant_id = #{scope.tenantId} AND ur.branch_id = #{scope.branchId}
-           AND ur.user_id = #{userId}
-           AND ur.is_active AND NOT ur.is_deleted AND u.use_yn = 'Y' AND NOT u.is_deleted
-           AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
-           AND r.is_active AND NOT r.is_deleted
-           AND NOT rpp.is_deleted AND p.is_active AND NOT p.is_deleted
+    <select id="selectTargetUserSeq" resultType="Long">
+        SELECT user_seq FROM sys_user WHERE <include refid="scope"/> AND user_id = #{userId} AND NOT is_deleted
+    </select>
+    <select id="selectRoleIdsByUserId" resultType="String">
+        WITH active_user AS (<include refid="activeUser"/>),
+             active_roles AS (<include refid="activeRoles"/>)
+        SELECT role_id FROM active_roles ORDER BY sort_order, role_id
+    </select>
+    <select id="selectPermissionAdmin" resultType="boolean">
+        WITH active_user AS (<include refid="activeUser"/>),
+             active_roles AS (<include refid="activeRoles"/>)
+        SELECT EXISTS (SELECT 1 FROM active_roles WHERE is_permission_admin)
+    </select>
+    <select id="selectEffectivePermissionsByUserId" resultType="com.main.app.common.auth.dto.UserPermissionDto">
+        WITH active_user AS (<include refid="activeUser"/>),
+             active_roles AS (<include refid="activeRoles"/>),
+             grants AS (
+                 SELECT g.program_id, g.action_code FROM sys_role_program_action g
+                 JOIN active_roles r ON r.role_id = g.role_id
+                 WHERE g.tenant_id = #{scope.tenantId} AND g.branch_id = #{scope.branchId}
+                   AND g.is_allowed AND NOT g.is_deleted
+                 UNION
+                 SELECT g.program_id, g.action_code FROM sys_user_program_action g
+                 JOIN active_user u ON u.user_seq = g.user_seq
+                 WHERE g.tenant_id = #{scope.tenantId} AND g.branch_id = #{scope.branchId}
+                   AND g.is_allowed AND NOT g.is_deleted
+             )
+        SELECT DISTINCT p.program_id AS "programId", p.program_name AS "programName", a.action_code AS "actionCode"
+        FROM grants g
+        JOIN sys_program p ON p.tenant_id = #{scope.tenantId} AND p.branch_id = #{scope.branchId}
+                          AND p.program_id = g.program_id
+        JOIN sys_program_action a ON a.tenant_id = p.tenant_id AND a.branch_id = p.branch_id
+                                 AND a.program_id = p.program_id AND a.action_code = g.action_code
+        WHERE p.is_active AND NOT p.is_deleted AND p.open_status_code = 'ACTIVE'
+          AND a.is_active AND NOT a.is_deleted
+        ORDER BY p.program_id, a.action_code
+    </select>
+    <select id="lockScope" resultType="Long" useCache="false" flushCache="true">
+        SELECT branch_id FROM com_corp WHERE <include refid="scope"/> AND is_active AND NOT is_deleted FOR UPDATE
+    </select>
+    <select id="countPermissionAdmins" resultType="int" useCache="false">
+        SELECT COUNT(DISTINCT u.user_seq)
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.tenant_id = u.tenant_id AND ur.branch_id = u.branch_id AND ur.user_id = u.user_id
+        JOIN sys_role r ON r.tenant_id = ur.tenant_id AND r.branch_id = ur.branch_id AND r.role_id = ur.role_id
+        WHERE u.tenant_id = #{scope.tenantId} AND u.branch_id = #{scope.branchId}
+          AND u.use_yn = 'Y' AND NOT u.is_deleted
+          AND (u.lock_expires_at IS NULL OR u.lock_expires_at &lt;= CURRENT_TIMESTAMP)
+          AND ur.is_active AND NOT ur.is_deleted AND r.is_active AND NOT r.is_deleted AND r.is_permission_admin
+    </select>
+    <select id="selectAssignableRoles" resultType="map">
+        WITH active_user AS (<include refid="activeUser"/>),
+             active_roles AS (<include refid="activeRoles"/>)
+        SELECT DISTINCT child.role_id AS "roleId", child.role_name AS "roleName",
+                        child.parent_role_id AS "parentRoleId"
+        FROM sys_role child
+        JOIN active_roles parent ON parent.role_id = child.parent_role_id
+        WHERE child.tenant_id = #{scope.tenantId} AND child.branch_id = #{scope.branchId}
+          AND parent.can_assign_children AND child.is_active AND NOT child.is_deleted
+          AND NOT child.is_permission_admin
+        ORDER BY "roleId"
+    </select>
+    <select id="canAssignRole" resultType="boolean">
+        WITH active_user AS (<include refid="activeUser"/>),
+             active_roles AS (<include refid="activeRoles"/>)
+        SELECT EXISTS (
+            SELECT 1 FROM sys_role child JOIN active_roles parent ON parent.role_id = child.parent_role_id
+            WHERE child.tenant_id = #{scope.tenantId} AND child.branch_id = #{scope.branchId}
+              AND child.role_id = #{roleId} AND child.is_active AND NOT child.is_deleted
+              AND NOT child.is_permission_admin AND parent.can_assign_children
+        )
+    </select>
+    <select id="selectCatalog" resultType="map">
+        <choose>
+            <when test="kind == 'program'">
+                SELECT program_id AS "programId", program_name AS "programName", category_code AS "categoryCode",
+                       route_path AS "routePath", sort_order AS "sortOrder", is_active AS active, description
+                FROM sys_program WHERE <include refid="scope"/> AND NOT is_deleted ORDER BY sort_order, program_id
+            </when>
+            <when test="kind == 'role'">
+                SELECT role_id AS "roleId", role_name AS "roleName", parent_role_id AS "parentRoleId",
+                       sort_order AS "sortOrder", is_active AS active, is_permission_admin AS "permissionAdmin",
+                       can_assign_children AS "assignChildren", description
+                FROM sys_role WHERE <include refid="scope"/> AND NOT is_deleted ORDER BY sort_order, role_id
+            </when>
+            <when test="kind == 'program-action'">
+                SELECT program_id AS "programId", action_code AS "actionCode", action_name AS "actionName", is_active AS active
+                FROM sys_program_action WHERE <include refid="scope"/> AND NOT is_deleted ORDER BY program_id, action_code
+            </when>
+            <when test="kind == 'role-action'">
+                SELECT role_id AS "roleId", program_id AS "programId", action_code AS "actionCode", is_allowed AS allowed
+                FROM sys_role_program_action WHERE <include refid="scope"/> AND NOT is_deleted
+                ORDER BY role_id, program_id, action_code
+            </when>
+            <when test="kind == 'user-action'">
+                SELECT u.user_id AS "userId", g.program_id AS "programId", g.action_code AS "actionCode", g.is_allowed AS allowed
+                FROM sys_user_program_action g JOIN sys_user u
+                  ON u.tenant_id = g.tenant_id AND u.branch_id = g.branch_id AND u.user_seq = g.user_seq
+                WHERE g.tenant_id = #{scope.tenantId} AND g.branch_id = #{scope.branchId} AND NOT g.is_deleted
+                ORDER BY u.user_id, g.program_id, g.action_code
+            </when>
+            <otherwise>
+                SELECT user_id AS "userId", role_id AS "roleId", is_active AS active
+                FROM sys_user_role WHERE <include refid="scope"/> AND NOT is_deleted ORDER BY user_id, role_id
+            </otherwise>
+        </choose>
+    </select>
+    <select id="selectRoleHierarchy" resultType="map">
+        SELECT role_id AS "roleId", parent_role_id AS "parentRoleId", is_active AS active
+        FROM sys_role WHERE <include refid="scope"/> AND NOT is_deleted
+    </select>
+    <select id="selectSupportedAction" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM sys_program_action a JOIN sys_program p
+              ON p.tenant_id = a.tenant_id AND p.branch_id = a.branch_id AND p.program_id = a.program_id
+            WHERE a.tenant_id = #{scope.tenantId} AND a.branch_id = #{scope.branchId}
+              AND a.program_id = #{programId} AND a.action_code = #{actionCode}
+              AND a.is_active AND NOT a.is_deleted AND p.is_active AND NOT p.is_deleted
+              AND p.open_status_code = 'ACTIVE'
+        )
+    </select>
+    <select id="selectState" resultType="String">
+        SELECT to_jsonb(t)::text FROM (
+            <choose>
+                <when test="kind == 'program'">
+                    SELECT * FROM sys_program WHERE <include refid="scope"/> AND program_id = #{programId}
+                </when>
+                <when test="kind == 'role'">
+                    SELECT * FROM sys_role WHERE <include refid="scope"/> AND role_id = #{roleId}
+                </when>
+                <when test="kind == 'program-action'">
+                    SELECT * FROM sys_program_action WHERE <include refid="scope"/>
+                        AND program_id = #{programId} AND action_code = #{actionCode}
+                </when>
+                <when test="kind == 'role-action'">
+                    SELECT * FROM sys_role_program_action WHERE <include refid="scope"/>
+                        AND role_id = #{roleId} AND program_id = #{programId} AND action_code = #{actionCode}
+                </when>
+                <when test="kind == 'user-action'">
+                    SELECT g.* FROM sys_user_program_action g JOIN sys_user u
+                      ON u.tenant_id = g.tenant_id AND u.branch_id = g.branch_id AND u.user_seq = g.user_seq
+                    WHERE g.tenant_id = #{scope.tenantId} AND g.branch_id = #{scope.branchId}
+                        AND u.user_id = #{userId} AND g.program_id = #{programId} AND g.action_code = #{actionCode}
+                </when>
+                <otherwise>
+                    SELECT * FROM sys_user_role WHERE <include refid="scope"/> AND user_id = #{userId} AND role_id = #{roleId}
+                </otherwise>
+            </choose>
+        ) t
+    </select>
+    <insert id="setProgram">
+        INSERT INTO sys_program (tenant_id, branch_id, program_id, program_name, category_code, route_path,
+                                 sort_order, is_active, description, reg_user)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{id}, #{data.programName}, #{data.categoryCode},
+                #{data.routePath}, #{data.sortOrder}, #{data.active}, #{data.description}, #{actor})
+        ON CONFLICT (tenant_id, branch_id, program_id) DO UPDATE
+        SET program_name = EXCLUDED.program_name, category_code = EXCLUDED.category_code,
+            route_path = EXCLUDED.route_path, sort_order = EXCLUDED.sort_order,
+            is_active = EXCLUDED.is_active, description = EXCLUDED.description,
+            upd_user = #{actor}, upd_dtm = now()
+        WHERE NOT sys_program.is_deleted
+    </insert>
+    <insert id="setRole">
+        INSERT INTO sys_role (tenant_id, branch_id, role_id, role_name, parent_role_id, sort_order,
+                              is_active, is_permission_admin, can_assign_children, description, reg_user)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{id}, #{data.roleName}, #{data.parentRoleId}, #{data.sortOrder},
+                #{data.active}, #{data.permissionAdmin}, #{data.assignChildren}, #{data.description}, #{actor})
+        ON CONFLICT (tenant_id, branch_id, role_id) DO UPDATE
+        SET role_name = EXCLUDED.role_name, parent_role_id = EXCLUDED.parent_role_id, sort_order = EXCLUDED.sort_order,
+            is_active = EXCLUDED.is_active, is_permission_admin = EXCLUDED.is_permission_admin,
+            can_assign_children = EXCLUDED.can_assign_children, description = EXCLUDED.description,
+            upd_user = #{actor}, upd_dtm = now()
+        WHERE NOT sys_role.is_deleted
+    </insert>
+    <insert id="setProgramAction">
+        INSERT INTO sys_program_action (tenant_id, branch_id, program_id, action_code, action_name, is_active, created_by)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{programId}, #{actionCode}, #{data.actionName}, #{data.active}, #{actor})
+        ON CONFLICT (tenant_id, branch_id, program_id, action_code) DO UPDATE
+        SET action_name = EXCLUDED.action_name, is_active = EXCLUDED.is_active, updated_by = #{actor}, updated_at = now()
+        WHERE NOT sys_program_action.is_deleted
+    </insert>
+    <insert id="setRoleAction">
+        INSERT INTO sys_role_program_action (tenant_id, branch_id, role_id, program_id, action_code, is_allowed, created_by)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{roleId}, #{programId}, #{actionCode}, #{allowed}, #{actor})
+        ON CONFLICT (tenant_id, branch_id, role_id, program_id, action_code) DO UPDATE
+        SET is_allowed = EXCLUDED.is_allowed, updated_by = #{actor}, updated_at = now()
+        WHERE NOT sys_role_program_action.is_deleted
+    </insert>
+    <insert id="setUserAction">
+        INSERT INTO sys_user_program_action (tenant_id, branch_id, user_seq, program_id, action_code, is_allowed, created_by)
+        SELECT #{scope.tenantId}, #{scope.branchId}, user_seq, #{programId}, #{actionCode}, #{allowed}, #{actor}
+        FROM sys_user WHERE <include refid="scope"/> AND user_id = #{userId} AND NOT is_deleted
+        ON CONFLICT (tenant_id, branch_id, user_seq, program_id, action_code) DO UPDATE
+        SET is_allowed = EXCLUDED.is_allowed, updated_by = #{actor}, updated_at = now()
+        WHERE NOT sys_user_program_action.is_deleted
+    </insert>
+    <insert id="setUserRole">
+        INSERT INTO sys_user_role (tenant_id, branch_id, user_id, role_id, is_primary, is_active, reg_user)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{userId}, #{roleId}, false, #{active}, #{actor})
+        ON CONFLICT (tenant_id, branch_id, user_id, role_id) DO UPDATE
+        SET is_active = EXCLUDED.is_active, upd_user = #{actor}, upd_dtm = now()
+        WHERE NOT sys_user_role.is_deleted
+    </insert>
+    <insert id="insertHistory">
+        INSERT INTO sys_permission_history
+            (tenant_id, branch_id, resource_type, resource_key, before_data, after_data, reason, created_by)
+        VALUES (#{scope.tenantId}, #{scope.branchId}, #{kind}, #{resourceKey},
+                CAST(#{before} AS jsonb), CAST(#{after} AS jsonb), #{reason}, #{actor})
+    </insert>
+    <select id="selectHistory" resultType="map">
+        SELECT history_id AS "historyId", resource_type AS "resourceType", resource_key AS "resourceKey",
+               before_data::text AS "beforeData", after_data::text AS "afterData", reason,
+               created_by AS "createdBy", created_at AS "createdAt"
+        FROM sys_permission_history WHERE <include refid="scope"/>
+          <if test="beforeId != null">AND history_id &lt; #{beforeId}</if>
+        ORDER BY history_id DESC LIMIT #{limit}
     </select>
 </mapper>

@@ -13,9 +13,11 @@ import { ImageLightbox } from "../../../common/article/ImageLightbox";
 import type { ArticleItem } from "../../../common/article/ArticleModel";
 import { articleApi } from "../../../common/article/ArticleApi";
 import { Button, ListPageShell } from "../../../common/ui";
+import { useAuthPermission } from "../../../common/auth/authPermission";
 
 export default function BulletinList() {
   const navigate = useNavigate();
+  const { hasAction } = useAuthPermission("PROGRAM_BULLETIN");
 
   // 레이어 팝업 상태
   const [lightboxState, setLightboxState] = useState<{
@@ -59,7 +61,7 @@ export default function BulletinList() {
   };
 
   const actions = (
-    <Button asChild>
+    hasAction("CREATE") && <Button asChild>
       <Link to="/news/bulletin/write">주보 등록</Link>
     </Button>
   );
@@ -67,7 +69,7 @@ export default function BulletinList() {
   return (
     <>
       <ListPageShell actions={actions}>
-        <ArticleList menuKey="SINGLE_IMAGE" templateCode="SINGLE_IMAGE" basePath="/news/bulletin" onGalleryItemClick={handleGalleryItemClick} onGalleryEditClick={handleEditClick} onGalleryDeleteClick={handleDeleteClick} hideDefaultWriteButton />
+        <ArticleList menuKey="SINGLE_IMAGE" templateCode="SINGLE_IMAGE" basePath="/news/bulletin" onGalleryItemClick={handleGalleryItemClick} onGalleryEditClick={hasAction("UPDATE") ? handleEditClick : undefined} onGalleryDeleteClick={hasAction("DELETE") ? handleDeleteClick : undefined} hideDefaultWriteButton />
       </ListPageShell>
 
       {/* 레이어 팝업 */}

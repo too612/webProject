@@ -59,10 +59,8 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 \ir sys_menu.sql
 \ir sys_program.sql
 \ir sys_role.sql
-\ir sys_role_program_permission.sql
-\ir sys_program_definition.sql
-\ir sys_role_definition.sql
-\ir sys_program_role_permission.sql
+\ir sys_program_action.sql
+\ir sys_role_program_action.sql
 \ir sys_scheduler_business_hold.sql
 \ir sys_scheduler_definition.sql
 \ir sys_scheduler_execution.sql
@@ -74,10 +72,12 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 \ir sys_terms_policy.sql
 \ir sys_user.sql
 \ir sys_user_role.sql
-\ir sys_user_role_assignment.sql
+\ir sys_user_program_action.sql
+\ir sys_permission_history.sql
 \ir sys_user_terms_consent.sql
 ALTER FUNCTION public.fn_sys_user_terms_consent_snapshot() OWNER TO church_owner;
 GRANT USAGE ON SCHEMA public TO church_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO church_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO church_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON public.sys_permission_history FROM church_app;
 COMMIT;

@@ -66,8 +66,9 @@ class PastorContextMapperDatabaseTest {
                 var firstContext = new RequestContext(first, "author", "192.0.2.1", null);
                 var secondContext = new RequestContext(second, "other", "192.0.2.2", null);
 
-                assertThat(mapper.insertProfile(save(firstContext, "First"))).isEqualTo(1);
-                assertThat(mapper.insertProfile(save(secondContext, "Second"))).isEqualTo(1);
+                assertThat(mapper.updateProfile(save(firstContext, "First"))).isEqualTo(1);
+                assertThat(mapper.updateProfile(save(secondContext, "Second"))).isEqualTo(1);
+                assertThat(mapper.insertProfile(save(firstContext, "Overwrite using create"))).isZero();
                 assertThat(mapper.selectProfile(first).getChiefName()).isEqualTo("First");
                 assertThat(mapper.selectProfile(first).getDisplayMode()).isEqualTo("split-editor-image");
                 var singleImage = save(firstContext, "First");

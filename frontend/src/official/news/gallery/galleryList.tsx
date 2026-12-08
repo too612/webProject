@@ -8,12 +8,13 @@
 import { ArticleList } from "../../../common/article";
 import { Link } from "react-router-dom";
 import { Button, ListPageShell } from "../../../common/ui";
+import { OfficialAction } from "../../officialPermission";
 
 export default function GalleryList() {
   const actions = (
-    <Button asChild>
+    <OfficialAction programId="PROGRAM_GALLERY" action="CREATE"><Button asChild>
       <Link to="/news/gallery/write">앨범 등록</Link>
-    </Button>
+    </Button></OfficialAction>
   );
 
   return (

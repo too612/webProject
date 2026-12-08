@@ -27,7 +27,7 @@ export default function HistoryPageView() {
     loadError,
     loadHistoryContent,
   } = useHistoryContent();
-  const { hasAction } = useAuthPermission("PROGRAM_HOME");
+  const { hasAction } = useAuthPermission("PROGRAM_HISTORY");
   const canEdit = hasAction("edit");
   const [activeRangeKey, setActiveRangeKey] = useState("all");
 

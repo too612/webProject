@@ -4,6 +4,8 @@
 
 상세 기준은 [단일 기관 기준 seed](../md/core/tenant-data-policy.md#저장소의-단일-기관-기준-seed)를 따른다.
 
+권한은 [프로그램 액션 기반 단일 체계](../md/core/auth-permissions.md)를 생성한다. 구 definition/assignment 및 컬럼형 역할 권한 테이블은 신규 생성에서 제외한다. 기존 DB는 이관·검증 없이 seed를 실행하거나 구 테이블을 삭제하지 않는다.
+
 ## 1. 실행 환경 확인
 
 저장소 루트의 PowerShell에서 실행한다. 아래 예시의 `localhost`, `5433`, `postgres`, `새DB이름`은 실제 새 서버와 계정에 맞게 바꾼다. 비밀번호는 명령에 넣지 않고 인증 프롬프트 등 환경에 맞는 방법으로 입력한다.

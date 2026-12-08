@@ -31,7 +31,7 @@ async function setup({ editable = true, existing = true, loadFailure = false } =
       user: {
         name: "Test",
         permissions: {
-          PROGRAM_HOME: {
+          PROGRAM_WORSHIP_TIME: {
             canRead: true, canWrite: canEdit, canUpdate: canEdit, canDelete: canEdit,
           },
         },
@@ -53,6 +53,11 @@ async function setup({ editable = true, existing = true, loadFailure = false } =
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (!path.startsWith("/api/")) return route.continue();
+    if (path === "/api/auth/permissions/programs/PROGRAM_WORSHIP_TIME") {
+      return route.fulfill({ json: { success: true, statusCode: 200, data: {
+        programId: "PROGRAM_WORSHIP_TIME", actions: editable ? ["READ", "CREATE", "UPDATE", "DELETE"] : ["READ"],
+      } } });
+    }
     if (path === "/api/auth/check") {
       return route.fulfill({
         json: {

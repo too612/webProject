@@ -346,7 +346,8 @@ class AccountMapperDatabaseTest {
             try (var session = factory.openSession(connection); var statement = connection.createStatement()) {
                 try {
                     for (String file : new String[] { "sys_user.sql", "sys_terms_policy.sql", "sys_user_terms_consent.sql",
-                            "sys_role.sql", "sys_program.sql", "sys_role_program_permission.sql", "sys_user_role.sql" }) {
+                            "sys_role.sql", "sys_program.sql", "sys_program_action.sql",
+                            "sys_role_program_action.sql", "sys_user_program_action.sql", "sys_user_role.sql" }) {
                         statement.execute(Files.readString(Path.of("docs", "table", file)));
                     }
                     statement.execute("""
@@ -367,10 +368,16 @@ class AccountMapperDatabaseTest {
                             VALUES (101,1,'ROLE','A','test'),(101,2,'ROLE','B','test');
                             INSERT INTO sys_program (tenant_id, branch_id, program_id, program_name, category_code, reg_user)
                             VALUES (101,1,'page','A','test','test'),(101,2,'page','B','test','test');
-                            INSERT INTO sys_role_program_permission
-                                (tenant_id,branch_id,role_id,program_id,can_read,can_write,reg_user)
-                            VALUES (101,1,'ROLE','page',true,false,'test'),
-                                   (101,2,'ROLE','page',false,true,'test');
+                            CREATE TEMP TABLE com_corp (
+                                tenant_id bigint, branch_id bigint, is_active boolean, is_deleted boolean
+                            );
+                            INSERT INTO com_corp VALUES (101,1,true,false),(101,2,true,false);
+                            INSERT INTO sys_program_action (tenant_id,branch_id,program_id,action_code,action_name,is_active,created_by)
+                            VALUES (101,1,'page','READ','Read',true,'test'),(101,2,'page','CREATE','Create',true,'test');
+                            INSERT INTO sys_role_program_action
+                                (tenant_id,branch_id,role_id,program_id,action_code,is_allowed,created_by)
+                            VALUES (101,1,'ROLE','page','READ',true,'test'),
+                                   (101,2,'ROLE','page','CREATE',true,'test');
                             """);
                     var users = session.getMapper(UserMapper.class);
                     var permissions = session.getMapper(PermissionMapper.class);
@@ -506,8 +513,10 @@ class AccountMapperDatabaseTest {
                     assertThat(users.selectUserByUserId(a, "same").getAgreeMarketing()).isTrue();
                     assertThat(users.selectLatestAgreedTerms(a, first.getUserSeq()))
                             .extracting("termsType").containsExactly("MARKETING", "TERMS");
-                    assertThat(permissions.selectEffectivePermissionsByUserId(a, "same").getFirst().getCanRead()).isTrue();
-                    assertThat(permissions.selectEffectivePermissionsByUserId(b, "same").getFirst().getCanRead()).isFalse();
+                    assertThat(permissions.selectEffectivePermissionsByUserId(a, "same"))
+                            .extracting("actionCode").containsExactly("READ");
+                    assertThat(permissions.selectEffectivePermissionsByUserId(b, "same"))
+                            .extracting("actionCode").containsExactly("CREATE");
                     users.updateLastLoginDt(a, "same");
                     session.clearCache();
                     assertThat(users.selectUserByUserId(a, "same").getLastLoginDt()).isNotNull();

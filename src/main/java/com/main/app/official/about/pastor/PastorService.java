@@ -68,7 +68,7 @@ public class PastorService {
         command.setDisplayMode(validatedDisplayMode(request));
         int affected = pastorMapper.insertProfile(command);
         if (affected == 0) {
-            throw new IllegalStateException("사업장 기관 정보를 찾을 수 없거나 비활성 상태입니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 프로필이거나 현재 등록할 수 없는 사업장입니다.");
         }
         fileService.saveScopeFiles(PGM_ID, files, null, attachmentLimit(request), AttachmentFilePolicy.IMAGES);
     }

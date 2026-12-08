@@ -62,6 +62,8 @@ async function setup(profile) {
     profile, requests: [], failGets: false, failNextGets: 0, failNextSaves: 0, failNextDeletes: 0,
     getGate: null, firstGetGate: null, getCount: 0, getGates: new Map(),
     responseOverrides: new Map(), emptyHttpFailurePaths: new Set(),
+    permissionActions: ["READ", "CREATE", "UPDATE", "DELETE"], permissionFailure: false,
+    permissionGate: null, permissionRequests: 0,
   };
   await context.route(/\/api\//, async (route) => {
     const request = route.request();
@@ -72,6 +74,18 @@ async function setup(profile) {
     }
     if (state.responseOverrides.has(path)) {
       return route.fulfill({ json: state.responseOverrides.get(path) });
+    }
+    if (path === "/api/auth/permissions/programs/PROGRAM_PASTOR") {
+      state.permissionRequests++;
+      const actions = [...state.permissionActions];
+      const gate = state.permissionGate;
+      if (gate) await gate;
+      if (state.permissionFailure) {
+        return route.fulfill({ status: 503, json: { success: false, statusCode: 503, message: "권한 조회 실패" } });
+      }
+      return route.fulfill({ json: { success: true, statusCode: 200, data: {
+        programId: "PROGRAM_PASTOR", actions,
+      } } });
     }
     if (path === "/api/official/about/pastor/getInfo") {
       const getNumber = ++state.getCount;
@@ -114,6 +128,66 @@ async function setup(profile) {
   const page = await context.newPage();
   return { context, page, state };
 }
+
+test("live permission overrides cached login grants and separates create from update", async () => {
+  const { context, page, state } = await setup({ introduction: "Existing", displayMode: "split-editor-image" });
+  state.permissionActions = ["READ", "CREATE"];
+  try {
+    await page.goto(`${baseURL}about/pastor`);
+    await expect(page.getByText("Existing", { exact: true })).toBeVisible();
+    await expect.poll(() => state.permissionRequests).toBeGreaterThanOrEqual(1);
+    await expect(page.getByRole("button", { name: "편집", exact: true })).toHaveCount(0);
+    state.permissionActions = ["UPDATE"];
+    await page.reload();
+    await page.getByRole("button", { name: "편집", exact: true }).click();
+    await expect(page.getByRole("button", { name: "저장", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "삭제", exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("permission lookup errors deny editing and expose retry", async () => {
+  const { context, page, state } = await setup(null);
+  state.permissionFailure = true;
+  try {
+    await page.goto(`${baseURL}about/pastor`);
+    await expect(page.getByRole("alert")).toContainText("권한 조회 실패");
+    await expect(page.getByRole("button", { name: "편집", exact: true })).toHaveCount(0);
+    state.permissionFailure = false;
+    await page.getByRole("button", { name: "다시 시도", exact: true }).click();
+    await expect(page.getByRole("button", { name: "편집", exact: true })).toBeEnabled();
+  } finally {
+    await context.close();
+  }
+});
+
+test("a previous account's delayed permission response cannot grant the next account access", async () => {
+  const { context, page, state } = await setup(null);
+  let release;
+  state.permissionGate = new Promise((resolve) => { release = resolve; });
+  try {
+    await page.goto(`${baseURL}about/pastor`);
+    await expect.poll(() => state.permissionRequests).toBeGreaterThanOrEqual(1);
+    await expect(page.getByRole("button", { name: "편집", exact: true })).toHaveCount(0);
+    const previousRequests = state.permissionRequests;
+    state.permissionActions = [];
+    state.permissionGate = null;
+    await page.evaluate(async () => {
+      const { useAuthStore } = await import("/src/common/auth/authStore.ts");
+      useAuthStore.getState().setAuth({ userId: "another" });
+    });
+    await expect.poll(() => state.permissionRequests).toBeGreaterThan(previousRequests);
+    const delayedResponse = page.waitForResponse((response) =>
+      response.url().endsWith("/api/auth/permissions/programs/PROGRAM_PASTOR"));
+    release();
+    await (await delayedResponse).finished();
+    await expect(page.getByRole("button", { name: "편집", exact: true })).toHaveCount(0);
+  } finally {
+    release();
+    await context.close();
+  }
+});
 
 test("unsuccessful or malformed lookup responses remain errors rather than an empty profile", async () => {
   const { context, page, state } = await setup(null);

@@ -61,14 +61,19 @@
 
     <select id="selectRoleCoverage" resultType="com.main.app.system.index.dto.SystemIndexDto$RoleCoverage">
         SELECT r.role_name AS label,
-               COUNT(p.program_id) FILTER (WHERE a.can_read = TRUE) AS read_count,
-               COUNT(p.program_id) FILTER (WHERE a.can_write = TRUE) AS write_count
+               COUNT(p.program_id) FILTER (WHERE a.action_code = 'READ' AND pa.is_active AND NOT pa.is_deleted) AS read_count,
+               COUNT(p.program_id) FILTER (WHERE a.action_code = 'CREATE' AND pa.is_active AND NOT pa.is_deleted) AS write_count
           FROM sys_role r
-          LEFT JOIN sys_role_program_permission a ON a.role_id = r.role_id AND a.is_open = TRUE
-          LEFT JOIN sys_program p ON p.program_id = a.program_id AND p.is_active = TRUE
-         WHERE r.is_active = TRUE
-         GROUP BY r.role_id, r.role_name, r.sort_order
-         ORDER BY r.sort_order, r.role_id
+          LEFT JOIN sys_role_program_action a ON a.tenant_id = r.tenant_id AND a.branch_id = r.branch_id
+                                            AND a.role_id = r.role_id AND a.is_allowed AND NOT a.is_deleted
+          LEFT JOIN sys_program p ON p.tenant_id = a.tenant_id AND p.branch_id = a.branch_id
+                                 AND p.program_id = a.program_id AND p.is_active AND NOT p.is_deleted
+                                 AND p.open_status_code = 'ACTIVE'
+          LEFT JOIN sys_program_action pa ON pa.tenant_id = a.tenant_id AND pa.branch_id = a.branch_id
+                                         AND pa.program_id = a.program_id AND pa.action_code = a.action_code
+         WHERE r.is_active = TRUE AND NOT r.is_deleted
+         GROUP BY r.tenant_id, r.branch_id, r.role_id, r.role_name, r.sort_order
+         ORDER BY r.sort_order, r.role_id, r.tenant_id, r.branch_id
     </select>
 
     <select id="selectRecentChanges" resultType="com.main.app.system.index.dto.SystemIndexDto$RecentChange">

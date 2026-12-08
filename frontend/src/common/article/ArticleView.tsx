@@ -27,6 +27,7 @@ interface ArticleViewProps {
   actionContent?: ReactNode;
   hideDefaultHeader?: boolean;
   hideDefaultActions?: boolean;
+  actionPermissions?: { create: boolean; update: boolean; delete: boolean };
 }
 
 function normalizeDate(value: unknown): string {
@@ -173,6 +174,7 @@ function renderActions({
   postId,
   onNavigate,
   onOpenPasswordModal,
+  actionPermissions,
 }: Readonly<{
   shouldRenderDefaultActions: boolean;
   actionContent?: ReactNode;
@@ -181,6 +183,7 @@ function renderActions({
   postId: string;
   onNavigate: (to: string) => void;
   onOpenPasswordModal: (action: "edit" | "delete") => void;
+  actionPermissions?: ArticleViewProps["actionPermissions"];
 }>): ReactNode {
   if (shouldRenderDefaultActions) {
     return (
@@ -192,7 +195,7 @@ function renderActions({
             </Link>
           </Button>
         )}
-        {postId && btn?.reply?.visible !== false && (
+        {postId && btn?.reply?.visible !== false && (actionPermissions?.create ?? true) && (
           <Button
             variant="secondary"
             id={btn?.reply?.id || "btn_reply"}
@@ -201,7 +204,7 @@ function renderActions({
             {btn?.reply?.label || "답글 작성"}
           </Button>
         )}
-        {btn?.edit?.visible !== false && (
+        {btn?.edit?.visible !== false && (actionPermissions?.update ?? true) && (
           <Button
             variant="outline"
             id={btn?.edit?.id || "btn_edit"}
@@ -210,7 +213,7 @@ function renderActions({
             {btn?.edit?.label || "수정"}
           </Button>
         )}
-        {btn?.delete?.visible !== false && (
+        {btn?.delete?.visible !== false && (actionPermissions?.delete ?? true) && (
           <ActionButton
             action="delete"
             id={btn?.delete?.id || "btn_delete"}
@@ -241,6 +244,7 @@ export function ArticleView({
   actionContent,
   hideDefaultHeader = false,
   hideDefaultActions = false,
+  actionPermissions,
 }: Readonly<ArticleViewProps>) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -453,14 +457,14 @@ export function ArticleView({
               </div>
             )}
           </div>
-          <div className="mt-4 flex justify-end">
+          {(actionPermissions?.delete ?? true) && <div className="mt-4 flex justify-end">
             <ActionButton
               action="delete"
               size="sm"
               id="btn_delete"
               onClick={() => openPasswordModal("delete")}
             />
-          </div>
+          </div>}
         </div>
         <ConfirmModal
           isOpen={deleteConfirm.isOpen}
@@ -589,6 +593,7 @@ export function ArticleView({
           postId,
           onNavigate: navigate,
           onOpenPasswordModal: openPasswordModal,
+          actionPermissions,
         })}
       </div>
 

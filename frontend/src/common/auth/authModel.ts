@@ -1,5 +1,6 @@
 export interface PermissionEntry {
   programId: string;
+  actions?: string[];
   canRead?: boolean;
   canWrite?: boolean;
   canUpdate?: boolean;

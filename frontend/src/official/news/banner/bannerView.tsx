@@ -7,6 +7,7 @@ import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { HelpCircle, Image } from "lucide-react";
 import { useArticle } from "../../../common/article";
+import { useAuthPermission } from "../../../common/auth/authPermission";
 import {
   Button,
   DetailPageShell,
@@ -21,6 +22,7 @@ function resolveBannerTypeLabel(templateCode: string | undefined): string {
 }
 
 export default function BannerView() {
+  const { hasAction } = useAuthPermission("PROGRAM_BANNER");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const postId = searchParams.get("rqstNo") ?? "";
@@ -92,10 +94,10 @@ export default function BannerView() {
       <Button asChild variant="outline">
         <Link to="/news/banner">목록</Link>
       </Button>
-      <Button asChild>
+      {hasAction("UPDATE") && <Button asChild>
         <Link to={`/news/banner/write?rqstNo=${article.articleId}`}>수정</Link>
-      </Button>
-      <Button variant="destructive" onClick={handleDelete}>삭제</Button>
+      </Button>}
+      {hasAction("DELETE") && <Button variant="destructive" onClick={handleDelete}>삭제</Button>}
     </div>
   );
 

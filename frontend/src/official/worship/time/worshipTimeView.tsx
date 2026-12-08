@@ -42,7 +42,7 @@ export default function WorshipTimeView() {
   const navigate = useNavigate();
   const { items, loading, loaded, error, loadWorshipTimeItems } =
     useWorshipTimeItems();
-  const { hasAction } = useAuthPermission("PROGRAM_HOME");
+  const { hasAction } = useAuthPermission("PROGRAM_WORSHIP_TIME");
   const canEdit = hasAction("edit");
 
   useEffect(() => {

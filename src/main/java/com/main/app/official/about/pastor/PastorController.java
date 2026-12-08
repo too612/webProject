@@ -1,6 +1,7 @@
 package com.main.app.official.about.pastor;
 
 import com.main.app.common.dto.ApiResponse;
+import com.main.app.common.auth.PermissionService;
 import com.main.app.official.about.pastor.dto.PastorDto;
 import com.main.app.official.about.pastor.dto.PastorRequest;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import java.util.List;
 public class PastorController {
 
     private final PastorService pastorService;
+    private final PermissionService permissionService;
 
     /**
      * 현재 요청의 tenant/branch 범위에 등록된 목회자 소개와 첨부파일을 조회한다.
@@ -37,6 +39,7 @@ public class PastorController {
      */
     @PostMapping(value = "/setCreate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Void> setCreate(@RequestPart("request") PastorRequest request, @RequestPart(name = "files", required = false) List<MultipartFile> files) {
+        permissionService.requirePermission("PROGRAM_PASTOR", "CREATE");
         pastorService.setCreate(request, files);
         return ApiResponse.ok(null, "담임목사 정보를 등록했습니다.");
     }
@@ -51,6 +54,7 @@ public class PastorController {
      */
     @PutMapping(value = "/setUpdate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Void> setUpdate(@RequestPart("request") PastorRequest request, @RequestPart(name = "files", required = false) List<MultipartFile> files) {
+        permissionService.requirePermission("PROGRAM_PASTOR", "UPDATE");
         pastorService.setUpdate(request, files);
         return ApiResponse.ok(null, "담임목사 정보를 수정했습니다.");
     }
@@ -61,7 +65,9 @@ public class PastorController {
      * @return 삭제 결과를 표준 API 응답으로 반환한다.
      */
     @DeleteMapping("/delRemove")
-    public ApiResponse<Void> delRemove() {pastorService.delRemove();
+    public ApiResponse<Void> delRemove() {
+        permissionService.requirePermission("PROGRAM_PASTOR", "DELETE");
+        pastorService.delRemove();
         return ApiResponse.ok(null, "담임목사 정보를 삭제했습니다.");
     }
 }

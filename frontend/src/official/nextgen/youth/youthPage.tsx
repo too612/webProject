@@ -5,6 +5,7 @@ import { ArticleList } from "../../../common/article";
 import { Button, DetailPageShell } from "../../../common/ui";
 import NextgenOverview from "../NextgenOverview";
 import { DEFAULT_YOUTH_CONTENT } from "./youthModel";
+import { OfficialAction } from "../../officialPermission";
 
 const YOUTH_GALLERY_BASE = "/nextgen/youth";
 
@@ -159,9 +160,9 @@ export default function YouthPage() {
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
               <h3 className="text-lg font-bold text-brand-dark">활동 갤러리</h3>
-              <Button asChild size="sm">
+              <OfficialAction programId="PROGRAM_YOUTH" action="CREATE"><Button asChild size="sm">
                 <Link to={`${YOUTH_GALLERY_BASE}/write`}>글 등록</Link>
-              </Button>
+              </Button></OfficialAction>
             </div>
             <div className="relative min-h-[200px] flex-1">
               <ArticleList menuKey="YOUTH_GALLERY" templateCode="YOUTH_GALLERY" basePath={YOUTH_GALLERY_BASE} embedded galleryVariant="slide" gallerySlideWidth="100%" gallerySlideHeight="100%" />

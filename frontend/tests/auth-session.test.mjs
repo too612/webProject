@@ -139,6 +139,27 @@ function authApi(get) {
   }).authApi;
 }
 
+test("program permissions require matching identifiers and an explicit well-formed action list", async () => {
+  const entry = { programId: "PROGRAM_PASTOR", actions: ["READ", "EXPORT_PDF"] };
+  let requested;
+  const api = authApi(async (path) => {
+    requested = path;
+    return { data: { success: true, data: entry } };
+  });
+  assert.equal(await api.getProgramPermission("PROGRAM_PASTOR"), entry);
+  assert.equal(requested, "/auth/permissions/programs/PROGRAM_PASTOR");
+  for (const invalid of [
+    { programId: "OTHER", actions: ["READ"] },
+    { programId: "PROGRAM_PASTOR", canUpdate: true },
+    { programId: "PROGRAM_PASTOR", actions: ["read"] },
+    { programId: "PROGRAM_PASTOR", actions: [true] },
+    null,
+  ]) {
+    await assert.rejects(authApi(async () => ({ data: { success: true, data: invalid } }))
+      .getProgramPermission("PROGRAM_PASTOR"), /권한 응답/);
+  }
+});
+
 test("session check distinguishes authenticated, expired, and failed checks", async () => {
   for (const authenticated of [true, false]) {
     assert.equal((await authApi(async () => ({

@@ -5,7 +5,7 @@
  * 공통 ArticleView를 사용합니다.
  */
 import { Link } from "react-router-dom";
-import { ArticleView } from "../../../common/article";
+import { OfficialArticleView } from "../../officialArticleView";
 import { Button, DetailPageShell } from "../../../common/ui";
 
 export default function NoticeView() {
@@ -19,7 +19,7 @@ export default function NoticeView() {
 
   return (
     <DetailPageShell titleSuffix="상세" actions={actions}>
-      <ArticleView basePath="/news/notice" menuKey="PINNABLE" templateCode="PINNABLE" hideDefaultHeader />
+      <OfficialArticleView programId="PROGRAM_NOTICE" basePath="/news/notice" menuKey="PINNABLE" templateCode="PINNABLE" hideDefaultHeader />
     </DetailPageShell>
   );
 }

@@ -4,13 +4,13 @@
  * -----------------------------------------------------------------------------
  * SINGLE_IMAGE 템플릿의 imageOnly 모드를 사용합니다.
  */
-import { ArticleView } from "../../../common/article";
+import { OfficialArticleView } from "../../officialArticleView";
 import { DetailPageShell } from "../../../common/ui";
 
 export default function BulletinView() {
   return (
     <DetailPageShell titleSuffix="상세">
-      <ArticleView basePath="/news/bulletin" menuKey="SINGLE_IMAGE" templateCode="SINGLE_IMAGE" />
+      <OfficialArticleView programId="PROGRAM_BULLETIN" basePath="/news/bulletin" menuKey="SINGLE_IMAGE" templateCode="SINGLE_IMAGE" />
     </DetailPageShell>
   );
 }

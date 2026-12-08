@@ -118,6 +118,11 @@ test("조회 실패 시 저장을 막고 재조회하며 저장 실패에도 편
     await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
+      if (path === "/api/auth/permissions/programs/PROGRAM_HISTORY") {
+        return route.fulfill({ json: { success: true, statusCode: 200, data: {
+          programId: "PROGRAM_HISTORY", actions: ["READ", "UPDATE", "DELETE"],
+        } } });
+      }
       if (path === "/api/official/about/history/getInfo") {
         return route.fulfill({ json: { success: true, statusCode: 200, data: {
           timeline: [{ historyId: badRead ? "bad-id" : "9223372036854775807", year: "2020",

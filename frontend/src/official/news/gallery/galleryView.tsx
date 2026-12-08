@@ -3,7 +3,7 @@
  * Description : 갤러리 상세 (ArticleView Wrapper)
  */
 import { Link } from "react-router-dom";
-import { ArticleView } from "../../../common/article";
+import { OfficialArticleView } from "../../officialArticleView";
 import { Button, DetailPageShell } from "../../../common/ui";
 
 export default function GalleryView() {
@@ -17,7 +17,7 @@ export default function GalleryView() {
 
   return (
     <DetailPageShell titleSuffix="상세" actions={actions}>
-      <ArticleView basePath="/news/gallery" menuKey="GALLERY" templateCode="GALLERY" hideDefaultHeader />
+      <OfficialArticleView programId="PROGRAM_GALLERY" basePath="/news/gallery" menuKey="GALLERY" templateCode="GALLERY" hideDefaultHeader />
     </DetailPageShell>
   );
 }

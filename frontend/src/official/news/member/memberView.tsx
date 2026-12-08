@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArticleView } from "../../../common/article";
+import { OfficialArticleView } from "../../officialArticleView";
 import { Button, DetailPageShell } from "../../../common/ui";
 import {
   MEMBER_NEWS_BASE_PATH,
@@ -16,7 +16,7 @@ export default function MemberView() {
 
   return (
     <DetailPageShell titleSuffix="상세" actions={actions}>
-      <ArticleView basePath={MEMBER_NEWS_BASE_PATH} menuKey={MEMBER_NEWS_MENU_KEY} templateCode={MEMBER_NEWS_TEMPLATE_CODE} hideDefaultHeader />
+      <OfficialArticleView programId="PROGRAM_MEMBER" basePath={MEMBER_NEWS_BASE_PATH} menuKey={MEMBER_NEWS_MENU_KEY} templateCode={MEMBER_NEWS_TEMPLATE_CODE} hideDefaultHeader />
     </DetailPageShell>
   );
 }

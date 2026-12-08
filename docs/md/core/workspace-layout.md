@@ -154,7 +154,7 @@ npm.cmd run build
 
 ### 시스템 첫 진입 대시보드
 
-- [시스템 홈](../../../frontend/src/system/index/systemIndexPage.tsx)은 기존 [index API](../../../src/main/java/com/main/app/system/index/SystemIndexController.java)와 [Mapper XML](../../../src/main/resources/mapper/system/index/SystemIndexMapper.xml)을 확장한다. `source=LIVE`로 실제 `sys_menu`, `sys_program`, `sys_role`, `sys_role_program_permission`, `com_code`만 읽으며 XML 데모는 사용하지 않는다. 기존 게시판 기반 계정·경고·백업 지표와 고정 정상 운영 표시는 제거한다.
+- [시스템 홈](../../../frontend/src/system/index/systemIndexPage.tsx)은 기존 [index API](../../../src/main/java/com/main/app/system/index/SystemIndexController.java)와 [Mapper XML](../../../src/main/resources/mapper/system/index/SystemIndexMapper.xml)을 확장한다. `source=LIVE`로 실제 `sys_menu`, `sys_program`, `sys_role`, `sys_program_action`, `sys_role_program_action`, `com_code`를 읽으며 XML 데모는 사용하지 않는다. 기존 게시판 기반 계정·경고·백업 지표와 고정 정상 운영 표시는 제거한다.
 - 등록 메뉴는 그룹 포함 전체 행이며 경로 지정 수를 함께 표시한다. 프로그램은 미사용 포함 전체, 사용 역할은 `is_active=true`, 사용 코드는 `use_yn='Y'`이며 루트도 포함한다. 해당 테이블에는 별도 삭제 플래그가 없고 미사용 설정을 활성 집계에서만 제외한다. 사용자 이름·연락처·사용자 식별키는 조회하지 않는다.
 - 최근 6개월 등록 추이는 DB 시간대의 `reg_dtm` 기준으로 미사용 포함 코드·프로그램을 집계하고 빈 월도 0건으로 반환한다. 기간은 시작 월 1일부터 현재 월 다음 달 1일 미만이다. 프로그램 구성비의 합계는 전체 프로그램 수, 각 추이 합계는 해당 기간 수와 일치한다. 한 응답의 조회는 읽기 전용 repeatable-read 트랜잭션으로 묶는다.
 - 역할별 조회/등록 허용 수는 사용 역할·사용 프로그램·`is_open=true`인 권한 기준이다. 역할 간 같은 프로그램이 중복될 수 있으며 사용자 수나 실효 사용자 권한을 의미하지 않는다. 차트는 정렬순 앞 8개, 표는 전체 사용 역할을 표시하고 등록 권한 비율의 분모는 사용 프로그램 전체다.

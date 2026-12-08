@@ -4,6 +4,7 @@ import { ArticleList } from "../../../common/article";
 import { Button, CountryFlag, DetailPageShell } from "../../../common/ui";
 import { useMissionContent } from "./missionHook";
 import { DEFAULT_MISSION_CONTENT } from "./missionModel";
+import { OfficialAction } from "../../officialPermission";
 
 /**
  * 선교지소식 조회 화면
@@ -114,9 +115,9 @@ export default function MissionPage() {
                     : "카드를 선택하면 해당 그룹 갤러리가 표시됩니다."}
                 </p>
               </div>
-              <Button asChild>
+              <OfficialAction programId="PROGRAM_MISSION" action="CREATE"><Button asChild>
                 <Link to={writeUrl}>이미지 등록</Link>
-              </Button>
+              </Button></OfficialAction>
             </div>
 
             <div className="border border-slate-200 bg-white p-5 md:p-6">
